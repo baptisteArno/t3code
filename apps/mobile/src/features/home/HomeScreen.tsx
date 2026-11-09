@@ -71,6 +71,10 @@ import {
   useThreadListSnoozePresets,
 } from "../threads/useThreadList";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
+import {
+  useAdvancingParkActions,
+  useNextThreadAfterSendSource,
+} from "../threads/nextThreadAfterSend";
 import { useThreadListNow } from "../threads/use-thread-list-now";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
@@ -452,8 +456,11 @@ export function HomeScreen(props: HomeScreenProps) {
     projectRefs: scopedProjectGroup?.projectRefs ?? null,
     query: props.searchQuery,
   });
-  const handleSettleThread = props.onSettleThread;
-  const handleSnoozeThread = props.onSnoozeThread;
+  const { settleThread: handleSettleThread, snoozeThread: handleSnoozeThread } =
+    useAdvancingParkActions({
+      settleThread: props.onSettleThread,
+      snoozeThread: props.onSnoozeThread,
+    });
   const handleUnsnoozeThread = props.onUnsnoozeThread;
   const handlePinThread = props.onPinThread;
   const handleMoveThread = props.onMoveThread;
@@ -479,6 +486,7 @@ export function HomeScreen(props: HomeScreenProps) {
     snoozedShelfExpanded,
     workingShelfEnabled,
     inboxOldestFirst,
+    advanceAfterSend,
     workingShelfExpanded,
     boringSidebarEnabled,
     collapsedProjectFolderKeys,
@@ -654,6 +662,11 @@ export function HomeScreen(props: HomeScreenProps) {
     () => listRef.current?.getState(),
   );
   useThreadJumpShortcuts(threadListItems, selectThread, props.onSelectPendingTask);
+  useNextThreadAfterSendSource({
+    enabled: advanceAfterSend,
+    nextThreadQueue: threadListLayout.nextThreadQueue,
+    loadedEnvironmentIds: settlementEnvironmentIds,
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the list's visible range after commit to enable swipe gestures on those rows
   useEffect(() => {
     if (swipeEnabled) activateVisibleRows(homeListItems);
