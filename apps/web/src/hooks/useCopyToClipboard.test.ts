@@ -230,8 +230,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
         diffSelection: {
           kind: "turn",
           turnId: "run-1" as never,
-          filePath: "src/index.ts",
-          revealRequestId: 1,
+          reveal: { path: "src/index.ts", requestId: 1, fallback: false },
         },
         workspaceRoot: "/repo",
         thread,

@@ -7,7 +7,8 @@ import {
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
 
-import { useRightPanelStore } from "./rightPanelStore";
+import { useDiffPanelStore } from "./diffPanelStore";
+import { selectActiveRightPanel, useRightPanelStore } from "./rightPanelStore";
 
 interface OpenDiffFilePrimaryActionInput {
   readonly threadRef: ScopedThreadRef | null;
@@ -99,6 +100,13 @@ export function resolveDiffPathForWorkspace(input: {
 
 export function joinDiffFilePath(cwd: string, relativePath: string): string {
   return joinPath(cwd, relativePath, isWindowsAbsolutePath(cwd) ? "\\" : "/");
+}
+
+export function openFileInDiff(threadRef: ScopedThreadRef, workspacePath: string): void {
+  const diffActive =
+    selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "diff";
+  useDiffPanelStore.getState().revealFile(threadRef, workspacePath, !diffActive);
+  useRightPanelStore.getState().open(threadRef, "diff");
 }
 
 export function openDiffFilePrimaryAction({
