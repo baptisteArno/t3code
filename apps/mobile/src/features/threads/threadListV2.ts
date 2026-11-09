@@ -17,7 +17,10 @@ import {
   threadSearchMatchKey,
 } from "@t3tools/client-runtime/state/thread-search";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
-import { createInboxReturnTracker } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  createInboxReturnTracker,
+  isThreadWorking,
+} from "@t3tools/client-runtime/state/thread-inbox";
 import {
   createMemoizedSettledThreadSorter,
   deriveThreadListShelves,
@@ -391,6 +394,8 @@ export interface ThreadListV2Layout {
   readonly nextSnoozeWakeAt: string | null;
   /** Threads listed only because their messages match the search. */
   readonly contentOnlyThreadKeys: ReadonlySet<string>;
+  /** Pinned threads not working, then the active section, in order, whatever a search lists. */
+  readonly nextThreadQueue: ReadonlyArray<EnvironmentThreadShell>;
 }
 
 export interface ThreadListV2ThreadListItem {
@@ -650,6 +655,49 @@ export function buildThreadListV2ListItems(input: {
 
 const sortSettledThreadsReusingLast = createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
 
+/**
+ * The first queued thread other than the one being left that is still queued; null when none is
+ * left.
+ */
+export function resolveNextThreadAfterSend<
+  Thread extends Pick<EnvironmentThreadShell, "environmentId" | "id">,
+>(input: {
+  readonly nextThreadQueue: ReadonlyArray<Thread>;
+  readonly leavingThreadKey: string;
+  readonly loadedEnvironmentIds: ReadonlySet<EnvironmentId>;
+  readonly isQueued: (thread: Thread) => boolean;
+}): Thread | null {
+  return (
+    input.nextThreadQueue.find(
+      (thread) =>
+        `${thread.environmentId}:${thread.id}` !== input.leavingThreadKey &&
+        // Without its server config, a thread's snooze and settle state is unknown.
+        input.loadedEnvironmentIds.has(thread.environmentId) &&
+        input.isQueued(thread),
+    ) ?? null
+  );
+}
+
+/**
+ * Whether a thread still belongs in the next-thread queue by its current shell. A list covered by
+ * a thread screen stops rendering, so its queue can hold threads parked or started since.
+ */
+export function isStillQueued(
+  shell: EnvironmentThreadShell | null,
+  input: { readonly now: string; readonly queuedThreadKeys: ReadonlySet<string> },
+): boolean {
+  if (shell === null || shell.archivedAt !== null) return false;
+  if (effectiveSnoozed(shell, { now: input.now })) return false;
+  // The list keeps a settled thread with a message waiting to send among active threads.
+  if (
+    shell.settledOverride === "settled" &&
+    !input.queuedThreadKeys.has(`${shell.environmentId}:${shell.id}`)
+  ) {
+    return false;
+  }
+  return !isThreadWorking(shell);
+}
+
 export function buildThreadListV2Items(input: {
   readonly pendingOrder?: PendingThreadOrder | null;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
@@ -713,6 +761,16 @@ export function buildThreadListV2Items(input: {
     sortSettled: sortSettledThreadsReusingLast,
   });
 
+  const isWorking = input.isWorking ?? isThreadWorking;
+  const orderedPinned = applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending);
+  const orderedActive = workingShelfEnabled
+    ? partition.activeThreads
+    : applyPendingThreadOrder(partition.activeThreads, "active", pending);
+  const nextThreadQueue = [
+    ...orderedPinned.filter((thread) => !isWorking(thread)),
+    ...orderedActive,
+  ];
+
   if (foldSearchQuery(input.searchQuery).length > 0) {
     // Searching lists every match by rank across shelves, as the palette and
     // the web sidebar do, then threads listed for their messages in the
@@ -765,13 +823,10 @@ export function buildThreadListV2Items(input: {
       settledShelfHeaderIndex: null,
       nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
       contentOnlyThreadKeys,
+      nextThreadQueue,
     };
   }
 
-  const orderedPinned = applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending);
-  const orderedActive = workingShelfEnabled
-    ? partition.activeThreads
-    : applyPendingThreadOrder(partition.activeThreads, "active", pending);
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
@@ -857,5 +912,6 @@ export function buildThreadListV2Items(input: {
     settledShelfHeaderIndex,
     nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
     contentOnlyThreadKeys: new Set<string>(),
+    nextThreadQueue,
   };
 }

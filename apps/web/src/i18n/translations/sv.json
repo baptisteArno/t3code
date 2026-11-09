@@ -22587,5 +22587,9 @@
   "fbcbbcdbe074e3ec": "Återställ Äldsta först till standard",
   "174b12cbc39a09ab": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till inkorgen när de behöver dig. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
   "882861994bc0bc59": "Tråden som har väntat längst stannar överst i inkorgen. Trådar som kommer tillbaka senare hamnar längst ned.",
-  "78b633d3406ca2b2": "sortering ordning omvänd kö inkorg trådar sidofält nyaste"
+  "78b633d3406ca2b2": "sortering ordning omvänd kö inkorg trådar sidofält nyaste",
+  "f3c43821748d8d06": "Nästa tråd efter skickande",
+  "ad1b6f9d0ff06751": "Återställ Nästa tråd efter skickande till standard",
+  "820c839cb80267e5": "När du har skickat ett meddelande, svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen, eller tråden du startade en ny från. Med tom inkorg startas en ny tråd.",
+  "1b99e5d3cbb32563": "automatiskt vidare hoppa hoppa över kö inkorg trådar sidofält skicka"
 }
