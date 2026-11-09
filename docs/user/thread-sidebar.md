@@ -27,6 +27,8 @@ For a missing workspace, restore it and choose **Check again**, **Choose folder*
 
 With **Working section** on, enable **Oldest first** to keep the longest-waiting thread at the top of Active.
 
+Turn on **Settings → General → Next thread after sending** to open the first available pinned or active thread after sending, answering a request, settling or snoozing.
+
 ## Settle, snooze, and archive
 
 Use the thread menu. On web and desktop, `mod+z` undoes a change while the notice is visible.
