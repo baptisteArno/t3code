@@ -22543,5 +22543,9 @@
   "fbcbbcdbe074e3ec": "Rétablir Plus anciennes d’abord par défaut",
   "174b12cbc39a09ab": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent dans la boîte de réception quand ils ont besoin de vous. La barre latérale classique de Labs n’a pas de section En cours.",
   "882861994bc0bc59": "Le fil qui attend depuis le plus longtemps reste en haut de la boîte de réception. Les fils qui reviennent ensuite se placent en bas.",
-  "78b633d3406ca2b2": "tri ordre inverser file d’attente boîte de réception fils barre latérale plus récents"
+  "78b633d3406ca2b2": "tri ordre inverser file d’attente boîte de réception fils barre latérale plus récents",
+  "f3c43821748d8d06": "Fil suivant après l’envoi",
+  "ad1b6f9d0ff06751": "Rétablir Fil suivant après l’envoi par défaut",
+  "820c839cb80267e5": "Après l’envoi d’un message, la réponse à une demande, ou la clôture ou le report du fil ouvert, ouvre le premier fil de la boîte de réception, ou le fil depuis lequel vous en avez commencé un nouveau. Si la boîte de réception est vide, commence un nouveau fil.",
+  "1b99e5d3cbb32563": "avancer automatiquement sauter passer file d’attente boîte de réception fils barre latérale envoyer"
 }
