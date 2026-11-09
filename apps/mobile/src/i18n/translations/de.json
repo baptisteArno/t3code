@@ -14459,5 +14459,7 @@
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "184a922d82984a2b": "Diese Skill-Anweisungen würden die Nachricht zu lang zum Senden machen. Kürze den Entwurf oder wähle einen kürzeren Skill.",
   "0ddfb7eca1084462": "Der Thread, der am längsten wartet, bleibt oben.",
-  "41fef89f7f92661f": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in die Liste zurück, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden."
+  "41fef89f7f92661f": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in die Liste zurück, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
+  "f3c43821748d8d06": "Nächster Thread nach dem Senden",
+  "496bd59e46f560ef": "Nachdem du eine Nachricht sendest, eine Anfrage beantwortest oder den offenen Thread erledigst oder zurückstellst, öffne den obersten Thread im Posteingang. Bei leerem Posteingang beginne einen neuen Thread."
 }
