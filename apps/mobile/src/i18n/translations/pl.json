@@ -15016,5 +15016,7 @@
   "d26940b4c84bc412": "Nie udało się sparować bezpośrednio",
   "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta.",
   "0ddfb7eca1084462": "The thread that has waited longest stays at the top.",
-  "41fef89f7f92661f": "Fold working and monitoring threads into a Working section. They return to the list when they need you. While this is on, active threads are ordered by time and cannot be moved."
+  "41fef89f7f92661f": "Fold working and monitoring threads into a Working section. They return to the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
+  "f3c43821748d8d06": "Next thread after sending",
+  "496bd59e46f560ef": "After you send a message, answer a request, or settle or snooze the open thread, open the top thread of the inbox. With an empty inbox, start a new thread."
 }

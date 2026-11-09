@@ -60,6 +60,7 @@ import {
   useThreadListV2SnoozePresets,
 } from "./useThreadListV2";
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
+import { useAdvancingParkActions, useNextThreadAfterSendSource } from "./nextThreadAfterSend";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { requestThreadMessageJump } from "./threadMessageJump";
 import { useThreadListSearchMatches } from "./useThreadListSearchMatches";
@@ -189,8 +190,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const {
     archiveThread,
     confirmDeleteThread,
-    settleThread,
-    snoozeThread,
+    settleThread: settleListedThread,
+    snoozeThread: snoozeListedThread,
     unsnoozeThread,
     unsettleThread,
     pinThread,
@@ -201,6 +202,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     regenerateThreadTitle,
   } = threadListActions;
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
+  const { settleThread, snoozeThread } = useAdvancingParkActions({
+    settleThread: settleListedThread,
+    snoozeThread: snoozeListedThread,
+  });
   const pendingTasks = usePendingNewTasks();
   const launchingThreads = useLaunchingThreads(threads);
   const activeNewTask = useActiveNewTask();
@@ -319,6 +324,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     snoozedShelfExpanded,
     workingShelfEnabled,
     inboxOldestFirst,
+    advanceAfterSend,
     workingShelfExpanded,
     boringSidebarEnabled,
     collapsedProjectFolderKeys,
@@ -525,6 +531,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     rowLayout,
   };
   useThreadJumpShortcuts(threadListV2Items, handleSelectThread, props.onOpenPendingTask);
+  useNextThreadAfterSendSource({
+    enabled: advanceAfterSend,
+    nextThreadQueue: threadListV2Layout.nextThreadQueue,
+    loadedEnvironmentIds: settlementEnvironmentIds,
+  });
   const sidebarItemsAreEqual = (previous: SidebarListItem, item: SidebarListItem): boolean => {
     if (previous.type === "v2-shelf-spacer" && item.type === "v2-shelf-spacer") {
       return true;
