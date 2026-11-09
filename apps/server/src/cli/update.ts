@@ -116,6 +116,12 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
 ) {
   const httpClient = yield* HttpClient.HttpClient;
   const environment = yield* HostProcess.Environment;
+  // The fork publishes no GitHub release. Background staging and a bare t3 update
+  // must discover the same version as the NUC's local archive server.
+  const feedUrl = environment[CLI_RELEASE_BASE_URL_ENV]?.trim();
+  if (feedUrl === "http://127.0.0.1:43771") {
+    return yield* resolveMirrorVersion({ organization: "Cadence", feedUrl }, channel);
+  }
   const githubToken = resolveGithubToken(explicitGithubToken, environment);
   // GitHub includes every asset and release note. Try a short first page for frequent
   // background checks, then restart at page one at full size to avoid skipping releases.
