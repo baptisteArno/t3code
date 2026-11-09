@@ -26,7 +26,7 @@ import { mSource, msg, type M } from "gt-i18n";
 
 import { formatCompactRelativeElapsed, relativeTimeElapsedMs } from "../relativeTime.ts";
 import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./models.ts";
-import { createInboxReturnTracker } from "./threadInbox.ts";
+import { createInboxReturnTracker, isThreadWorking } from "./threadInbox.ts";
 import { canMarkThreadUnread } from "./threadSelection.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
 import { threadHandoffClosesComposer } from "./peerLinks.ts";
@@ -816,6 +816,8 @@ export interface ThreadListLayout {
   readonly contentOnlyThreadKeys: ReadonlySet<string>;
   /** In list order. */
   readonly groupHeadings?: ReadonlyArray<ThreadListGroupHeadingPlacement>;
+  /** Pinned threads not working, then the active section, in order, whatever a search lists. */
+  readonly nextThreadQueue: ReadonlyArray<EnvironmentThreadShell>;
 }
 
 export interface ThreadListGroupListItem {
@@ -1323,6 +1325,23 @@ export function buildThreadListItems(input: {
     sortSections: sortSectionsReusingLast,
   });
 
+  const isWorking = input.isWorking ?? isThreadWorking;
+  // A pending reorder can split a group, so its members are put back together.
+  const orderedPinned = adjacentGroupMembers(
+    applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending),
+  );
+  const orderedActive =
+    projectFolders !== null || workingShelfEnabled
+      ? partition.activeThreads
+      : adjacentGroupMembers(
+          applyPendingThreadOrder(partition.activeThreads, "active", pending),
+          true,
+        );
+  const nextThreadQueue = [
+    ...orderedPinned.filter((thread) => !isWorking(thread)),
+    ...orderedActive,
+  ];
+
   if (foldSearchQuery(input.searchQuery).length > 0) {
     // Searching lists every match across shelves, in the order the palette and
     // the web sidebar use. Each row keeps its shelf's look.
@@ -1374,20 +1393,10 @@ export function buildThreadListItems(input: {
       settledShelfHeaderIndex: null,
       nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
       contentOnlyThreadKeys,
+      nextThreadQueue,
     };
   }
 
-  // A pending reorder can split a group, so its members are put back together.
-  const orderedPinned = adjacentGroupMembers(
-    applyPendingThreadOrder(partition.pinnedThreads, "pinned", pending),
-  );
-  const orderedActive =
-    projectFolders !== null || workingShelfEnabled
-      ? partition.activeThreads
-      : adjacentGroupMembers(
-          applyPendingThreadOrder(partition.activeThreads, "active", pending),
-          true,
-        );
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
@@ -1493,5 +1502,6 @@ export function buildThreadListItems(input: {
     nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
     contentOnlyThreadKeys: NO_CONTENT_ONLY_KEYS,
     groupHeadings,
+    nextThreadQueue,
   };
 }

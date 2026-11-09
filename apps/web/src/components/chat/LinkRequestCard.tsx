@@ -23,6 +23,7 @@ import {
 import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { textDirection } from "~/textDirection";
@@ -30,6 +31,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import { CheckIcon, LinkIcon, MinusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { useAdvanceAfterAnswer } from "../../hooks/useAdvanceAfterSend";
 import {
   useEnvironmentScope,
   useEnvironmentScopeDenied,
@@ -110,6 +112,7 @@ function PendingLinkRequest(props: {
     reportFailure: false,
     reportDefect: false,
   });
+  const advanceAfterAnswer = useAdvanceAfterAnswer();
   const canAnswer = useAtomValue(
     peerLinkEnvironment.answerRequest.permissionAtom(props.environmentId),
   );
@@ -123,7 +126,9 @@ function PendingLinkRequest(props: {
     const result = await answer({ environmentId: props.environmentId, input }).finally(() =>
       setDeclining(false),
     );
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    if (result._tag === "Success") {
+      advanceAfterAnswer(scopeThreadRef(props.environmentId, item.threadId), item.id);
+    } else if (!isAtomCommandInterrupted(result)) {
       Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => linkRequestFailureMessage(failure, messages),
@@ -221,6 +226,7 @@ function LinkRequestDialog(props: {
     reportFailure: false,
     reportDefect: false,
   });
+  const advanceAfterAnswer = useAdvanceAfterAnswer();
   const selected = choice ?? linkRequestInitialMachine(item, machines);
   const target = linkRequestTarget(item, machines, selected, messages);
   const targetName =
@@ -330,6 +336,7 @@ function LinkRequestDialog(props: {
     if (result._tag === "Success") {
       // The card switches to its answered row once the item updates.
       close();
+      advanceAfterAnswer(scopeThreadRef(props.environmentId, item.threadId), item.id);
     } else if (!isAtomCommandInterrupted(result)) {
       Function.pipe(
         squashAtomCommandFailure(result),
