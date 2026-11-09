@@ -14104,5 +14104,7 @@
   "308d0f4d21435be5": [["target"], " não está online no T3 Code."],
   "8b02d3cdb4d6ac64": "Inicie o T3 Code lá e reconecte para vincular sem um código de pareamento.",
   "0ddfb7eca1084462": "A thread que espera há mais tempo fica no topo.",
-  "41fef89f7f92661f": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam para a lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas."
+  "41fef89f7f92661f": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam para a lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas.",
+  "f3c43821748d8d06": "Próxima thread após enviar",
+  "496bd59e46f560ef": "Depois de enviar uma mensagem, responder a uma solicitação ou concluir ou adiar a thread aberta, abre a primeira thread da caixa de entrada. Com a caixa de entrada vazia, inicia uma nova thread."
 }
