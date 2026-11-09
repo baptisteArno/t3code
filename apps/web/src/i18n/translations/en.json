@@ -23113,5 +23113,9 @@
   "fbcbbcdbe074e3ec": "Reset oldest first to default",
   "174b12cbc39a09ab": "Fold working and monitoring threads into a Working section. They return to the inbox when they need you. The boring sidebar in Labs has no Working section.",
   "882861994bc0bc59": "The thread that has waited longest stays at the top of the inbox. Threads that come back later join at the bottom.",
-  "78b633d3406ca2b2": "sort order reverse queue inbox threads sidebar newest"
+  "78b633d3406ca2b2": "sort order reverse queue inbox threads sidebar newest",
+  "f3c43821748d8d06": "Next thread after sending",
+  "ad1b6f9d0ff06751": "Reset next thread after sending to default",
+  "820c839cb80267e5": "After you send a message, answer a request, or settle or snooze the open thread, open the top thread of the inbox, or the thread you started a new one from. With an empty inbox, start a new thread.",
+  "1b99e5d3cbb32563": "auto advance jump skip queue inbox threads sidebar submit"
 }

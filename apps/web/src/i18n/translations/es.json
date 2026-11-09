@@ -23413,5 +23413,9 @@
   "fbcbbcdbe074e3ec": "Restablecer Más antiguas primero al valor predeterminado",
   "174b12cbc39a09ab": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la bandeja de entrada cuando te necesitan. La barra lateral simple (en Experimentos) no tiene sección En curso.",
   "882861994bc0bc59": "El hilo que lleva más tiempo esperando se queda arriba de la bandeja de entrada. Los hilos que vuelven después se colocan al final.",
-  "78b633d3406ca2b2": "orden ordenar invertir cola bandeja de entrada hilos barra lateral más recientes"
+  "78b633d3406ca2b2": "orden ordenar invertir cola bandeja de entrada hilos barra lateral más recientes",
+  "f3c43821748d8d06": "Siguiente hilo tras enviar",
+  "ad1b6f9d0ff06751": "Restablecer Siguiente hilo tras enviar al valor predeterminado",
+  "820c839cb80267e5": "Después de enviar un mensaje, responder una solicitud o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada, o el hilo desde el que empezaste uno nuevo. Con la bandeja vacía, empieza un hilo nuevo.",
+  "1b99e5d3cbb32563": "avanzar automáticamente saltar omitir cola bandeja de entrada hilos barra lateral enviar"
 }

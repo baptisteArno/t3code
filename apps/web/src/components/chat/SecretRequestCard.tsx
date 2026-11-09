@@ -40,6 +40,9 @@ import {
 import { useId, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+
+import { useAdvanceAfterAnswer } from "../../hooks/useAdvanceAfterSend";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -134,6 +137,7 @@ function PendingSecretRequestForm(props: {
     reportFailure: false,
     reportDefect: false,
   });
+  const advanceAfterAnswer = useAdvanceAfterAnswer();
   const multiple = item.fields !== undefined;
   // A reference answers one value, so a card with fields is always typed.
   const configuredSources = useSecretRequestSources(props.environmentId);
@@ -170,6 +174,7 @@ function PendingSecretRequestForm(props: {
     });
     if (result._tag === "Success") {
       setReference("");
+      advanceAfterAnswer(scopeThreadRef(props.environmentId, item.threadId), item.id);
       return;
     }
     setValues(typed);

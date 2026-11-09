@@ -23483,5 +23483,9 @@
   "fbcbbcdbe074e3ec": "„Älteste zuerst“ auf Standard zurücksetzen",
   "174b12cbc39a09ab": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in den Posteingang zurück, sobald sie dich brauchen. Die schlichte Seitenleiste unter Labs hat keinen Bereich „In Arbeit“.",
   "882861994bc0bc59": "Der Thread, der am längsten wartet, bleibt oben im Posteingang. Threads, die später zurückkommen, reihen sich unten ein.",
-  "78b633d3406ca2b2": "sortierung reihenfolge umkehren warteschlange posteingang threads seitenleiste neueste"
+  "78b633d3406ca2b2": "sortierung reihenfolge umkehren warteschlange posteingang threads seitenleiste neueste",
+  "f3c43821748d8d06": "Nächster Thread nach dem Senden",
+  "ad1b6f9d0ff06751": "„Nächster Thread nach dem Senden“ auf Standard zurücksetzen",
+  "820c839cb80267e5": "Nachdem du eine Nachricht sendest, eine Anfrage beantwortest oder den offenen Thread erledigst oder zurückstellst, öffne den obersten Thread im Posteingang oder den Thread, von dem aus du einen neuen begonnen hast. Bei leerem Posteingang beginne einen neuen Thread.",
+  "1b99e5d3cbb32563": "automatisch weiter springen überspringen warteschlange posteingang threads seitenleiste senden"
 }
