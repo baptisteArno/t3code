@@ -1,4 +1,8 @@
-import { EnvironmentId, type ServerSelfUpdateCapability } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProviderDriverKind,
+  type ServerSelfUpdateCapability,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -6,6 +10,7 @@ import {
   localSwitchBlockReason,
   collectServerUpdateTargets,
   describeUpdateCapsule,
+  describeUpdateEverything,
   resolveFleetTargetVersion,
   resolveRestoredRetry,
   runUpdateEverything,
@@ -323,5 +328,39 @@ describe("resolveRestoredRetry", () => {
     expect(describeUpdateCapsule(run, [{ ...view, restoredRetry: null }], null, 0).action).toBe(
       "dismiss",
     );
+  });
+});
+
+describe("describeUpdateEverything", () => {
+  it("offers a run only when a T3 Code release is available, carrying provider updates along", () => {
+    const id = EnvironmentId.make;
+    const providerMachines = [
+      {
+        environmentId: id("local"),
+        label: "Mainbook",
+        candidates: [{ driver: ProviderDriverKind.make("codex") }],
+      },
+    ];
+    const server = {
+      environmentId: id("npm"),
+      serverLabel: "bb-1",
+      selfUpdate: "respawn",
+      targetVersion: "1.1.0",
+    } as const;
+    const offers = (plan: Partial<Parameters<typeof describeUpdateEverything>[0]>) =>
+      describeUpdateEverything({
+        localVersion: null,
+        localMachines: [],
+        servers: [],
+        providerMachines: [],
+        skipped: [],
+        ...plan,
+      }).hasUpdates;
+
+    expect(offers({ providerMachines })).toBe(false);
+    expect(offers({ localVersion: "1.1.0", providerMachines })).toBe(true);
+    expect(offers({ servers: [server] })).toBe(true);
+    // A lone app update keeps the plain download and install button.
+    expect(offers({ localVersion: "1.1.0" })).toBe(false);
   });
 });
