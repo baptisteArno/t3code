@@ -12868,7 +12868,9 @@
   "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
   "6837963e9a802a65": "Dossier actuel",
   "0ddfb7eca1084462": "Le fil qui attend depuis le plus longtemps reste en haut.",
-  "41fef89f7f92661f": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent dans la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
   "f3c43821748d8d06": "Fil suivant après l’envoi",
-  "496bd59e46f560ef": "Après l’envoi d’un message, la réponse à une demande, ou la clôture ou le report du fil ouvert, ouvre le premier fil de la boîte de réception. Si la boîte de réception est vide, commence un nouveau fil."
+  "496bd59e46f560ef": "Après l’envoi d’un message, la réponse à une demande, ou la clôture ou le report du fil ouvert, ouvre le premier fil de la boîte de réception. Si la boîte de réception est vide, commence un nouveau fil.",
+  "64a73feb37f5cf47": "Délai de réponse rapide",
+  "37ce88460a94124e": "Délai de réponse rapide",
+  "004cecbd690e8e8f": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent dans la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés. Avec Plus anciennes d’abord, un fil qui répond dans le délai de réponse rapide après votre message, ou qui attend votre réponse ou votre approbation, passe en haut. Avec un délai de 0, seuls ceux qui vous attendent remontent."
 }

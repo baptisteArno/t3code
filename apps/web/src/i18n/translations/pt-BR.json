@@ -22296,5 +22296,10 @@
   "ad1b6f9d0ff06751": "Redefinir Próxima thread após enviar para o padrão",
   "820c839cb80267e5": "Depois de enviar uma mensagem, responder a uma solicitação ou concluir ou adiar a thread aberta, abre a primeira thread da caixa de entrada, ou a thread a partir da qual você iniciou uma nova. Com a caixa de entrada vazia, inicia uma nova thread.",
   "1b99e5d3cbb32563": "avançar automaticamente pular fila caixa de entrada threads barra lateral enviar",
-  "5b0b2e00b2dee2be": "Pré-visualizar arquivo"
+  "5b0b2e00b2dee2be": "Pré-visualizar arquivo",
+  "64a73feb37f5cf47": "Janela de resposta rápida",
+  "e73178cfe1e3826f": "Janela de resposta rápida em minutos",
+  "477d41c9498a97ca": "Redefinir a janela de resposta rápida para o padrão",
+  "d48a9fcbf70a81a3": "Uma thread que responde dentro desses minutos após sua mensagem vai para o topo, enquanto você ainda tem o contexto. O mesmo vale para uma thread esperando sua resposta ou aprovação. Com 0, só essas sobem.",
+  "5d841096aaeb317d": "resposta rápida contexto recente precisa de você pergunta topo mais antigos primeiro minutos"
 }
