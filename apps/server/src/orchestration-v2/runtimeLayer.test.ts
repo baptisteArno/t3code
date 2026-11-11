@@ -3912,6 +3912,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         const during = (yield* orchestrator.getThreadProjection(threadId)).thread;
         assert.isNull(during.settledOverride);
         assert.isNull(during.archivedAt);
+        assert.equal(
+          (yield* orchestrator.getThreadShell(threadId))?.settleRequestedRunId ?? null,
+          action === "settle" ? run.id : null,
+        );
         const now = yield* DateTime.now;
         yield* eventSink.write({
           commandId: CommandId.make(`runtime-layer-${action}-after-run-completed`),

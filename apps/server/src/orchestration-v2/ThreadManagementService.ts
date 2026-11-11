@@ -1965,6 +1965,14 @@ const make = Effect.gen(function* () {
   )(function* (input) {
     const shell = input.byOwnAgent ? yield* orchestrator.getThreadShell(input.threadId) : null;
     if (shell != null && shell.activeRunId !== null) {
+      if (input.action === "settle") {
+        yield* dispatch({
+          type: "thread.settle.request",
+          commandId: input.commandId,
+          threadId: shell.id,
+          runId: shell.activeRunId,
+        });
+      }
       // Whatever cancels this request also cancels an older one, so only the newest waits.
       yield* closeAfterRun({
         action: input.action,

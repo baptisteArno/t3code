@@ -121,6 +121,20 @@ function buildAgentAwarenessDeepLink(input: {
   return `/threads/${encodeURIComponent(input.environmentId)}/${encodeURIComponent(input.threadId)}`;
 }
 
+/** Stopped runs, silent checks and runs the agent asked to settle end without an alert. */
+export function latestRunEndsQuietly(
+  thread: Pick<
+    OrchestrationV2ThreadShell,
+    "latestRunId" | "latestRunQuiet" | "latestRunStopRequested" | "settleRequestedRunId"
+  >,
+): boolean {
+  return (
+    thread.latestRunQuiet === true ||
+    thread.latestRunStopRequested === true ||
+    (thread.latestRunId !== null && thread.settleRequestedRunId === thread.latestRunId)
+  );
+}
+
 export interface ProjectThreadAwarenessV2Input {
   readonly environmentId: EnvironmentId;
   readonly project: Pick<Project, "title">;
@@ -131,12 +145,14 @@ export interface ProjectThreadAwarenessV2Input {
     | "id"
     | "lineage"
     | "latestRunBackgroundWake"
+    | "latestRunId"
     | "latestRunQuiet"
     | "latestRunStopRequested"
     | "modelSelection"
     | "pendingBackgroundTasks"
     | "pendingRuntimeRequest"
     | "settledOverride"
+    | "settleRequestedRunId"
     | "status"
     | "title"
     | "updatedAt"
@@ -158,13 +174,7 @@ export function projectThreadAwarenessV2(
   }
   // A side chat only announces its result; its waits reach the user through its parent.
   if (sideChat && phase !== "completed" && phase !== "failed") return null;
-  // A stopped run, or a scheduled check that said nothing, has no result to announce.
-  if (
-    phase === "completed" &&
-    (thread.latestRunStopRequested === true || thread.latestRunQuiet === true)
-  ) {
-    return null;
-  }
+  if (phase === "completed" && latestRunEndsQuietly(thread)) return null;
   // Like a local subagent's, a linked environment's task outcome reaches the user through its parent.
   if (thread.delegatedFrom != null && (phase === "completed" || phase === "failed")) {
     return null;
