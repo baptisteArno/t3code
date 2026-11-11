@@ -427,6 +427,7 @@ interface SidebarThreadPartitionInput {
   /** Boring mode: folders list active threads by the user's latest message. */
   readonly sortActiveBySend: boolean;
   readonly inboxOldestFirst: boolean;
+  readonly inboxQuickReplyMinutes: number;
   // Snooze wakes, the queued-turn grace and the Working shelf's exit grace depend
   // on the clock, so the minute tick, the precise snooze-wake tick and the inbox
   // tracker's expiry version are inputs: a new key repartitions.
@@ -498,6 +499,7 @@ function useSidebarThreads(input: {
   const workingShelfEnabled =
     useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
   const inboxOldestFirst = useClientSettings((s) => s.sidebarInboxOldestFirst);
+  const inboxQuickReplyMinutes = useClientSettings((s) => s.sidebarInboxQuickReplyMinutes);
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -546,6 +548,7 @@ function useSidebarThreads(input: {
     workingShelfEnabled,
     sortActiveBySend: folderGroups !== null,
     inboxOldestFirst,
+    inboxQuickReplyMinutes,
     clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
@@ -716,6 +719,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     workingShelfEnabled,
     sortActiveBySend,
     inboxOldestFirst: input.inboxOldestFirst,
+    inboxQuickReplyMinutes: input.inboxQuickReplyMinutes,
     isWorking: inboxObservation.isWorking,
     inboxReturnAt: inboxObservation.returnedAt,
     overrideThread:

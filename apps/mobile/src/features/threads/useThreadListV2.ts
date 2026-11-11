@@ -185,6 +185,7 @@ export function useThreadListV2(input: {
   readonly shelfPreferencesLoaded: boolean;
   readonly workingShelfEnabled: boolean;
   readonly inboxOldestFirst: boolean;
+  readonly inboxQuickReplyMinutes: number;
   readonly workingShelfExpanded: boolean;
   readonly projectFolders?: ThreadListV2ProjectFolders | null;
   readonly snoozedShelfExpanded: boolean;
@@ -322,6 +323,7 @@ export function useThreadListV2(input: {
         now: layoutTime,
         workingShelfEnabled,
         inboxOldestFirst: input.inboxOldestFirst,
+        inboxQuickReplyMinutes: input.inboxQuickReplyMinutes,
         workingShelfExpanded: input.workingShelfExpanded,
         projectFolders,
         inboxReturnAt: inbox.returnedAt,
@@ -358,6 +360,7 @@ export function useThreadListV2(input: {
       layoutTime,
       workingShelfEnabled,
       input.inboxOldestFirst,
+      input.inboxQuickReplyMinutes,
       input.workingShelfExpanded,
       projectFolders,
       inbox.returnedAt,

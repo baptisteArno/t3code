@@ -64,6 +64,12 @@ While the setting is off for a machine, its threads list as normal threads on ev
 
 Mobile shows groups. Create and edit them on web or desktop. Threads on a machine with an older server cannot join a group until you update it. Rename and ungroup do not reach archived threads, or older settled threads this device has not loaded.
 
+Two kinds of thread skip the queue and go to the top: one waiting on your answer, approval, or
+plan review, and one that answered within the **Quick reply window** of your message, 5 minutes
+by default. The second keeps a quick question on top while you still have its context. Both stay
+on top until you reply, settle, or snooze them. Set the window under **Oldest first**; 0 lifts only threads
+waiting on you.
+
 Turn on **Settings → General → Next thread after sending** to move through that queue as you
 reply. Each message you send opens the first pinned thread that is not working, since pinned
 threads come first, then the thread at the top of the active list. Answering an approval, a

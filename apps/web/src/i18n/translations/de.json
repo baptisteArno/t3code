@@ -23155,5 +23155,10 @@
   "ad1b6f9d0ff06751": "„Nächster Thread nach dem Senden“ auf Standard zurücksetzen",
   "820c839cb80267e5": "Nachdem du eine Nachricht sendest, eine Anfrage beantwortest oder den offenen Thread erledigst oder zurückstellst, öffne den obersten Thread im Posteingang oder den Thread, von dem aus du einen neuen begonnen hast. Bei leerem Posteingang beginne einen neuen Thread.",
   "1b99e5d3cbb32563": "automatisch weiter springen überspringen warteschlange posteingang threads seitenleiste senden",
-  "5b0b2e00b2dee2be": "Dateivorschau"
+  "5b0b2e00b2dee2be": "Dateivorschau",
+  "64a73feb37f5cf47": "Zeitfenster für schnelle Antworten",
+  "e73178cfe1e3826f": "Zeitfenster für schnelle Antworten in Minuten",
+  "477d41c9498a97ca": "Zeitfenster für schnelle Antworten auf Standard zurücksetzen",
+  "d48a9fcbf70a81a3": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, rückt nach oben, solange du den Kontext noch im Kopf hast. Ebenso ein Thread, der auf deine Antwort oder Freigabe wartet. Mit 0 rücken nur diese nach oben.",
+  "5d841096aaeb317d": "schnelle antwort frischer kontext braucht dich frage oben älteste zuerst minuten"
 }
