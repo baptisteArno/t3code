@@ -202,7 +202,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   useLiveThreadRows();
   const holdingRows = useAtomValue(steadyShellsHoldingAtom);
   const { moveThread } = useThreadListActions();
-  const { workingShelfEnabled, boringSidebarEnabled, inboxOldestFirst } =
+  const { workingShelfEnabled, boringSidebarEnabled, inboxOldestFirst, inboxQuickReplyMinutes } =
     useThreadListShelfPreferences();
   const now = useThreadListNow(threads);
   const [expanded, setExpanded] = useState({ snoozed: false, settled: false });
@@ -236,6 +236,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
               threadListInboxReturns.returnedAt,
               threads,
               inboxOldestFirst,
+              inboxQuickReplyMinutes,
             )
           : active,
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
@@ -249,6 +250,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     workingShelfEnabled,
     boringSidebarEnabled,
     inboxOldestFirst,
+    inboxQuickReplyMinutes,
   ]);
   const listedSettled = sections.settled.filter(olderSettledShelf.isListed);
   const olderSettledFailed = useOlderSettledShelfGrowth(olderSettledShelf, listedSettled);
