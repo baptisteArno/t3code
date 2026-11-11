@@ -29,6 +29,12 @@ With **Working section** on, enable **Oldest first** to keep the longest-waiting
 
 Turn on **Settings → General → Next thread after sending** to open the first available pinned or active thread after sending, answering a request, settling or snoozing.
 
+Two kinds of thread skip the queue and go to the top: one waiting on your answer, approval, or
+plan review, and one that answered within the **Quick reply window** of your message, 5 minutes
+by default. The second keeps a quick question on top while you still have its context. Both stay
+on top until you reply, settle, or snooze them. Set the window under **Oldest first**; 0 lifts only threads
+waiting on you.
+
 ## Settle, snooze, and archive
 
 Use the thread menu. On web and desktop, `mod+z` undoes a change while the notice is visible.
