@@ -14175,7 +14175,9 @@
   "c868b348e6b2f4b0": "Quitar de la cola",
   "a8edc9a3b31cf829": "¿Quitar de la cola?",
   "0ddfb7eca1084462": "El hilo que lleva más tiempo esperando se queda arriba.",
-  "41fef89f7f92661f": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover.",
   "f3c43821748d8d06": "Siguiente hilo tras enviar",
-  "496bd59e46f560ef": "Después de enviar un mensaje, responder una solicitud o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada. Con la bandeja vacía, empieza un hilo nuevo."
+  "496bd59e46f560ef": "Después de enviar un mensaje, responder una solicitud o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada. Con la bandeja vacía, empieza un hilo nuevo.",
+  "64a73feb37f5cf47": "Ventana de respuesta rápida",
+  "37ce88460a94124e": "Ventana de respuesta rápida",
+  "004cecbd690e8e8f": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover. Con Más antiguas primero, sube arriba un hilo que responde dentro de la ventana de respuesta rápida tras tu mensaje, o que espera tu respuesta o aprobación. Con la ventana en 0 solo suben los que te esperan."
 }

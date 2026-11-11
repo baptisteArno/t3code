@@ -23259,5 +23259,10 @@
   "ad1b6f9d0ff06751": "Återställ Nästa tråd efter skickande till standard",
   "820c839cb80267e5": "När du har skickat ett meddelande, svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen, eller tråden du startade en ny från. Med tom inkorg startas en ny tråd.",
   "1b99e5d3cbb32563": "automatiskt vidare hoppa hoppa över kö inkorg trådar sidofält skicka",
-  "5b0b2e00b2dee2be": "Förhandsgranska fil"
+  "5b0b2e00b2dee2be": "Förhandsgranska fil",
+  "64a73feb37f5cf47": "Fönster för snabba svar",
+  "e73178cfe1e3826f": "Fönster för snabba svar i minuter",
+  "477d41c9498a97ca": "Återställ fönstret för snabba svar till standard",
+  "d48a9fcbf70a81a3": "En tråd som svarar inom så många minuter efter ditt meddelande hamnar överst medan du fortfarande har sammanhanget. Detsamma gäller en tråd som väntar på ditt svar eller godkännande. Med 0 lyfts bara de.",
+  "5d841096aaeb317d": "snabbt svar färskt sammanhang behöver dig fråga överst äldsta först minuter"
 }
