@@ -22798,5 +22798,10 @@
   "ad1b6f9d0ff06751": "Reset next thread after sending to default",
   "820c839cb80267e5": "After you send a message, answer a request, or settle or snooze the open thread, open the top thread of the inbox, or the thread you started a new one from. With an empty inbox, start a new thread.",
   "1b99e5d3cbb32563": "auto advance jump skip queue inbox threads sidebar submit",
-  "5b0b2e00b2dee2be": "Preview file"
+  "5b0b2e00b2dee2be": "Preview file",
+  "64a73feb37f5cf47": "Quick reply window",
+  "e73178cfe1e3826f": "Quick reply window in minutes",
+  "477d41c9498a97ca": "Reset quick reply window to default",
+  "d48a9fcbf70a81a3": "A thread that answers within this many minutes of your message goes to the top, while you still have its context. So does a thread waiting on your answer or approval. Set 0 to lift only those.",
+  "5d841096aaeb317d": "fast answer fresh context needs you question top oldest first minutes"
 }
