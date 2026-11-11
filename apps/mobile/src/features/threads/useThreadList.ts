@@ -186,6 +186,7 @@ export function useThreadList(input: {
   readonly toggledGroupKeys?: ReadonlySet<string>;
   readonly workingShelfEnabled: boolean;
   readonly inboxOldestFirst: boolean;
+  readonly inboxQuickReplyMinutes: number;
   readonly workingShelfExpanded: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
   readonly snoozedShelfExpanded: boolean;
@@ -309,6 +310,7 @@ export function useThreadList(input: {
         now: layoutTime,
         workingShelfEnabled,
         inboxOldestFirst: input.inboxOldestFirst,
+        inboxQuickReplyMinutes: input.inboxQuickReplyMinutes,
         workingShelfExpanded: input.workingShelfExpanded,
         projectFolders,
         inboxReturnAt: inbox.returnedAt,
@@ -344,6 +346,7 @@ export function useThreadList(input: {
       layoutTime,
       workingShelfEnabled,
       input.inboxOldestFirst,
+      input.inboxQuickReplyMinutes,
       input.workingShelfExpanded,
       projectFolders,
       inbox.returnedAt,
