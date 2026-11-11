@@ -15,6 +15,7 @@ import type {
   DesktopThreadNotificationTarget,
 } from "@t3tools/contracts/ipc";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { latestRunEndsQuietly } from "@t3tools/shared/agentAwareness";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
@@ -629,10 +630,7 @@ export function startThreadNotifications(
     for (const [prior, state] of changed) {
       entry.gate.observe(state.thread.id, prior, state, {
         archived: state.thread.archivedAt !== null,
-        quiet:
-          state.raw.latestRunStopRequested === true ||
-          state.raw.latestRunQuiet === true ||
-          !inSidebarScope(environmentId, state.thread),
+        quiet: latestRunEndsQuietly(state.raw) || !inSidebarScope(environmentId, state.thread),
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
       });
     }

@@ -4,6 +4,7 @@ import {
   type EnvironmentId,
   type ThreadId,
   RuntimeRequestId,
+  RunId,
 } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type { Project } from "@t3tools/contracts/project";
@@ -26,6 +27,7 @@ describe("projectThreadAwarenessV2", () => {
         OrchestrationV2ThreadShell,
         | "activityRunStatus"
         | "latestRunBackgroundWake"
+        | "latestRunId"
         | "latestRunStopRequested"
         | "status"
         | "pendingBackgroundTasks"
@@ -46,8 +48,23 @@ describe("projectThreadAwarenessV2", () => {
     status: "running" as const,
     pendingRuntimeRequest: null,
     settledOverride: null,
+    latestRunId: null,
     updatedAt,
     ...overrides,
+  });
+
+  it("does not announce a run the agent asked to settle after", () => {
+    const runId = RunId.make("run-1");
+    const thread = v2Thread({ status: "completed", latestRunId: runId });
+    const awareness = (settleRequestedRunId: RunId | null) =>
+      projectThreadAwarenessV2({
+        environmentId: "env-1" as EnvironmentId,
+        project,
+        thread: { ...thread, settleRequestedRunId },
+      });
+    expect(awareness(runId)).toBeNull();
+    // A later run, like the user's next message, alerts again.
+    expect(awareness(RunId.make("run-0"))?.phase).toBe("completed");
   });
 
   it.each([
