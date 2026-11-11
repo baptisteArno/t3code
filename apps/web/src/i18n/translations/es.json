@@ -22739,5 +22739,10 @@
   "ad1b6f9d0ff06751": "Restablecer Siguiente hilo tras enviar al valor predeterminado",
   "820c839cb80267e5": "Después de enviar un mensaje, responder una solicitud o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada, o el hilo desde el que empezaste uno nuevo. Con la bandeja vacía, empieza un hilo nuevo.",
   "1b99e5d3cbb32563": "avanzar automáticamente saltar omitir cola bandeja de entrada hilos barra lateral enviar",
-  "5b0b2e00b2dee2be": "Vista previa del archivo"
+  "5b0b2e00b2dee2be": "Vista previa del archivo",
+  "64a73feb37f5cf47": "Ventana de respuesta rápida",
+  "e73178cfe1e3826f": "Ventana de respuesta rápida en minutos",
+  "477d41c9498a97ca": "Restablecer la ventana de respuesta rápida al valor predeterminado",
+  "d48a9fcbf70a81a3": "Un hilo que responde en esta cantidad de minutos tras tu mensaje sube arriba, mientras aún tienes el contexto. También un hilo que espera tu respuesta o aprobación. Con 0 solo suben esos.",
+  "5d841096aaeb317d": "respuesta rápida contexto reciente te necesita pregunta arriba más antiguas primero minutos"
 }
