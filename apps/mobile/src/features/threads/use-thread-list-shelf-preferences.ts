@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toggleThreadGroupCollapse } from "@t3tools/client-runtime/state/thread-groups";
 import type { ThreadListGroupHeading } from "@t3tools/client-runtime/state/thread-list";
+import { DEFAULT_INBOX_QUICK_REPLY_MINUTES } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";
 
@@ -17,6 +18,9 @@ export function useThreadListShelfPreferences() {
     loaded && preferencesResult.value.threadListSettledShelfExpanded === true;
   const workingShelfEnabled = loaded && preferencesResult.value.workingShelfEnabled !== false;
   const inboxOldestFirst = loaded && preferencesResult.value.inboxOldestFirst === true;
+  const inboxQuickReplyMinutes =
+    (loaded ? preferencesResult.value.inboxQuickReplyMinutes : undefined) ??
+    DEFAULT_INBOX_QUICK_REPLY_MINUTES;
   const advanceAfterSend =
     loaded && workingShelfEnabled && preferencesResult.value.advanceAfterSend === true;
   const workingShelfExpanded =
@@ -87,6 +91,7 @@ export function useThreadListShelfPreferences() {
     snoozedShelfExpanded,
     workingShelfEnabled,
     inboxOldestFirst,
+    inboxQuickReplyMinutes,
     advanceAfterSend,
     workingShelfExpanded,
     boringSidebarEnabled,
