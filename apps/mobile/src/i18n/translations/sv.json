@@ -13962,7 +13962,9 @@
   "308d0f4d21435be5": [["target"], " är inte online i T3 Code."],
   "8b02d3cdb4d6ac64": "Starta T3 Code där och återanslut sedan för att länka utan parkopplingskod.",
   "0ddfb7eca1084462": "Tråden som har väntat längst stannar överst.",
-  "41fef89f7f92661f": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
   "f3c43821748d8d06": "Nästa tråd efter skickande",
-  "496bd59e46f560ef": "När du har skickat ett meddelande, svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd."
+  "496bd59e46f560ef": "När du har skickat ett meddelande, svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd.",
+  "64a73feb37f5cf47": "Fönster för snabba svar",
+  "37ce88460a94124e": "Fönster för snabba svar",
+  "004cecbd690e8e8f": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas. Med Äldsta först hamnar en tråd överst som svarar inom fönstret för snabba svar efter ditt meddelande, eller som väntar på ditt svar eller godkännande. Med fönstret på 0 lyfts bara de som väntar på dig."
 }
