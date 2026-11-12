@@ -61,11 +61,12 @@ import {
   useDiffPanelStore,
 } from "../diffPanelStore";
 import { useLocalStorage } from "../hooks/useLocalStorage";
-import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import { ChatMarkdownAssetImage } from "./chat/ChatMarkdownMedia";
 import { workspaceAssetResource } from "./files/filePreviewMode";
+import { isHiddenDiffFile } from "@t3tools/shared/diffFileRules";
+import { useDiffFileRules } from "./diffs/useDiffFileRules";
 import { useHideTestFiles } from "./diffs/useHideTestFiles";
 import { useRenderedAppearance } from "../hooks/useTheme";
 import { useStableCallback } from "../hooks/useStableCallback";
@@ -341,6 +342,7 @@ export default function DiffPanel({
       : null,
   );
   const activeCwd = activeThread?.worktreePath ?? activeProject?.workspaceRoot;
+  const diffFileRules = useDiffFileRules(activeThread?.environmentId ?? null, activeCwd ?? null);
   const serverConfig = useAtomValue(
     serverEnvironment.configValueAtom(activeThread?.environmentId ?? null),
   );
@@ -843,16 +845,6 @@ export default function DiffPanel({
       ? Math.max(0, recordedToolCallFileCount - renderablePatch.files.length)
       : 0;
   const fileStats = new Map(lazySource?.files?.map((file) => [file.path, file]));
-  const sourceLineStat =
-    isGitSelection && selectedGitSource?.files
-      ? selectedGitSource.files.reduce(
-          (total, file) => ({
-            additions: total.additions + file.additions,
-            deletions: total.deletions + file.deletions,
-          }),
-          { additions: 0, deletions: 0 },
-        )
-      : null;
   const currentLoadDiffFiles =
     isGitSelection && activeThread && preview && selectedGitSource && canReadFiles
       ? createGitDiffFileContentsLoader(getDiffFileContents, {
@@ -940,6 +932,7 @@ export default function DiffPanel({
     theme: resolvedTheme,
     previewInput: branchDiffPreviewInput,
     preview: renderablePatch,
+    fileRules: diffFileRules,
   });
   const refreshBranchDiffPreview = refreshPreviewQuery;
   const diffRefreshKey = `diff:${activeThreadRefreshKey ?? ""}`;
@@ -989,14 +982,22 @@ export default function DiffPanel({
     return { ...entry, fileKey: `${pathKey}:${occurrence}` };
   });
   const diffFileKeys = renderableFileEntries.map((file) => file.fileKey);
-  const testFileCount = renderableFiles.filter((file) =>
-    isTestChangedFile(resolveFileDiffPath(file)),
+  const hidablePaths = new Set(
+    renderableFiles
+      .map(resolveFileDiffPath)
+      .filter((path) => isHiddenDiffFile(diffFileRules, path)),
+  );
+  const hidableFileCount = renderableFiles.filter((file) =>
+    hidablePaths.has(resolveFileDiffPath(file)),
   ).length;
+  const hideFilesLabel =
+    diffFileRules.hidden.length > 0
+      ? gt`Hide test files and ${{ setting: "t3.json hiddenFiles" }}`
+      : gt`Hide test files`;
   // Hiding is display-only: lazy loading indexes into the full list. A requested file stays visible.
-  const isFileShown = (file: FileDiffMetadata) => {
-    const path = resolveFileDiffPath(file);
-    return !hideTestFiles || path === selectedFilePath || !isTestChangedFile(path);
-  };
+  const isPathShown = (path: string) =>
+    !hideTestFiles || path === selectedFilePath || !isHiddenDiffFile(diffFileRules, path);
+  const isFileShown = (file: FileDiffMetadata) => isPathShown(resolveFileDiffPath(file));
   const shownFileEntries = renderableFileEntries.filter(({ fileDiff }) => isFileShown(fileDiff));
   const shownFileKeys = shownFileEntries.map((file) => file.fileKey);
   const defaultCollapsedDiffFileKeys =
@@ -1043,7 +1044,18 @@ export default function DiffPanel({
     (file) => file.cacheKey?.endsWith(":pending") && isFileShown(file),
   );
   const allDiffFilesCollapsed = areAllDiffFilesCollapsed(shownFileKeys, collapsedDiffFileKeys);
-  const diffLineStat = sourceLineStat ?? getDiffLineStat(renderableFiles);
+  const diffLineStat =
+    isGitSelection && selectedGitSource?.files
+      ? selectedGitSource.files
+          .filter((file) => isPathShown(file.path))
+          .reduce(
+            (total, file) => ({
+              additions: total.additions + file.additions,
+              deletions: total.deletions + file.deletions,
+            }),
+            { additions: 0, deletions: 0 },
+          )
+      : getDiffLineStat(renderableFiles.filter(isFileShown));
   const fileTreeEntries = fileTreeOpen
     ? diffFileTreeEntries(shownFileEntries.map((entry) => entry.fileDiff))
     : EMPTY_FILE_TREE_ENTRIES;
@@ -1852,11 +1864,11 @@ export default function DiffPanel({
         >
           <PilcrowIcon className="size-3.5" />
         </SharedTooltipTrigger>
-        {testFileCount > 0 && (
+        {hidableFileCount > 0 && (
           <SharedTooltipTrigger
             render={
               <Toggle
-                aria-label={gt`Hide test files`}
+                aria-label={hideFilesLabel}
                 variant="ghost"
                 size="sm"
                 pressed={hideTestFiles}
@@ -1865,14 +1877,10 @@ export default function DiffPanel({
             }
             label={
               hideTestFiles
-                ? gt`${plural(
-                    { count: testFileCount },
-                    {
-                      one: part`Show ${{ count: testFileCount }} hidden test file`,
-                      other: part`Show ${{ count: testFileCount }} hidden test files`,
-                    },
-                  )}`
-                : gt`Hide test files`
+                ? diffFileRules.hidden.length > 0
+                  ? gt`${plural({ count: hidableFileCount }, { one: part`Show ${{ count: hidableFileCount }} hidden file`, other: part`Show ${{ count: hidableFileCount }} hidden files` })}`
+                  : gt`${plural({ count: hidableFileCount }, { one: part`Show ${{ count: hidableFileCount }} hidden test file`, other: part`Show ${{ count: hidableFileCount }} hidden test files` })}`
+                : hideFilesLabel
             }
           >
             <FlaskConicalOffIcon className="size-3.5" />
@@ -1978,19 +1986,15 @@ export default function DiffPanel({
                   </p>
                 </div>
               )
-            ) : shownFileEntries.length === 0 && testFileCount > 0 ? (
+            ) : shownFileEntries.length === 0 && hidableFileCount > 0 ? (
               <div className="flex h-full flex-wrap items-center justify-center gap-2 px-3 py-2 text-xs text-muted-foreground/70">
                 <p>
-                  {gt`${plural(
-                    { count: testFileCount },
-                    {
-                      one: part`${{ count: testFileCount }} test file hidden`,
-                      other: part`${{ count: testFileCount }} test files hidden`,
-                    },
-                  )}`}
+                  {diffFileRules.hidden.length > 0
+                    ? gt`${plural({ count: hidableFileCount }, { one: part`${{ count: hidableFileCount }} file hidden`, other: part`${{ count: hidableFileCount }} files hidden` })}`
+                    : gt`${plural({ count: hidableFileCount }, { one: part`${{ count: hidableFileCount }} test file hidden`, other: part`${{ count: hidableFileCount }} test files hidden` })}`}
                 </p>
                 <InlineButton onClick={() => setHideTestFiles(false)}>
-                  {gt`Show test files`}
+                  {diffFileRules.hidden.length > 0 ? gt`Show hidden files` : gt`Show test files`}
                 </InlineButton>
               </div>
             ) : (lazySource || renderablePatch?.kind === "files") && !workerPoolReady ? (
