@@ -50,7 +50,7 @@ import {
   pullRequestDiffInitialPosition,
 } from "./pullRequestDiffDebug";
 import { usePullRequestDiffHighlightFiles } from "./usePullRequestDiffHighlightFiles";
-import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
+import { isHiddenDiffFile } from "@t3tools/shared/diffFileRules";
 import {
   useFocusEffect,
   useNavigation,
@@ -1064,6 +1064,10 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const [pickedPath, setJumpPath] = useState<string | null>(null);
   const filter = usePullRequestFileFilter(
     result.parsed,
+    {
+      environmentId: route.params.environmentId,
+      workspaceRoot: detail.data?.workspaceRoot ?? null,
+    },
     viewed,
     linkPath ?? (route.params.focus ? route.params.path : undefined),
     [
@@ -1214,7 +1218,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const jumpedUnder = useRef<typeof filterChoice | null>(targetFile ? filterChoice : null);
   const hasTestFiles =
     result.parsed.kind === "files" &&
-    result.parsed.files.some((file) => isTestChangedFile(file.path));
+    result.parsed.files.some((file) => isHiddenDiffFile(filter.rules, file.path));
   const jumpStarted = () =>
     jumpedUnder.current !== null &&
     (!hasTestFiles || jumpedUnder.current.hideTestFiles === filter.hideTestFiles) &&
@@ -1348,7 +1352,10 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       },
       {
         id: "hide-tests",
-        title: gt`Hide test files`,
+        title:
+          filter.rules.hidden.length > 0
+            ? gt`Hide test files and ${{ setting: "t3.json hiddenFiles" }}`
+            : gt`Hide test files`,
         icon: "line.3.horizontal.decrease",
         selected: filter.hideTestFiles,
         onPress: toggleTestFiles,
@@ -1398,13 +1405,11 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
           },
         )}`}${
           filter.hideTestFiles && filter.hiddenCount
-            ? ` · ${gt`${plural(
-                { count: filter.hiddenCount },
-                {
-                  one: part`${{ count: filter.hiddenCount }} test hidden`,
-                  other: part`${{ count: filter.hiddenCount }} tests hidden`,
-                },
-              )}`}`
+            ? ` · ${
+                filter.rules.hidden.length > 0
+                  ? `${filter.hiddenCount} hidden`
+                  : gt`${plural({ count: filter.hiddenCount }, { one: part`${{ count: filter.hiddenCount }} test hidden`, other: part`${{ count: filter.hiddenCount }} tests hidden` })}`
+              }`
             : ""
         }${
           filter.hiddenViewedCount
@@ -1557,10 +1562,24 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
             !seekingFile ? (
             <View style={{ paddingTop: contentTopInset }}>
               <EmptyState
-                title={gt`Only test files changed`}
-                detail={gt`Test files are hidden from this review.`}
+                title={
+                  filter.rules.hidden.length > 0
+                    ? gt`Only hidden files changed`
+                    : gt`Only test files changed`
+                }
+                detail={
+                  filter.rules.hidden.length > 0
+                    ? gt`Test files and ${{ setting: "t3.json hiddenFiles" }} are hidden from this review.`
+                    : gt`Test files are hidden from this review.`
+                }
                 action={
-                  <Button label={gt`Show test files`} tone="contrast" onPress={filter.showAll} />
+                  <Button
+                    label={
+                      filter.rules.hidden.length > 0 ? gt`Show hidden files` : gt`Show test files`
+                    }
+                    tone="contrast"
+                    onPress={filter.showAll}
+                  />
                 }
                 variant="plain"
               />
