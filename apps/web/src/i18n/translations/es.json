@@ -22442,5 +22442,47 @@
   "e73178cfe1e3826f": "Ventana de respuesta rápida en minutos",
   "477d41c9498a97ca": "Restablecer la ventana de respuesta rápida al valor predeterminado",
   "d48a9fcbf70a81a3": "Un hilo que responde en esta cantidad de minutos tras tu mensaje sube arriba, mientras aún tienes el contexto. También un hilo que espera tu respuesta o aprobación. Con 0 solo suben esos.",
-  "5d841096aaeb317d": "respuesta rápida contexto reciente te necesita pregunta arriba más antiguas primero minutos"
+  "5d841096aaeb317d": "respuesta rápida contexto reciente te necesita pregunta arriba más antiguas primero minutos",
+  "507976f1a62a7cfe": ["Ocultar archivos de prueba y ", ["setting"]],
+  "3140a16809b6e264": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mostrar ", ["count"], " archivo oculto"],
+        "other": ["Mostrar ", ["count"], " archivos ocultos"]
+      }
+    ]
+  ],
+  "2a06df13f8c3ab5d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo oculto"],
+        "other": [["count"], " archivos ocultos"]
+      }
+    ]
+  ],
+  "d8d3790d7daaad0c": "Mostrar archivos ocultos",
+  "9c3e84e37ee8bf82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", sin ", ["count"], " archivo oculto"],
+        "other": [", sin ", ["count"], " archivos ocultos"]
+      }
+    ]
+  ],
+  "91d0f93c717f23e5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", sin ", ["count"], " archivo de prueba oculto"],
+        "other": [", sin ", ["count"], " archivos de prueba ocultos"]
+      }
+    ]
+  ]
 }

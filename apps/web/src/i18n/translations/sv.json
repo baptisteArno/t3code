@@ -22281,5 +22281,47 @@
   "e73178cfe1e3826f": "Fönster för snabba svar i minuter",
   "477d41c9498a97ca": "Återställ fönstret för snabba svar till standard",
   "d48a9fcbf70a81a3": "En tråd som svarar inom så många minuter efter ditt meddelande hamnar överst medan du fortfarande har sammanhanget. Detsamma gäller en tråd som väntar på ditt svar eller godkännande. Med 0 lyfts bara de.",
-  "5d841096aaeb317d": "snabbt svar färskt sammanhang behöver dig fråga överst äldsta först minuter"
+  "5d841096aaeb317d": "snabbt svar färskt sammanhang behöver dig fråga överst äldsta först minuter",
+  "507976f1a62a7cfe": ["Dölj testfiler och ", ["setting"]],
+  "3140a16809b6e264": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Visa ", ["count"], " dold fil"],
+        "other": ["Visa ", ["count"], " dolda filer"]
+      }
+    ]
+  ],
+  "2a06df13f8c3ab5d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil dold"],
+        "other": [["count"], " filer dolda"]
+      }
+    ]
+  ],
+  "d8d3790d7daaad0c": "Visa dolda filer",
+  "9c3e84e37ee8bf82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", utan ", ["count"], " dold fil"],
+        "other": [", utan ", ["count"], " dolda filer"]
+      }
+    ]
+  ],
+  "91d0f93c717f23e5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", utan ", ["count"], " dold testfil"],
+        "other": [", utan ", ["count"], " dolda testfiler"]
+      }
+    ]
+  ]
 }

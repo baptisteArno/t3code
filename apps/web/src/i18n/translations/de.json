@@ -22509,5 +22509,47 @@
   "e73178cfe1e3826f": "Zeitfenster für schnelle Antworten in Minuten",
   "477d41c9498a97ca": "Zeitfenster für schnelle Antworten auf Standard zurücksetzen",
   "d48a9fcbf70a81a3": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, rückt nach oben, solange du den Kontext noch im Kopf hast. Ebenso ein Thread, der auf deine Antwort oder Freigabe wartet. Mit 0 rücken nur diese nach oben.",
-  "5d841096aaeb317d": "schnelle antwort frischer kontext braucht dich frage oben älteste zuerst minuten"
+  "5d841096aaeb317d": "schnelle antwort frischer kontext braucht dich frage oben älteste zuerst minuten",
+  "507976f1a62a7cfe": ["Testdateien und ", ["setting"], " ausblenden"],
+  "3140a16809b6e264": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ausgeblendete Datei anzeigen"],
+        "other": [["count"], " ausgeblendete Dateien anzeigen"]
+      }
+    ]
+  ],
+  "2a06df13f8c3ab5d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Datei ausgeblendet"],
+        "other": [["count"], " Dateien ausgeblendet"]
+      }
+    ]
+  ],
+  "d8d3790d7daaad0c": "Ausgeblendete Dateien anzeigen",
+  "9c3e84e37ee8bf82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ohne ", ["count"], " ausgeblendete Datei"],
+        "other": [", ohne ", ["count"], " ausgeblendete Dateien"]
+      }
+    ]
+  ],
+  "91d0f93c717f23e5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", ohne ", ["count"], " ausgeblendete Testdatei"],
+        "other": [", ohne ", ["count"], " ausgeblendete Testdateien"]
+      }
+    ]
+  ]
 }
