@@ -13859,5 +13859,20 @@
   "496bd59e46f560ef": "After you send a message, answer a request, or settle or snooze the open thread, open the top thread of the inbox. With an empty inbox, start a new thread.",
   "64a73feb37f5cf47": "Quick reply window",
   "37ce88460a94124e": "Quick reply window",
-  "004cecbd690e8e8f": "Fold working and monitoring threads into a Working section. They return to the list when they need you. While this is on, active threads are ordered by time and cannot be moved. With Oldest first, a thread that answers within the quick reply window of your message, or waits on your answer or approval, goes to the top. Set the window to 0 to lift only those waiting on you."
+  "004cecbd690e8e8f": "Fold working and monitoring threads into a Working section. They return to the list when they need you. While this is on, active threads are ordered by time and cannot be moved. With Oldest first, a thread that answers within the quick reply window of your message, or waits on your answer or approval, goes to the top. Set the window to 0 to lift only those waiting on you.",
+  "2a06df13f8c3ab5d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file hidden"],
+        "other": [["count"], " files hidden"]
+      }
+    ]
+  ],
+  "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
+  "67d89add43012f9b": "No visible files loaded yet",
+  "d908dcab8fb0ebfe": "Only hidden files changed",
+  "5af6cfc63be1c67a": ["Test files and ", ["setting"], " are hidden from this review."],
+  "d8d3790d7daaad0c": "Show hidden files"
 }
