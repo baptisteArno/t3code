@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { buildNativeReviewDiffData } from "../review/nativeReviewDiffAdapter";
 import { buildReviewParsedDiff } from "../review/reviewModel";
+import { BUILT_IN_DIFF_FILE_RULES, compileDiffFileRules } from "@t3tools/shared/diffFileRules";
 import {
-  filterPullRequestTestFiles,
+  filterPullRequestFiles,
   filterPullRequestViewedFiles,
   shownPatchIndices,
   viewedFilePaths,
@@ -20,7 +21,7 @@ describe("mobile PR test file filter", () => {
         .join("\n"),
       "pr",
     );
-    const visible = filterPullRequestTestFiles(parsed, true);
+    const visible = filterPullRequestFiles(parsed, BUILT_IN_DIFF_FILE_RULES, true);
     if (parsed.kind !== "files" || visible.kind !== "files") throw new Error("Expected files");
     expect(visible.files.map((file) => file.path)).toEqual(["src/first.ts", "src/second.ts"]);
     expect(visible.fileCount).toBe(2);
@@ -32,8 +33,22 @@ describe("mobile PR test file filter", () => {
     const visibleData = buildNativeReviewDiffData(visible);
     const visibleIds = new Set(visible.files.map((file) => file.id));
     expect(visibleData.rows).toEqual(allRows.filter((row) => visibleIds.has(row.fileId ?? "")));
-    expect(filterPullRequestTestFiles(parsed, false)).toBe(parsed);
+    expect(filterPullRequestFiles(parsed, BUILT_IN_DIFF_FILE_RULES, false)).toBe(parsed);
     expect(parsed.files).toHaveLength(4);
+  });
+
+  it("orders files by t3.json and hides its patterns only while hiding is on", () => {
+    const parsed = buildReviewParsedDiff(
+      ["bun.lock", "src/app.ts", "src/model.ts"].map(patch).join("\n"),
+      "pr",
+    );
+    const rules = compileDiffFileRules({ hiddenFiles: ["bun.lock"], sort: { src: ["model.ts"] } });
+    const paths = (hideFiles: boolean) => {
+      const visible = filterPullRequestFiles(parsed, rules, hideFiles);
+      return visible.kind === "files" ? visible.files.map((file) => file.path) : [];
+    };
+    expect(paths(true)).toEqual(["src/model.ts", "src/app.ts"]);
+    expect(paths(false)).toEqual(["bun.lock", "src/model.ts", "src/app.ts"]);
   });
 
   it("hides viewed files except those kept on screen", () => {
@@ -65,8 +80,13 @@ describe("mobile PR test file filter", () => {
     const files = ["a.test.ts", "b.test.ts", "c.test.ts", "d.ts", "e.test.ts", "f.ts", "g.ts"].map(
       (path) => ({ path }),
     );
-    expect(shownPatchIndices(files, true, null)).toEqual([3, 5, 6]);
-    expect(shownPatchIndices(files, true, 5)).toEqual([5, 6]);
-    expect(shownPatchIndices(files, false, null)).toEqual([0, 1, 2]);
+    const rules = BUILT_IN_DIFF_FILE_RULES;
+    expect(shownPatchIndices(files, rules, true, null)).toEqual([3, 5, 6]);
+    expect(shownPatchIndices(files, rules, true, 5)).toEqual([5, 6]);
+    expect(shownPatchIndices(files, rules, false, null)).toEqual([0, 1, 2]);
+    expect(shownPatchIndices(files, rules, true, null, "b.test.ts")).toEqual([1, 3, 5]);
+    const configured = compileDiffFileRules({ hiddenFiles: ["d.ts"], sort: { ".": ["g.ts"] } });
+    expect(shownPatchIndices(files, configured, true, null)).toEqual([6, 5]);
+    expect(shownPatchIndices(files, configured, false, 6)).toEqual([6, 0, 1]);
   });
 });
