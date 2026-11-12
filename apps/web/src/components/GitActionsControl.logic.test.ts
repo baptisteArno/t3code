@@ -221,7 +221,7 @@ describe("resolveChangesTotals", () => {
           },
         }),
       ),
-      { insertions: 7, deletions: 2, baseRef: null, breakdown: null },
+      { insertions: 7, deletions: 2, baseRef: null, breakdown: null, hiddenFileCount: 0 },
     );
   });
 });
