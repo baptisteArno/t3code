@@ -13783,5 +13783,20 @@
   "496bd59e46f560ef": "När du har skickat ett meddelande, svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd.",
   "64a73feb37f5cf47": "Fönster för snabba svar",
   "37ce88460a94124e": "Fönster för snabba svar",
-  "004cecbd690e8e8f": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas. Med Äldsta först hamnar en tråd överst som svarar inom fönstret för snabba svar efter ditt meddelande, eller som väntar på ditt svar eller godkännande. Med fönstret på 0 lyfts bara de som väntar på dig."
+  "004cecbd690e8e8f": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas. Med Äldsta först hamnar en tråd överst som svarar inom fönstret för snabba svar efter ditt meddelande, eller som väntar på ditt svar eller godkännande. Med fönstret på 0 lyfts bara de som väntar på dig.",
+  "2a06df13f8c3ab5d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil dold"],
+        "other": [["count"], " filer dolda"]
+      }
+    ]
+  ],
+  "507976f1a62a7cfe": ["Dölj testfiler och ", ["setting"]],
+  "67d89add43012f9b": "Inga synliga filer har lästs in än",
+  "d908dcab8fb0ebfe": "Endast dolda filer har ändrats",
+  "5af6cfc63be1c67a": ["Testfiler och ", ["setting"], " är dolda i den här granskningen."],
+  "d8d3790d7daaad0c": "Visa dolda filer"
 }
