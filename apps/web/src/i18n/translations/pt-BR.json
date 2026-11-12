@@ -22760,5 +22760,47 @@
   "e73178cfe1e3826f": "Janela de resposta rápida em minutos",
   "477d41c9498a97ca": "Redefinir a janela de resposta rápida para o padrão",
   "d48a9fcbf70a81a3": "Uma thread que responde dentro desses minutos após sua mensagem vai para o topo, enquanto você ainda tem o contexto. O mesmo vale para uma thread esperando sua resposta ou aprovação. Com 0, só essas sobem.",
-  "5d841096aaeb317d": "resposta rápida contexto recente precisa de você pergunta topo mais antigos primeiro minutos"
+  "5d841096aaeb317d": "resposta rápida contexto recente precisa de você pergunta topo mais antigos primeiro minutos",
+  "507976f1a62a7cfe": ["Ocultar arquivos de teste e ", ["setting"]],
+  "3140a16809b6e264": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Mostrar ", ["count"], " arquivo oculto"],
+        "other": ["Mostrar ", ["count"], " arquivos ocultos"]
+      }
+    ]
+  ],
+  "2a06df13f8c3ab5d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arquivo oculto"],
+        "other": [["count"], " arquivos ocultos"]
+      }
+    ]
+  ],
+  "d8d3790d7daaad0c": "Mostrar arquivos ocultos",
+  "9c3e84e37ee8bf82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", sem ", ["count"], " arquivo oculto"],
+        "other": [", sem ", ["count"], " arquivos ocultos"]
+      }
+    ]
+  ],
+  "91d0f93c717f23e5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", sem ", ["count"], " arquivo de teste oculto"],
+        "other": [", sem ", ["count"], " arquivos de teste ocultos"]
+      }
+    ]
+  ]
 }

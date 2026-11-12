@@ -24381,5 +24381,47 @@
   "e73178cfe1e3826f": "Quick reply window in minutes",
   "477d41c9498a97ca": "Reset quick reply window to default",
   "d48a9fcbf70a81a3": "A thread that answers within this many minutes of your message goes to the top, while you still have its context. So does a thread waiting on your answer or approval. Set 0 to lift only those.",
-  "5d841096aaeb317d": "fast answer fresh context needs you question top oldest first minutes"
+  "5d841096aaeb317d": "fast answer fresh context needs you question top oldest first minutes",
+  "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
+  "3140a16809b6e264": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Show ", ["count"], " hidden file"],
+        "other": ["Show ", ["count"], " hidden files"]
+      }
+    ]
+  ],
+  "2a06df13f8c3ab5d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file hidden"],
+        "other": [["count"], " files hidden"]
+      }
+    ]
+  ],
+  "d8d3790d7daaad0c": "Show hidden files",
+  "9c3e84e37ee8bf82": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", without ", ["count"], " hidden file"],
+        "other": [", without ", ["count"], " hidden files"]
+      }
+    ]
+  ],
+  "91d0f93c717f23e5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [", without ", ["count"], " hidden test file"],
+        "other": [", without ", ["count"], " hidden test files"]
+      }
+    ]
+  ]
 }

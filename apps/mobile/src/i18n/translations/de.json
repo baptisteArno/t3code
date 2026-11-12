@@ -13582,5 +13582,20 @@
   "496bd59e46f560ef": "Nachdem du eine Nachricht sendest, eine Anfrage beantwortest oder den offenen Thread erledigst oder zurückstellst, öffne den obersten Thread im Posteingang. Bei leerem Posteingang beginne einen neuen Thread.",
   "64a73feb37f5cf47": "Zeitfenster für schnelle Antworten",
   "37ce88460a94124e": "Zeitfenster für schnelle Antworten",
-  "004cecbd690e8e8f": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in die Liste zurück, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden. Mit „Älteste zuerst“ rückt ein Thread nach oben, der innerhalb des Zeitfensters für schnelle Antworten auf deine Nachricht antwortet oder auf deine Antwort oder Freigabe wartet. Mit 0 als Zeitfenster rücken nur die nach oben, die auf dich warten."
+  "004cecbd690e8e8f": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in die Liste zurück, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden. Mit „Älteste zuerst“ rückt ein Thread nach oben, der innerhalb des Zeitfensters für schnelle Antworten auf deine Nachricht antwortet oder auf deine Antwort oder Freigabe wartet. Mit 0 als Zeitfenster rücken nur die nach oben, die auf dich warten.",
+  "2a06df13f8c3ab5d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Datei ausgeblendet"],
+        "other": [["count"], " Dateien ausgeblendet"]
+      }
+    ]
+  ],
+  "507976f1a62a7cfe": ["Testdateien und ", ["setting"], " ausblenden"],
+  "67d89add43012f9b": "Noch keine sichtbaren Dateien geladen",
+  "d908dcab8fb0ebfe": "Nur ausgeblendete Dateien wurden geändert",
+  "5af6cfc63be1c67a": ["Testdateien und ", ["setting"], " sind in dieser Prüfung ausgeblendet."],
+  "d8d3790d7daaad0c": "Ausgeblendete Dateien anzeigen"
 }

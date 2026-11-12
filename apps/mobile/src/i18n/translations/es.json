@@ -13544,5 +13544,24 @@
   "496bd59e46f560ef": "Después de enviar un mensaje, responder una solicitud o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada. Con la bandeja vacía, empieza un hilo nuevo.",
   "64a73feb37f5cf47": "Ventana de respuesta rápida",
   "37ce88460a94124e": "Ventana de respuesta rápida",
-  "004cecbd690e8e8f": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover. Con Más antiguas primero, sube arriba un hilo que responde dentro de la ventana de respuesta rápida tras tu mensaje, o que espera tu respuesta o aprobación. Con la ventana en 0 solo suben los que te esperan."
+  "004cecbd690e8e8f": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover. Con Más antiguas primero, sube arriba un hilo que responde dentro de la ventana de respuesta rápida tras tu mensaje, o que espera tu respuesta o aprobación. Con la ventana en 0 solo suben los que te esperan.",
+  "2a06df13f8c3ab5d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo oculto"],
+        "other": [["count"], " archivos ocultos"]
+      }
+    ]
+  ],
+  "507976f1a62a7cfe": ["Ocultar archivos de prueba y ", ["setting"]],
+  "67d89add43012f9b": "Aún no se ha cargado ningún archivo visible",
+  "d908dcab8fb0ebfe": "Solo cambiaron archivos ocultos",
+  "5af6cfc63be1c67a": [
+    "Los archivos de prueba y ",
+    ["setting"],
+    " están ocultos en esta revisión."
+  ],
+  "d8d3790d7daaad0c": "Mostrar archivos ocultos"
 }

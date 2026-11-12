@@ -66,6 +66,7 @@ import { resolveSelectedReviewFileId } from "./reviewPaneSelection";
 import { buildReviewSectionMenu } from "./review-section-menu";
 import { reportShowcaseSceneRendered } from "../showcase/showcaseRenderSignal";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import type { DiffFileRules } from "@t3tools/shared/diffFileRules";
 import type { useHideTestFilesPreference } from "../pull-requests/usePullRequestFileFilter";
 
 function ReviewHeader(
@@ -75,7 +76,9 @@ function ReviewHeader(
     readonly showChangedFilesToggle: boolean;
     readonly selectedRepositoryKey: string | null;
     readonly onSelectRepository: (key: string | null) => void;
-    readonly fileFilter: ReturnType<typeof useHideTestFilesPreference>;
+    readonly fileFilter: ReturnType<typeof useHideTestFilesPreference> & {
+      readonly rules: DiffFileRules;
+    };
     readonly onSelectSection: (sectionId: string) => void;
     readonly onReturnToThread: () => void;
   },
@@ -143,7 +146,10 @@ function ReviewHeader(
                     items: [
                       {
                         id: "hide-tests",
-                        title: gt`Hide test files`,
+                        title:
+                          props.fileFilter.rules.hidden.length > 0
+                            ? gt`Hide test files and ${{ setting: "t3.json hiddenFiles" }}`
+                            : gt`Hide test files`,
                         icon: "line.3.horizontal.decrease",
                         selected: props.fileFilter.hideTestFiles,
                         onPress: props.fileFilter.toggle,
@@ -458,6 +464,10 @@ export function ReviewSheet(props: ReviewSheetProps) {
     repositorySelection !== null && repositorySelection.sectionId === selectedSection?.id
       ? (repositoryGroups?.find((group) => group.key === repositorySelection.key) ?? null)
       : null;
+  const fileReveal = useReviewFileReveal(reviewCache.threadKey);
+  // The reveal clears once the file is in view; it stays shown for the rest of the visit.
+  const [shownReveal, setShownReveal] = useState(fileReveal);
+  if (fileReveal !== null && fileReveal !== shownReveal) setShownReveal(fileReveal);
   const {
     headerDiffSummary,
     nativeReviewDiffData,
@@ -482,6 +492,10 @@ export function ReviewSheet(props: ReviewSheetProps) {
             folder: selectedRepository.relativePath,
             folders: repositoryGroups.map((group) => group.relativePath).join("\0"),
           },
+    includePath:
+      shownReveal !== null && shownReveal.sectionId === selectedSection?.id
+        ? shownReveal.path
+        : undefined,
   });
   // Expo may return null before registration or in older binaries; use the fallback.
   const NativeReviewDiffView = resolveNativeReviewDiffView();
@@ -521,7 +535,6 @@ export function ReviewSheet(props: ReviewSheetProps) {
       : undefined,
   });
   const { collapsedFileIds, toggleExpandedFile, toggleViewedFile, viewedFileIds } = fileVisibility;
-  const fileReveal = useReviewFileReveal(reviewCache.threadKey);
   const revealedFileId =
     fileReveal !== null && fileReveal.sectionId === selectedSection?.id
       ? reviewFiles.find((file) => file.path === fileReveal.path)?.id
@@ -677,6 +690,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const showChangedFilesToggle = panes.supportsAuxiliaryPane && showChangedFilesPane;
 
   const allFilesHidden = reviewFiles.length === 0 && fileFilter.hiddenCount > 0;
+  const hidesConfiguredFiles = fileFilter.rules.hidden.length > 0;
   const listHeader = (() => {
     const children: ReactElement[] = [];
 
@@ -712,10 +726,18 @@ export function ReviewSheet(props: ReviewSheetProps) {
       children.push(
         <EmptyState
           key="review-tests-hidden"
-          title={gt`Only test files changed`}
-          detail={gt`Test files are hidden from this review.`}
+          title={hidesConfiguredFiles ? gt`Only hidden files changed` : gt`Only test files changed`}
+          detail={
+            hidesConfiguredFiles
+              ? gt`Test files and ${{ setting: "t3.json hiddenFiles" }} are hidden from this review.`
+              : gt`Test files are hidden from this review.`
+          }
           action={
-            <Button label={gt`Show test files`} tone="contrast" onPress={fileFilter.showAll} />
+            <Button
+              label={hidesConfiguredFiles ? gt`Show hidden files` : gt`Show test files`}
+              tone="contrast"
+              onPress={fileFilter.showAll}
+            />
           }
           variant="plain"
         />,
