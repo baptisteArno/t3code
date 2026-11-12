@@ -1,11 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
+import { EnvironmentId } from "@t3tools/contracts";
+import { diffFileRulesFromT3ProjectFile } from "@t3tools/shared/diffFileRules";
 import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";
 import type { ReviewParsedDiff } from "../review/reviewModel";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useT3ProjectFileContents } from "../../state/t3-project-file";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
-  filterPullRequestTestFiles,
+  filterPullRequestFiles,
   filterPullRequestViewedFiles,
   viewedFilePaths,
 } from "./pullRequestFileFilters";
@@ -29,12 +32,18 @@ export function useHideTestFilesPreference() {
   };
 }
 
+/** Hides and orders files by the built-in test detection, the checkout's t3.json and viewed marks. */
 export function usePullRequestFileFilter(
   parsed: ReviewParsedDiff,
+  checkout: { readonly environmentId: string; readonly workspaceRoot: string | null },
   viewed: ReturnType<typeof usePullRequestFilesViewed>,
   includePath?: string,
   keptPaths: readonly string[] = [],
 ) {
+  const rules = diffFileRulesFromT3ProjectFile(
+    useT3ProjectFileContents(EnvironmentId.make(checkout.environmentId), checkout.workspaceRoot)
+      .contents,
+  );
   const preference = useHideTestFilesPreference();
   const { hideTestFiles } = preference;
   const preferences = useAtomValue(mobilePreferencesAtom);
@@ -44,8 +53,8 @@ export function usePullRequestFileFilter(
     AsyncResult.isSuccess(preferences) &&
     preferences.value.pullRequestHideViewedFiles === true;
   const withoutTests = useMemo(
-    () => filterPullRequestTestFiles(parsed, hideTestFiles, includePath),
-    [parsed, hideTestFiles, includePath],
+    () => filterPullRequestFiles(parsed, rules, hideTestFiles, includePath),
+    [parsed, rules, hideTestFiles, includePath],
   );
   const { viewed: viewedPaths, hidden } = viewedFilePaths(
     withoutTests,
@@ -71,6 +80,7 @@ export function usePullRequestFileFilter(
     ...preference,
     parsed: visible,
     hiddenCount,
+    rules,
     hideViewedFiles,
     viewedCount: viewedPaths.length,
     hiddenViewedCount: hiddenViewedPaths.length,
