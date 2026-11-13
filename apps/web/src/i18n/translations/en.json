@@ -22802,7 +22802,6 @@
   "64a73feb37f5cf47": "Quick reply window",
   "e73178cfe1e3826f": "Quick reply window in minutes",
   "477d41c9498a97ca": "Reset quick reply window to default",
-  "d48a9fcbf70a81a3": "A thread that answers within this many minutes of your message goes to the top, while you still have its context. So does a thread waiting on your answer or approval. Set 0 to lift only those.",
   "5d841096aaeb317d": "fast answer fresh context needs you question top oldest first minutes",
   "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
   "3140a16809b6e264": [
@@ -22846,5 +22845,14 @@
       }
     ]
   ],
-  "b2ddea00ee825829": "Composer: Send and Stay on Thread"
+  "b2ddea00ee825829": "Composer: Send and Stay on Thread",
+  "652e3e4292197762": "Only when a thread needs you",
+  "979ddb0cd28f7aec": [
+    "Alert only for a thread waiting on your answer, approval or plan, or one that answered within ",
+    ["minutes"],
+    " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."
+  ],
+  "f238d91a88839ac7": "Reset only when a thread needs you to default",
+  "bc343dee852a15e5": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. Oldest first lifts it; Only when a thread needs you alerts. 0 turns this off.",
+  "9b4f4c60756ba95f": "notification filter quiet quick reply input approval needs you now silent"
 }
