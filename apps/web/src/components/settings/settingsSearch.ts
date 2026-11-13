@@ -916,12 +916,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification sound alert completion input approval desktop")],
   },
   {
-    id: "notifications-only-when-needed",
-    title: msg("Only when a thread needs you"),
-    to: "/settings/general",
-    searchTerms: [msg("notification sound quiet completion finished approval input failure")],
-  },
-  {
     id: "host-request-notifications",
     title: msg("T3 Connect join requests"),
     to: "/settings/general",
@@ -933,6 +927,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("In-app notifications"),
     to: "/settings/general",
     searchTerms: [msg("notification toast popup completion input approval failure")],
+  },
+  {
+    id: "notifications-only-when-needed",
+    title: msg("Only when a thread needs you"),
+    to: "/settings/general",
+    searchTerms: [msg("notification filter quiet quick reply input approval needs you now silent")],
   },
   {
     id: "telemetry",

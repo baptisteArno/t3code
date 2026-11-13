@@ -947,6 +947,8 @@ export function GeneralSettingsPanel() {
   const lastEnabledProjectGroupingMode = useRef<SidebarProjectGroupingMode>(
     readLastEnabledProjectGroupingMode(),
   );
+  // The filter only narrows alerts, so it has nothing to act on while both kinds are off.
+  const notificationsOn = settings.notificationMode !== "off" || settings.inAppNotificationsEnabled;
   const languageValue = SUPPORTED_LOCALES.includes(settings.language)
     ? settings.language
     : SYSTEM_LANGUAGE;
@@ -955,20 +957,6 @@ export function GeneralSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="notifications" title={gt`Notifications`}>
         <NotificationSettings />
-        <SettingsRow
-          {...setting("notifications-only-when-needed")}
-          description={<T>Approvals, questions and failures. Finished turns stay quiet.</T>}
-          control={
-            <Switch
-              checked={settings.notificationsOnlyWhenNeeded}
-              disabled={settings.notificationMode === "off"}
-              onCheckedChange={(checked) =>
-                updateSettings({ notificationsOnlyWhenNeeded: checked })
-              }
-              aria-label={gt`Only when a thread needs you`}
-            />
-          }
-        />
         <SettingsRow
           {...setting("in-app-notifications")}
           description={
@@ -1001,6 +989,35 @@ export function GeneralSettingsPanel() {
                   updateSettings({ hostRequestNotificationsEnabled: checked })
                 }
                 aria-label={gt`T3 Connect join requests`}
+              />
+            }
+          />
+        ) : null}
+        {notificationsOn ? (
+          <SettingsRow
+            {...setting("notifications-only-when-needed")}
+            description={gt`Alert only for a thread waiting on your answer, approval or plan, or one that answered within ${{ minutes: settings.sidebarInboxQuickReplyMinutes }} min of your message (Quick reply window). Longer runs, failures and guest requests stay silent.`}
+            resetAction={
+              settings.notificationsOnlyWhenNeeded !==
+              DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset only when a thread needs you to default`}
+                  onClick={() =>
+                    updateSettings({
+                      notificationsOnlyWhenNeeded:
+                        DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded,
+                    })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.notificationsOnlyWhenNeeded}
+                onCheckedChange={(checked) =>
+                  updateSettings({ notificationsOnlyWhenNeeded: Boolean(checked) })
+                }
+                aria-label={gt`Only when a thread needs you`}
               />
             }
           />
@@ -1152,16 +1169,17 @@ export function GeneralSettingsPanel() {
             }
           />
         ) : null}
-        {settings.sidebarWorkingShelfEnabled &&
-        !settings.boringSidebarEnabled &&
-        settings.sidebarInboxOldestFirst ? (
+        {(settings.sidebarWorkingShelfEnabled &&
+          !settings.boringSidebarEnabled &&
+          settings.sidebarInboxOldestFirst) ||
+        (notificationsOn && settings.notificationsOnlyWhenNeeded) ? (
           <SettingsRow
             {...setting("inbox-quick-reply-minutes")}
             description={
               <T>
-                A thread that answers within this many minutes of your message goes to the top,
-                while you still have its context. So does a thread waiting on your answer or
-                approval. Set 0 to lift only those.
+                A thread that answers within this many minutes of your message needs you now, like
+                one waiting on your answer or approval. Oldest first lifts it; Only when a thread
+                needs you alerts. 0 turns this off.
               </T>
             }
             resetAction={

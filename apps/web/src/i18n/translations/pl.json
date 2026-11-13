@@ -11039,7 +11039,6 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Najnowsza",
-  "80a5a5cada75eaa6": "Zatwierdzenia, pytania i niepowodzenia. Zakończone tury nie wysyłają powiadomień.",
   "cbf6a6bbc17e75e1": "Pokazuj powiadomienie, gdy inny wątek kończy się, kończy się niepowodzeniem lub wymaga danych wejściowych lub zatwierdzenia, gdy ta aplikacja ma fokus.",
   "83ca942c7163904f": "Łącz pasujące repozytoria między środowiskami.",
   "609da998ca13521e": "Kolejność projektów w selektorze projektów na pasku bocznym i palecie poleceń.",
@@ -12355,7 +12354,6 @@
   "6481013eafb34fdb": "pull request bezczynność automatyczne dokończenie scal zamknij panel boczny",
   "f1c5283ef348ebb4": "wątek limit czasu aktywność panel boczny",
   "06fc34ffaa476b64": "powiadomienie dźwięk alert zakończenie wejście zatwierdzenie pulpit",
-  "0aa70bdc67e51816": "powiadomienie dźwięk cisza zakończenie zakończone zatwierdzenie wejście niepowodzenie",
   "e53926e46882fb86": "powiadomienie toast wyskakujące zakończenie wejście zatwierdzenie niepowodzenie",
   "6cb68f069d92ec24": "Telemetria",
   "5d54f2709400fd46": "prywatność analityka dane o użyciu śledzenie rezygnacja diagnostyka raporty o awariach wyłączona minimalna pełna",
@@ -13964,7 +13962,6 @@
   "64a73feb37f5cf47": "Quick reply window",
   "e73178cfe1e3826f": "Quick reply window in minutes",
   "477d41c9498a97ca": "Reset quick reply window to default",
-  "d48a9fcbf70a81a3": "A thread that answers within this many minutes of your message goes to the top, while you still have its context. So does a thread waiting on your answer or approval. Set 0 to lift only those.",
   "5d841096aaeb317d": "fast answer fresh context needs you question top oldest first minutes",
   "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
   "3140a16809b6e264": [["count", "plural", { "one": ["Show ", ["count"], " hidden file"], "other": ["Show ", ["count"], " hidden files"] }]],
@@ -13973,5 +13970,9 @@
   "9c3e84e37ee8bf82": [["count", "plural", { "one": [", without ", ["count"], " hidden file"], "other": [", without ", ["count"], " hidden files"] }]],
   "91d0f93c717f23e5": [["count", "plural", { "one": [", without ", ["count"], " hidden test file"], "other": [", without ", ["count"], " hidden test files"] }]],
   "c6e3cb78e8afa620": ["Po wysłaniu wiadomości skrótem ", { "i": 1, "v": "v" }, ", odpowiedzi na prośbę o zatwierdzenie, sekret lub połączenie albo zamknięciu lub odłożeniu otwartego wątku otwórz pierwszy wątek w skrzynce lub wątek, z którego rozpoczęto nowy. Jeśli skrzynka jest pusta, rozpocznij nowy wątek."],
-  "b92c24a64db9e07c": "Po odpowiedzi na prośbę o zatwierdzenie, sekret lub połączenie albo zamknięciu lub odłożeniu otwartego wątku otwórz pierwszy wątek w skrzynce. Jeśli jest pusta, rozpocznij nowy wątek. Przypisz skrót do polecenia „Composer: Send and Go to Next Thread”, aby zrobić to samo przy wysyłaniu."
+  "b92c24a64db9e07c": "Po odpowiedzi na prośbę o zatwierdzenie, sekret lub połączenie albo zamknięciu lub odłożeniu otwartego wątku otwórz pierwszy wątek w skrzynce. Jeśli jest pusta, rozpocznij nowy wątek. Przypisz skrót do polecenia „Composer: Send and Go to Next Thread”, aby zrobić to samo przy wysyłaniu.",
+  "bc343dee852a15e5": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. Oldest first lifts it; Only when a thread needs you alerts. 0 turns this off.",
+  "9b4f4c60756ba95f": "notification filter quiet quick reply input approval needs you now silent",
+  "979ddb0cd28f7aec": ["Alert only for a thread waiting on your answer, approval or plan, or one that answered within ", ["minutes"], " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."],
+  "f238d91a88839ac7": "Reset only when a thread needs you to default"
 }

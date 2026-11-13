@@ -10114,7 +10114,6 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Senaste",
-  "80a5a5cada75eaa6": "Godkännanden, frågor och fel. Avslutade turer förblir tysta.",
   "cbf6a6bbc17e75e1": "Visa ett popup-meddelande när en annan tråd blir klar, misslyckas eller behöver indata eller godkännande medan appen har fokus.",
   "83ca942c7163904f": "Slå ihop matchande repon från olika miljöer.",
   "609da998ca13521e": "Ordningen på projekt i sidofältets projektväljare och kommandopaletten.",
@@ -11416,7 +11415,6 @@
   "6481013eafb34fdb": "pull request inaktivitet markera som klar automatiskt merge stäng sidofält",
   "f1c5283ef348ebb4": "tråd tidsgräns aktivitet sidofält",
   "06fc34ffaa476b64": "avisering ljud varning slutförd indata godkännande skrivbord",
-  "0aa70bdc67e51816": "avisering ljud tyst slutförd klar godkännande indata fel",
   "e53926e46882fb86": "avisering toast popup slutförd indata godkännande fel",
   "6cb68f069d92ec24": "Telemetri",
   "5d54f2709400fd46": "integritet analys användningsdata spårning välja bort diagnostik kraschrapporter av minimal fullständig",
@@ -12890,7 +12888,6 @@
   "64a73feb37f5cf47": "Fönster för snabba svar",
   "e73178cfe1e3826f": "Fönster för snabba svar i minuter",
   "477d41c9498a97ca": "Återställ fönstret för snabba svar till standard",
-  "d48a9fcbf70a81a3": "En tråd som svarar inom så många minuter efter ditt meddelande hamnar överst medan du fortfarande har sammanhanget. Detsamma gäller en tråd som väntar på ditt svar eller godkännande. Med 0 lyfts bara de.",
   "5d841096aaeb317d": "snabbt svar färskt sammanhang behöver dig fråga överst äldsta först minuter",
   "507976f1a62a7cfe": ["Dölj testfiler och ", ["setting"]],
   "3140a16809b6e264": [["count", "plural", { "one": ["Visa ", ["count"], " dold fil"], "other": ["Visa ", ["count"], " dolda filer"] }]],
@@ -12899,5 +12896,9 @@
   "9c3e84e37ee8bf82": [["count", "plural", { "one": [", utan ", ["count"], " dold fil"], "other": [", utan ", ["count"], " dolda filer"] }]],
   "91d0f93c717f23e5": [["count", "plural", { "one": [", utan ", ["count"], " dold testfil"], "other": [", utan ", ["count"], " dolda testfiler"] }]],
   "c6e3cb78e8afa620": ["När du har skickat med ", { "i": 1, "v": "v" }, ", svarat på en begäran om godkännande, hemlighet eller anslutning eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen, eller tråden du startade en ny från. Med tom inkorg startas en ny tråd."],
-  "b92c24a64db9e07c": "När du har svarat på en begäran om godkännande, hemlighet eller anslutning eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd. Tilldela ett kortkommando till ”Inmatningsfält: skicka och gå till nästa tråd” för att göra samma sak när du skickar."
+  "b92c24a64db9e07c": "När du har svarat på en begäran om godkännande, hemlighet eller anslutning eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd. Tilldela ett kortkommando till ”Inmatningsfält: skicka och gå till nästa tråd” för att göra samma sak när du skickar.",
+  "bc343dee852a15e5": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. ”Äldst först” lyfter den; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det.",
+  "9b4f4c60756ba95f": "avisering filter tyst snabbsvar inmatning godkännande behöver dig nu",
+  "979ddb0cd28f7aec": ["Avisera bara för en tråd som väntar på ditt svar, godkännande eller din plan, eller som svarade inom ", ["minutes"], " min efter ditt meddelande (snabbsvarsfönster). Längre körningar, fel och gästförfrågningar förblir tysta."],
+  "f238d91a88839ac7": "Återställ ”Bara när en tråd behöver dig” till standard"
 }

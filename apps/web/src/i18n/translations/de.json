@@ -10620,7 +10620,6 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Neueste",
-  "80a5a5cada75eaa6": "Genehmigungen, Fragen und Fehler. Fertige Durchläufe bleiben still.",
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",
   "83ca942c7163904f": "Gleiche Repositorys aus verschiedenen Umgebungen zusammenfassen.",
   "609da998ca13521e": "Reihenfolge der Projekte in der Projektauswahl der Seitenleiste und in der Befehlspalette.",
@@ -11926,7 +11925,6 @@
   "6481013eafb34fdb": "pull request inaktivität automatisch erledigen merge schließen seitenleiste",
   "f1c5283ef348ebb4": "thread zeitlimit aktivität seitenleiste",
   "06fc34ffaa476b64": "benachrichtigung ton hinweis abschluss eingabe genehmigung desktop",
-  "0aa70bdc67e51816": "benachrichtigung ton still abschluss fertig genehmigung eingabe fehler",
   "e53926e46882fb86": "benachrichtigung toast popup abschluss eingabe genehmigung fehler",
   "6cb68f069d92ec24": "Telemetrie",
   "5d54f2709400fd46": "datenschutz analyse nutzungsdaten tracking abmelden opt out diagnose absturzberichte aus minimal vollständig",
@@ -13404,7 +13402,6 @@
   "64a73feb37f5cf47": "Zeitfenster für schnelle Antworten",
   "e73178cfe1e3826f": "Zeitfenster für schnelle Antworten in Minuten",
   "477d41c9498a97ca": "Zeitfenster für schnelle Antworten auf Standard zurücksetzen",
-  "d48a9fcbf70a81a3": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, rückt nach oben, solange du den Kontext noch im Kopf hast. Ebenso ein Thread, der auf deine Antwort oder Freigabe wartet. Mit 0 rücken nur diese nach oben.",
   "5d841096aaeb317d": "schnelle antwort frischer kontext braucht dich frage oben älteste zuerst minuten",
   "507976f1a62a7cfe": ["Testdateien und ", ["setting"], " ausblenden"],
   "3140a16809b6e264": [["count", "plural", { "one": [["count"], " ausgeblendete Datei anzeigen"], "other": [["count"], " ausgeblendete Dateien anzeigen"] }]],
@@ -13417,5 +13414,9 @@
     { "i": 1, "v": "v" },
     " sendest, auf eine Freigabe-, Geheimnis- oder Verknüpfungsanfrage reagierst oder den offenen Thread erledigst oder zurückstellst, öffne den obersten Thread im Posteingang oder den Thread, von dem aus du einen neuen begonnen hast. Bei leerem Posteingang beginnt ein neuer Thread."
   ],
-  "b92c24a64db9e07c": "Nachdem du auf eine Freigabe-, Geheimnis- oder Verknüpfungsanfrage reagierst oder den offenen Thread erledigst oder zurückstellst, öffne den obersten Thread im Posteingang. Bei leerem Posteingang beginnt ein neuer Thread. Belege „Eingabefeld: Senden und zum nächsten Thread wechseln“ mit einem Kürzel, damit das auch beim Senden passiert."
+  "b92c24a64db9e07c": "Nachdem du auf eine Freigabe-, Geheimnis- oder Verknüpfungsanfrage reagierst oder den offenen Thread erledigst oder zurückstellst, öffne den obersten Thread im Posteingang. Bei leerem Posteingang beginnt ein neuer Thread. Belege „Eingabefeld: Senden und zum nächsten Thread wechseln“ mit einem Kürzel, damit das auch beim Senden passiert.",
+  "bc343dee852a15e5": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, braucht dich jetzt, wie einer, der auf deine Antwort oder Freigabe wartet. „Älteste zuerst“ hebt ihn nach oben; „Nur wenn ein Thread dich braucht“ benachrichtigt. 0 schaltet das ab.",
+  "9b4f4c60756ba95f": "Benachrichtigung Filter leise Schnellantwort Eingabe Freigabe braucht dich jetzt stumm",
+  "979ddb0cd28f7aec": ["Nur bei einem Thread benachrichtigen, der auf deine Antwort, Freigabe oder deinen Plan wartet, oder der innerhalb von ", ["minutes"], " Min. nach deiner Nachricht geantwortet hat (Schnellantwort-Fenster). Längere Läufe, Fehler und Gastanfragen bleiben stumm."],
+  "f238d91a88839ac7": "„Nur wenn ein Thread dich braucht“ auf Standard zurücksetzen"
 }

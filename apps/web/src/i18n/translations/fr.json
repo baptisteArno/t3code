@@ -10429,7 +10429,6 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Dernière",
-  "80a5a5cada75eaa6": "Approbations, questions et échecs. Les tours terminés restent silencieux.",
   "cbf6a6bbc17e75e1": "Affiche une notification quand un autre fil se termine, échoue ou attend une réponse ou une approbation pendant que l’app est active.",
   "83ca942c7163904f": "Regroupe les dépôts identiques de tous les environnements.",
   "609da998ca13521e": "Ordre des projets dans le sélecteur de la barre latérale et dans la palette de commandes.",
@@ -11735,7 +11734,6 @@
   "6481013eafb34fdb": "pull request inactivité clôture automatique fusion fermeture barre latérale",
   "f1c5283ef348ebb4": "fil délai activité barre latérale",
   "06fc34ffaa476b64": "notification son alerte fin saisie approbation bureau",
-  "0aa70bdc67e51816": "notification son silencieux fin terminé approbation saisie échec",
   "e53926e46882fb86": "notification toast popup fin saisie approbation échec",
   "6cb68f069d92ec24": "Télémétrie",
   "5d54f2709400fd46": "confidentialité analytique données d’utilisation suivi désactivation diagnostics rapports de plantage désactivée minimale complète",
@@ -13209,7 +13207,6 @@
   "64a73feb37f5cf47": "Délai de réponse rapide",
   "e73178cfe1e3826f": "Délai de réponse rapide en minutes",
   "477d41c9498a97ca": "Rétablir le délai de réponse rapide par défaut",
-  "d48a9fcbf70a81a3": "Un fil qui répond dans ce nombre de minutes après votre message passe en haut, tant que vous avez encore le contexte en tête. De même pour un fil qui attend votre réponse ou votre approbation. Avec 0, seuls ces derniers remontent.",
   "5d841096aaeb317d": "réponse rapide contexte frais a besoin de vous question haut plus anciennes d’abord minutes",
   "507976f1a62a7cfe": ["Masquer les fichiers de test et ", ["setting"]],
   "3140a16809b6e264": [["count", "plural", { "one": ["Afficher ", ["count"], " fichier masqué"], "other": ["Afficher ", ["count"], " fichiers masqués"] }]],
@@ -13222,5 +13219,9 @@
     { "i": 1, "v": "v" },
     ", la réponse à une demande d’approbation, de secret ou de connexion, ou la clôture ou le report du fil ouvert, ouvre le premier fil de la boîte de réception, ou le fil depuis lequel vous en avez commencé un nouveau. Si la boîte de réception est vide, commence un nouveau fil."
   ],
-  "b92c24a64db9e07c": "Après la réponse à une demande d’approbation, de secret ou de connexion, ou la clôture ou le report du fil ouvert, ouvre le premier fil de la boîte de réception. Si la boîte de réception est vide, commence un nouveau fil. Associez un raccourci à « Zone de saisie : envoyer et passer au fil suivant » pour faire de même à l’envoi."
+  "b92c24a64db9e07c": "Après la réponse à une demande d’approbation, de secret ou de connexion, ou la clôture ou le report du fil ouvert, ouvre le premier fil de la boîte de réception. Si la boîte de réception est vide, commence un nouveau fil. Associez un raccourci à « Zone de saisie : envoyer et passer au fil suivant » pour faire de même à l’envoi.",
+  "bc343dee852a15e5": "Un fil qui répond dans ce nombre de minutes après votre message a besoin de vous maintenant, comme un fil qui attend votre réponse ou votre approbation. « Plus anciens d'abord » le remonte ; « Seulement quand un fil a besoin de vous » alerte. 0 désactive cela.",
+  "9b4f4c60756ba95f": "notification filtre silencieux réponse rapide saisie approbation besoin de vous maintenant",
+  "979ddb0cd28f7aec": ["Alerter seulement pour un fil qui attend votre réponse, votre approbation ou votre plan, ou qui a répondu dans les ", ["minutes"], " min suivant votre message (fenêtre de réponse rapide). Les exécutions longues, les échecs et les demandes d'invités restent silencieux."],
+  "f238d91a88839ac7": "Réinitialiser « Seulement quand un fil a besoin de vous »"
 }

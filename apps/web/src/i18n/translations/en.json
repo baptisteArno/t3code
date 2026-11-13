@@ -9842,7 +9842,6 @@
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Latest",
-  "80a5a5cada75eaa6": "Approvals, questions and failures. Finished turns stay quiet.",
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
   "83ca942c7163904f": "Combine matching repositories across environments.",
   "609da998ca13521e": "Order of projects in the sidebar project picker and command palette.",
@@ -11142,7 +11141,6 @@
   "6481013eafb34fdb": "pull request inactivity auto-settle merge close sidebar",
   "f1c5283ef348ebb4": "thread timeout activity sidebar",
   "06fc34ffaa476b64": "notification sound alert completion input approval desktop",
-  "0aa70bdc67e51816": "notification sound quiet completion finished approval input failure",
   "e53926e46882fb86": "notification toast popup completion input approval failure",
   "6cb68f069d92ec24": "Telemetry",
   "5d54f2709400fd46": "privacy analytics usage data tracking opt out diagnostics crash reports off minimal full",
@@ -12616,7 +12614,6 @@
   "64a73feb37f5cf47": "Quick reply window",
   "e73178cfe1e3826f": "Quick reply window in minutes",
   "477d41c9498a97ca": "Reset quick reply window to default",
-  "d48a9fcbf70a81a3": "A thread that answers within this many minutes of your message goes to the top, while you still have its context. So does a thread waiting on your answer or approval. Set 0 to lift only those.",
   "5d841096aaeb317d": "fast answer fresh context needs you question top oldest first minutes",
   "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
   "3140a16809b6e264": [["count", "plural", { "one": ["Show ", ["count"], " hidden file"], "other": ["Show ", ["count"], " hidden files"] }]],
@@ -12625,5 +12622,9 @@
   "9c3e84e37ee8bf82": [["count", "plural", { "one": [", without ", ["count"], " hidden file"], "other": [", without ", ["count"], " hidden files"] }]],
   "91d0f93c717f23e5": [["count", "plural", { "one": [", without ", ["count"], " hidden test file"], "other": [", without ", ["count"], " hidden test files"] }]],
   "c6e3cb78e8afa620": ["Send with ", { "i": 1, "v": "v" }, " to open the top inbox thread or return to the original. Settling, snoozing and handling approval, secret or link requests also advance. An empty inbox starts a new thread."],
-  "b92c24a64db9e07c": "Open the top inbox thread after settling, snoozing or handling approval, secret or link requests. An empty inbox starts a new thread. Bind Send and Go to Next Thread to advance when sending."
+  "b92c24a64db9e07c": "Open the top inbox thread after settling, snoozing or handling approval, secret or link requests. An empty inbox starts a new thread. Bind Send and Go to Next Thread to advance when sending.",
+  "bc343dee852a15e5": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. Oldest first lifts it; Only when a thread needs you alerts. 0 turns this off.",
+  "9b4f4c60756ba95f": "notification filter quiet quick reply input approval needs you now silent",
+  "979ddb0cd28f7aec": ["Alert only for a thread waiting on your answer, approval or plan, or one that answered within ", ["minutes"], " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."],
+  "f238d91a88839ac7": "Reset only when a thread needs you to default"
 }

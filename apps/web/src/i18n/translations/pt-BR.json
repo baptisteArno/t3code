@@ -10334,7 +10334,6 @@
   "7c0512387c3a42ea": "Estável",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Mais recente",
-  "80a5a5cada75eaa6": "Aprovações, perguntas e falhas. Turnos concluídos ficam em silêncio.",
   "cbf6a6bbc17e75e1": "Mostra um aviso quando outra thread termina, falha ou precisa de uma resposta ou aprovação enquanto o app está em foco.",
   "83ca942c7163904f": "Combina repositórios correspondentes entre ambientes.",
   "609da998ca13521e": "Ordem dos projetos no seletor da barra lateral e na paleta de comandos.",
@@ -11634,7 +11633,6 @@
   "6481013eafb34fdb": "pull request inatividade conclusão automática merge fechar barra lateral",
   "f1c5283ef348ebb4": "thread tempo limite atividade barra lateral",
   "06fc34ffaa476b64": "notificação som alerta conclusão resposta aprovação desktop",
-  "0aa70bdc67e51816": "notificação som silêncio conclusão concluído aprovação resposta falha",
   "e53926e46882fb86": "notificação aviso pop-up conclusão resposta aprovação falha",
   "6cb68f069d92ec24": "Telemetria",
   "5d54f2709400fd46": "privacidade análise dados de uso rastreamento desativar diagnósticos relatórios de falhas desativada mínima completa",
@@ -13110,7 +13108,6 @@
   "64a73feb37f5cf47": "Janela de resposta rápida",
   "e73178cfe1e3826f": "Janela de resposta rápida em minutos",
   "477d41c9498a97ca": "Redefinir a janela de resposta rápida para o padrão",
-  "d48a9fcbf70a81a3": "Uma thread que responde dentro desses minutos após sua mensagem vai para o topo, enquanto você ainda tem o contexto. O mesmo vale para uma thread esperando sua resposta ou aprovação. Com 0, só essas sobem.",
   "5d841096aaeb317d": "resposta rápida contexto recente precisa de você pergunta topo mais antigos primeiro minutos",
   "507976f1a62a7cfe": ["Ocultar arquivos de teste e ", ["setting"]],
   "3140a16809b6e264": [["count", "plural", { "one": ["Mostrar ", ["count"], " arquivo oculto"], "other": ["Mostrar ", ["count"], " arquivos ocultos"] }]],
@@ -13123,5 +13120,9 @@
     { "i": 1, "v": "v" },
     ", responder a uma solicitação de aprovação, segredo ou conexão ou concluir ou adiar a thread aberta, abre a primeira thread da caixa de entrada, ou a thread a partir da qual você iniciou uma nova. Com a caixa de entrada vazia, inicia uma nova thread."
   ],
-  "b92c24a64db9e07c": "Depois de responder a uma solicitação de aprovação, segredo ou conexão ou concluir ou adiar a thread aberta, abre a primeira thread da caixa de entrada. Com a caixa de entrada vazia, inicia uma nova thread. Atribua um atalho a “Editor: enviar e ir para a próxima thread” para fazer o mesmo ao enviar."
+  "b92c24a64db9e07c": "Depois de responder a uma solicitação de aprovação, segredo ou conexão ou concluir ou adiar a thread aberta, abre a primeira thread da caixa de entrada. Com a caixa de entrada vazia, inicia uma nova thread. Atribua um atalho a “Editor: enviar e ir para a próxima thread” para fazer o mesmo ao enviar.",
+  "bc343dee852a15e5": "Uma thread que responde até esses minutos depois da sua mensagem precisa de você agora, como uma que aguarda sua resposta ou aprovação. “Mais antigas primeiro” a sobe; “Só quando uma thread precisar de você” avisa. 0 desativa.",
+  "9b4f4c60756ba95f": "notificação filtro silêncio resposta rápida entrada aprovação precisa de você agora",
+  "979ddb0cd28f7aec": ["Avisar só de uma thread que aguarda sua resposta, aprovação ou plano, ou de uma que respondeu até ", ["minutes"], " min depois da sua mensagem (janela de resposta rápida). Execuções longas, falhas e pedidos de convidados ficam em silêncio."],
+  "f238d91a88839ac7": "Redefinir “Só quando uma thread precisar de você” para o padrão"
 }
