@@ -23195,7 +23195,6 @@
   "64a73feb37f5cf47": "Délai de réponse rapide",
   "e73178cfe1e3826f": "Délai de réponse rapide en minutes",
   "477d41c9498a97ca": "Rétablir le délai de réponse rapide par défaut",
-  "d48a9fcbf70a81a3": "Un fil qui répond dans ce nombre de minutes après votre message passe en haut, tant que vous avez encore le contexte en tête. De même pour un fil qui attend votre réponse ou votre approbation. Avec 0, seuls ces derniers remontent.",
   "5d841096aaeb317d": "réponse rapide contexte frais a besoin de vous question haut plus anciennes d’abord minutes",
   "507976f1a62a7cfe": ["Masquer les fichiers de test et ", ["setting"]],
   "3140a16809b6e264": [
@@ -23239,5 +23238,14 @@
       }
     ]
   ],
-  "b2ddea00ee825829": "Zone de saisie : envoyer et rester sur le fil"
+  "b2ddea00ee825829": "Zone de saisie : envoyer et rester sur le fil",
+  "652e3e4292197762": "Seulement quand un fil a besoin de vous",
+  "979ddb0cd28f7aec": [
+    "Alerter seulement pour un fil qui attend votre réponse, votre approbation ou votre plan, ou qui a répondu dans les ",
+    ["minutes"],
+    " min suivant votre message (fenêtre de réponse rapide). Les exécutions longues, les échecs et les demandes d'invités restent silencieux."
+  ],
+  "f238d91a88839ac7": "Réinitialiser « Seulement quand un fil a besoin de vous »",
+  "bc343dee852a15e5": "Un fil qui répond dans ce nombre de minutes après votre message a besoin de vous maintenant, comme un fil qui attend votre réponse ou votre approbation. « Plus anciens d'abord » le remonte ; « Seulement quand un fil a besoin de vous » alerte. 0 désactive cela.",
+  "9b4f4c60756ba95f": "notification filtre silencieux réponse rapide saisie approbation besoin de vous maintenant"
 }
