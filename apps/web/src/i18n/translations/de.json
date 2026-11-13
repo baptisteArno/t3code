@@ -23372,7 +23372,6 @@
   "64a73feb37f5cf47": "Zeitfenster für schnelle Antworten",
   "e73178cfe1e3826f": "Zeitfenster für schnelle Antworten in Minuten",
   "477d41c9498a97ca": "Zeitfenster für schnelle Antworten auf Standard zurücksetzen",
-  "d48a9fcbf70a81a3": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, rückt nach oben, solange du den Kontext noch im Kopf hast. Ebenso ein Thread, der auf deine Antwort oder Freigabe wartet. Mit 0 rücken nur diese nach oben.",
   "5d841096aaeb317d": "schnelle antwort frischer kontext braucht dich frage oben älteste zuerst minuten",
   "507976f1a62a7cfe": ["Testdateien und ", ["setting"], " ausblenden"],
   "3140a16809b6e264": [
@@ -23415,5 +23414,14 @@
         "other": [", ohne ", ["count"], " ausgeblendete Testdateien"]
       }
     ]
-  ]
+  ],
+  "652e3e4292197762": "Nur wenn ein Thread dich braucht",
+  "979ddb0cd28f7aec": [
+    "Nur bei einem Thread benachrichtigen, der auf deine Antwort, Freigabe oder deinen Plan wartet, oder der innerhalb von ",
+    ["minutes"],
+    " Min. nach deiner Nachricht geantwortet hat (Schnellantwort-Fenster). Längere Läufe, Fehler und Gastanfragen bleiben stumm."
+  ],
+  "f238d91a88839ac7": "„Nur wenn ein Thread dich braucht“ auf Standard zurücksetzen",
+  "bc343dee852a15e5": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, braucht dich jetzt, wie einer, der auf deine Antwort oder Freigabe wartet. „Älteste zuerst“ hebt ihn nach oben; „Nur wenn ein Thread dich braucht“ benachrichtigt. 0 schaltet das ab.",
+  "9b4f4c60756ba95f": "Benachrichtigung Filter leise Schnellantwort Eingabe Freigabe braucht dich jetzt stumm"
 }
