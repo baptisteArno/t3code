@@ -951,12 +951,6 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("notification sound alert completion input approval desktop")],
   },
   {
-    id: "notifications-only-when-needed",
-    title: msg("Only when a thread needs you"),
-    to: "/settings/general",
-    searchTerms: [msg("notification sound quiet completion finished approval input failure")],
-  },
-  {
     id: "phone-alert-hold",
     title: PHONE_ALERT_HOLD_TITLE,
     to: "/settings/general",
@@ -975,6 +969,12 @@ const SETTINGS_ROWS = [
     title: msg("In-app notifications"),
     to: "/settings/general",
     searchTerms: [msg("notification toast popup completion input approval failure")],
+  },
+  {
+    id: "notifications-only-when-needed",
+    title: msg("Only when a thread needs you"),
+    to: "/settings/general",
+    searchTerms: [msg("notification filter quiet quick reply input approval needs you now silent")],
   },
   {
     id: "telemetry",
