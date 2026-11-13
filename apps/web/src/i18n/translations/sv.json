@@ -22150,7 +22150,6 @@
   "64a73feb37f5cf47": "Fönster för snabba svar",
   "e73178cfe1e3826f": "Fönster för snabba svar i minuter",
   "477d41c9498a97ca": "Återställ fönstret för snabba svar till standard",
-  "d48a9fcbf70a81a3": "En tråd som svarar inom så många minuter efter ditt meddelande hamnar överst medan du fortfarande har sammanhanget. Detsamma gäller en tråd som väntar på ditt svar eller godkännande. Med 0 lyfts bara de.",
   "5d841096aaeb317d": "snabbt svar färskt sammanhang behöver dig fråga överst äldsta först minuter",
   "507976f1a62a7cfe": ["Dölj testfiler och ", ["setting"]],
   "3140a16809b6e264": [
@@ -22194,5 +22193,14 @@
       }
     ]
   ],
-  "b2ddea00ee825829": "Inmatningsfält: skicka och stanna i tråden"
+  "b2ddea00ee825829": "Inmatningsfält: skicka och stanna i tråden",
+  "652e3e4292197762": "Bara när en tråd behöver dig",
+  "979ddb0cd28f7aec": [
+    "Avisera bara för en tråd som väntar på ditt svar, godkännande eller din plan, eller som svarade inom ",
+    ["minutes"],
+    " min efter ditt meddelande (snabbsvarsfönster). Längre körningar, fel och gästförfrågningar förblir tysta."
+  ],
+  "f238d91a88839ac7": "Återställ ”Bara när en tråd behöver dig” till standard",
+  "bc343dee852a15e5": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. ”Äldst först” lyfter den; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det.",
+  "9b4f4c60756ba95f": "avisering filter tyst snabbsvar inmatning godkännande behöver dig nu"
 }
