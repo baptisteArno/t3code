@@ -22743,7 +22743,6 @@
   "64a73feb37f5cf47": "Ventana de respuesta rápida",
   "e73178cfe1e3826f": "Ventana de respuesta rápida en minutos",
   "477d41c9498a97ca": "Restablecer la ventana de respuesta rápida al valor predeterminado",
-  "d48a9fcbf70a81a3": "Un hilo que responde en esta cantidad de minutos tras tu mensaje sube arriba, mientras aún tienes el contexto. También un hilo que espera tu respuesta o aprobación. Con 0 solo suben esos.",
   "5d841096aaeb317d": "respuesta rápida contexto reciente te necesita pregunta arriba más antiguas primero minutos",
   "507976f1a62a7cfe": ["Ocultar archivos de prueba y ", ["setting"]],
   "3140a16809b6e264": [
@@ -22787,5 +22786,14 @@
       }
     ]
   ],
-  "b2ddea00ee825829": "Cuadro de mensaje: enviar y quedarse en el hilo"
+  "b2ddea00ee825829": "Cuadro de mensaje: enviar y quedarse en el hilo",
+  "652e3e4292197762": "Solo cuando un hilo te necesita",
+  "979ddb0cd28f7aec": [
+    "Avisar solo de un hilo que espera tu respuesta, aprobación o plan, o de uno que respondió en los ",
+    ["minutes"],
+    " min siguientes a tu mensaje (ventana de respuesta rápida). Las ejecuciones largas, los fallos y las solicitudes de invitados no avisan."
+  ],
+  "f238d91a88839ac7": "Restablecer «Solo cuando un hilo te necesita»",
+  "bc343dee852a15e5": "Un hilo que responde en estos minutos tras tu mensaje te necesita ahora, como uno que espera tu respuesta o aprobación. «Más antiguos primero» lo sube; «Solo cuando un hilo te necesita» avisa. 0 lo desactiva.",
+  "9b4f4c60756ba95f": "notificación filtro silencio respuesta rápida entrada aprobación te necesita ahora"
 }
