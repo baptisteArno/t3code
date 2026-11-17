@@ -18,6 +18,8 @@ export type ThreadHistoryRangeRequest = {
   readonly detach?: boolean;
   /** Load the newest unloaded rows of the gap before this row. */
   readonly gapSeamItemId?: string;
+  /** Without a target: page past wake notifications to the latest user message. */
+  readonly throughPrompt?: boolean;
 };
 
 export type ThreadHistoryHandler = {

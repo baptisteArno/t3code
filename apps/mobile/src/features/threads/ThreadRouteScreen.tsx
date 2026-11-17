@@ -773,12 +773,22 @@ function ThreadRouteContent(
           environmentId: selectedThread.environmentId,
           input: { threadId: selectedThread.id, gapSeamItemId },
         }),
+      threadStatus: selectedThreadDetailState.status,
       onLoadEarlier: () => {
         void loadEarlierHistory({
           environmentId: selectedThread.environmentId,
           input: { threadId: selectedThread.id },
         });
       },
+      ...(selectedThread.latestUserMessageAt === null
+        ? {}
+        : {
+            onLoadThroughPrompt: () =>
+              loadEarlierHistory({
+                environmentId: selectedThread.environmentId,
+                input: { threadId: selectedThread.id, throughPrompt: true },
+              }).then((result) => result._tag === "Success" && result.value._tag === "loaded"),
+          }),
       onLoadThrough: (throughEntryId: string) => {
         void loadEarlierHistory({
           environmentId: selectedThread.environmentId,
