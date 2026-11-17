@@ -612,6 +612,7 @@ export default function ChatView(props: ChatViewProps) {
       hasMoreHistory: serverThreadHistory.hasMoreHistory,
       loading: serverThreadHistory.loading,
       error: serverThreadHistory.error,
+      threadStatus,
       onLoadEarlier: (throughEntryId) => {
         void loadEarlierThreadHistory({
           environmentId: routeThreadDetailRef.environmentId,
@@ -621,6 +622,15 @@ export default function ChatView(props: ChatViewProps) {
           },
         });
       },
+      ...(serverThread?.latestUserMessageAt == null
+        ? {}
+        : {
+            onLoadThroughPrompt: () =>
+              loadEarlierThreadHistory({
+                environmentId: routeThreadDetailRef.environmentId,
+                input: { threadId: routeThreadDetailRef.threadId, throughPrompt: true },
+              }),
+          }),
     };
   })() as MessagesTimelineHistoryControls | undefined;
   const committedServerMessageIds = deriveCommittedServerUserMessageIds(serverVisibleTurnItems);

@@ -669,12 +669,22 @@ function ThreadRouteContent(
       hasMoreHistory: history.hasMoreHistory,
       loading: history.loading,
       error: history.error === null ? null : threadErrorText(history.error, m),
+      threadStatus: selectedThreadDetailState.status,
       onLoadEarlier: () => {
         void loadEarlierHistory({
           environmentId: selectedThread.environmentId,
           input: { threadId: selectedThread.id },
         });
       },
+      ...(selectedThread.latestUserMessageAt === null
+        ? {}
+        : {
+            onLoadThroughPrompt: () =>
+              loadEarlierHistory({
+                environmentId: selectedThread.environmentId,
+                input: { threadId: selectedThread.id, throughPrompt: true },
+              }),
+          }),
       onLoadThrough: (throughEntryId: string) => {
         void loadEarlierHistory({
           environmentId: selectedThread.environmentId,

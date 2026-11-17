@@ -83,6 +83,8 @@ export type LoadEarlierThreadHistoryInput = {
   readonly threadId: ThreadId;
   readonly throughEntryId?: string;
   readonly workAnchorId?: string;
+  /** Pages past wake notifications to the latest user message. */
+  readonly throughPrompt?: boolean;
 };
 
 function applySettle(
@@ -157,6 +159,7 @@ export function createThreadEnvironmentAtoms<R, E>(
       input.threadId,
       input.throughEntryId,
       input.workAnchorId,
+      input.throughPrompt,
     );
   });
 
