@@ -14,6 +14,7 @@ import {
   type ThreadHistoryAutoLoadGap,
   type ThreadHistoryAutoLoadState,
   type ThreadHistoryAutoLoadViewport,
+  type EnvironmentThreadStatus,
   type ThreadHistoryGapSeam,
 } from "@t3tools/client-runtime/state/threads";
 import { threadEnvironment } from "../../state/threads";
@@ -150,7 +151,11 @@ import {
   McpAppTimelineRow,
 } from "./TimelineAssistantRows";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
-import { startTimelinePositionRestore } from "./useTimelinePositionRestore";
+import {
+  resolveTimelineOpening,
+  startTimelinePositionRestore,
+  startTimelinePromptWait,
+} from "./useTimelinePositionRestore";
 import {
   attachTimelineViewport,
   nextListOpening,
@@ -247,6 +252,13 @@ export interface MessagesTimelineHistoryControls {
   readonly onLoadEarlier: (throughEntryId?: string, runId?: RunId | null) => void;
   readonly gaps?: ReadonlyArray<ThreadHistoryGapSeam>;
   readonly onLoadGap?: (seamItemId: string) => Promise<unknown>;
+  /**
+   * Set when the thread has a prompt; loads earlier history through it. Resolves true once pages
+   * landed in the thread; an interrupted or no-op load resolves false, and the opening asks again.
+   */
+  readonly onLoadThroughPrompt?: () => Promise<boolean>;
+  /** Set with onLoadThroughPrompt, which runs only once the thread is live (caught up). */
+  readonly threadStatus?: EnvironmentThreadStatus;
 }
 
 interface MessagesTimelineProps {
@@ -500,12 +512,25 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [expandedAttemptIds, setExpandedAttemptIds] = useState<ReadonlySet<RunAttemptId>>(
     () => listState.rememberedPosition?.disclosures?.attempts ?? new Set(),
   );
-  // A list that opens on a thread with find open takes the opening step below,
-  // so the restore runs and releases follow once for find.
-  const [positionedThreadKey, setPositionedThreadKey] = useState<string | null>(() =>
-    listState.rememberedPosition?.atEnd === false || findOpen ? null : listIdentityKey,
-  );
+  // Every opening takes the step below: it lands on the latest prompt, a
+  // remembered row or the end, and releases follow once for find.
+  const [positionedThreadKey, setPositionedThreadKey] = useState<string | null>(null);
   const restoringThreadPosition = positionedThreadKey !== listIdentityKey;
+  // The opening whose load through its prompt finished; a long latest turn can leave the prompt out of the window.
+  // Keyed by listState, which is new each time a thread is shown: leaving interrupts the load, and
+  // its late settle must not stop the next showing of that thread from loading again.
+  const [promptLoadedFor, setPromptLoadedFor] = useState<object | null>(null);
+  const promptLoadInFlightRef = useRef<object | null>(null);
+  const promptLoadAskedAgainRef = useRef<object | null>(null);
+  const [promptLoadRetries, setPromptLoadRetries] = useState(0);
+  // The opening that scrolled to the top to wait for its prompt, so its end is no longer in view.
+  const promptWaitRef = useRef<string | null>(null);
+  // Hands that wait over to the reader moving the timeline, heard from whichever viewport the
+  // list attaches, since the list can reattach while it waits.
+  const promptWaitYieldRef = useRef<(() => void) | null>(null);
+  // The opening that rests at the end until its thread is live, then waits for its prompt unless
+  // the reader moved.
+  const [provisionalEndFor, setProvisionalEndFor] = useState<string | null>(null);
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [settlingListIdentity, setSettlingListIdentity] = useState<string | null>(listIdentityKey);
   const [playingAudioRows, setPlayingAudioRows] = useState<ReadonlyMap<HTMLAudioElement, string>>(
@@ -528,6 +553,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       findOpenAtOpening: findOpen,
     });
     setPositionedThreadKey(null);
+    setProvisionalEndFor(null);
     setSettlingListIdentity(listIdentityKey);
     // A viewer pinned in another thread must not keep live follow off here,
     // nor when that thread comes back.
@@ -816,10 +842,51 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const runs = useStableHandoffRuns(runsProp);
   const minimapItems = deriveTimelineMinimapItems(rows);
   const minimapRowIndices = minimapItems.map((item) => item.rowIndex);
+  const newTurnAnchored = anchorMessageId !== null;
+  const { findOpenAtOpening } = identityChanged ? { findOpenAtOpening: findOpen } : listState;
+  const canLoadEarlierPrompt =
+    historyControls?.onLoadThroughPrompt !== undefined &&
+    historyControls.hasMoreHistory &&
+    historyControls.error === null &&
+    citationRequest === null &&
+    !findOpenAtOpening &&
+    // The load's promise can settle before the thread state carries its page.
+    (promptLoadedFor !== listState || historyControls.loading);
+  const threadLive = historyControls?.threadStatus === "live";
+  // A thread still synchronizing waits at the top; one disconnected or failed to synchronize
+  // rests at its end, and stays there through later attempts until it is live.
+  const earlierPromptDeferred =
+    !threadLive &&
+    (historyControls?.threadStatus !== "synchronizing" || provisionalEndFor === listIdentityKey);
+  const restingAtProvisionalEnd = provisionalEndFor === listIdentityKey;
+  const pendingOpening =
+    restoringThreadPosition || restingAtProvisionalEnd
+      ? resolveTimelineOpening(
+          rememberedPosition,
+          rows,
+          newTurnAnchored,
+          canLoadEarlierPrompt,
+          earlierPromptDeferred,
+        )
+      : null;
+  // Once live, or once its prompt or all its history arrived, a provisional end opens again.
+  if (restingAtProvisionalEnd && pendingOpening?.kind !== "provisionalEnd") {
+    setProvisionalEndFor(null);
+    if (!restoringThreadPosition) setPositionedThreadKey(null);
+  }
+  const opening = restoringThreadPosition ? pendingOpening : null;
+  const loadsEarlierPrompt = opening?.kind === "earlierPrompt";
+  if (opening?.kind === "provisionalEnd" && provisionalEndFor !== listIdentityKey) {
+    setProvisionalEndFor(listIdentityKey);
+  }
+  const openingRowId =
+    opening?.kind === "remembered"
+      ? opening.position.rowId
+      : opening?.kind === "latestPrompt"
+        ? opening.rowId
+        : null;
   const restoreRowIndex =
-    restoringThreadPosition && rememberedPosition?.atEnd === false
-      ? rows.findIndex((row) => row.id === rememberedPosition.rowId)
-      : -1;
+    openingRowId === null ? -1 : rows.findIndex((row) => row.id === openingRowId);
   const restoringAlwaysRender =
     restoringThreadPosition && restoreRowIndex >= 0 ? { indices: [restoreRowIndex] } : undefined;
   const showsEmptyState =
@@ -836,13 +903,42 @@ const ConversationTimeline = memo(function ConversationTimeline({
   if (nextOpening !== listOpening) setListOpening(nextOpening);
   const listOpenedOn = nextOpening.mounted ? nextOpening.identity : null;
   const viewportRef = useRef<TimelineViewport | null>(null);
+  // Until the reader moves, a thread opened on its latest prompt is remembered
+  // as at its end, so it reopens on whatever prompt is latest by then.
+  const openedOnLatestPromptRef = useRef<string | null>(null);
   const navigateTimeline = () => viewportRef.current?.navigate({ releasesFollow: true });
-  const restoreReady = restoringThreadPosition && rows.length > 0;
+  const restoreReady = restoringThreadPosition && rows.length > 0 && !loadsEarlierPrompt;
+  // A load before the thread is live fails while the environment reconnects, or pages a window
+  // the server's snapshot then replaces; either would make the opening give up at the end.
+  const promptLoadDue = loadsEarlierPrompt && historyControls?.loading === false && threadLive;
+  // Changes each time the opening asks again, so the effect below sends one load per ask.
+  const promptLoadAsk = promptLoadDue ? promptLoadRetries : null;
+  const loadThroughPrompt = useEffectEvent(() => {
+    const showing = listState;
+    const load = historyControls?.onLoadThroughPrompt;
+    if (!load) return;
+    // A thread that catches up while its load is out asks again; that load, made against the
+    // window the catch-up replaced, then ends without a page, and the ask must not be lost.
+    if (promptLoadInFlightRef.current === showing) {
+      promptLoadAskedAgainRef.current = showing;
+      return;
+    }
+    promptLoadInFlightRef.current = showing;
+    promptLoadAskedAgainRef.current = null;
+    void load().then((landed) => {
+      if (promptLoadInFlightRef.current === showing) promptLoadInFlightRef.current = null;
+      if (landed) setPromptLoadedFor(showing);
+      else if (promptLoadAskedAgainRef.current === showing) setPromptLoadRetries((n) => n + 1);
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests earlier history through the prompt while the opening waits for it
+  useEffect(() => {
+    if (promptLoadAsk !== null) loadThroughPrompt();
+  }, [promptLoadAsk]);
   // Z: syncs LegendList's scroll position with which thread it shows. The list
   // is not keyed per thread and reports no "new data" event, and the restore
   // must land before paint, after LegendList's own layout effects applied the
   // new data. A citation request that arrives mid-restore takes over.
-  const { findOpenAtOpening } = identityChanged ? { findOpenAtOpening: findOpen } : listState;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores LegendList's scroll position for the shown thread before paint, after the list's own layout
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -852,11 +948,18 @@ const ConversationTimeline = memo(function ConversationTimeline({
       list,
       viewport,
       listIdentityKey,
-      listOpenedOn,
+      listOpenedOn: promptWaitRef.current === listIdentityKey ? null : listOpenedOn,
       rememberedPosition,
+      newTurnAnchored,
       citationPending: citationRequest !== null,
       releaseForFind: findOpenAtOpening,
-      onPositioned: setPositionedThreadKey,
+      onPositioned: (identity, onLatestPrompt) => {
+        openedOnLatestPromptRef.current = onLatestPrompt ? identity : null;
+        setPositionedThreadKey(identity);
+        // Scroll events during the restore are ignored, so none may report where it landed.
+        const isAtEnd = resolveTimelineIsAtEnd(list.getState());
+        if (isAtEnd !== undefined && citationRequest === null) onIsAtEndChange(isAtEnd);
+      },
     });
   }, [
     citationRequest,
@@ -864,10 +967,35 @@ const ConversationTimeline = memo(function ConversationTimeline({
     listIdentityKey,
     listOpenedOn,
     listRef,
+    newTurnAnchored,
+    onIsAtEndChange,
     rememberedPosition,
     restoreReady,
     viewportRef,
   ]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds LegendList at its top, on the loading history control, while the opening waits for its prompt
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const viewport = viewportRef.current;
+    if (!loadsEarlierPrompt || !list || !viewport) return;
+    promptWaitRef.current = listIdentityKey;
+    const stop = startTimelinePromptWait({ list, viewport });
+    promptWaitYieldRef.current = () => {
+      promptWaitYieldRef.current = null;
+      stop();
+      openedOnLatestPromptRef.current = null;
+      setPositionedThreadKey(listIdentityKey);
+      const isAtEnd = resolveTimelineIsAtEnd(list.getState());
+      if (isAtEnd !== undefined) onIsAtEndChange(isAtEnd);
+    };
+    // Its scroll to the top is ignored like the restore's, so follow re-arms when the opening lands at the end.
+    onIsAtEndChange(false);
+    return () => {
+      promptWaitYieldRef.current = null;
+      stop();
+    };
+  }, [listIdentityKey, listRef, loadsEarlierPrompt, onIsAtEndChange, viewportRef]);
 
   const [timelineViewportElement, setTimelineViewportElement] = useState<HTMLDivElement | null>(
     null,
@@ -1066,7 +1194,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
           },
         };
         lastRememberedRef.current = { data: rows, threadKey: listIdentityKey, position: measured };
-        rememberTimelinePosition(listIdentityKey, measured, followingEnd);
+        rememberTimelinePosition(
+          listIdentityKey,
+          measured,
+          followingEnd || openedOnLatestPromptRef.current === listIdentityKey,
+        );
       }
     }
     return isAtEnd;
@@ -1482,6 +1614,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
     const stopPreservingReadingPosition = scrollNode
       ? preserveReadingPosition(scrollNode, shouldPreserveReadingPosition)
       : undefined;
+    // Ahead of follow's listener, whose release rewrites the remembered position.
+    const stopOpeningHold = viewport?.subscribe(() => {
+      openedOnLatestPromptRef.current = null;
+    });
     const stopListeningToViewportNavigation = viewport?.subscribe((navigation) => {
       if (
         (navigation.source === "wheel" || navigation.source === "key") &&
@@ -1494,6 +1630,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
     });
     const detachViewport = viewport ? onViewportAttach?.(viewport) : undefined;
     const stopRememberingRelease = viewport?.onFollowReleased(rememberReleasedPosition);
+    // A press in the text is not a move; one on the scrollbar is.
+    const stopPromptWaitYield = viewport?.subscribe((navigation) => {
+      if (navigation.source !== "pointer" || navigation.onScrollbar) {
+        promptWaitYieldRef.current?.();
+        setProvisionalEndFor(null);
+      }
+    });
     let contentSizeFrame: number | null = null;
     // LegendList lays rows out from layout effects; the next frame sees them settled.
     let scheduledData: unknown = null;
@@ -1525,6 +1668,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
       stopRememberingRelease?.();
       cancelAutoLoadSettleFrame();
       headerSizeRef.current = 0;
+      stopPromptWaitYield?.();
+      stopOpeningHold?.();
       if (contentSizeFrame !== null) cancelAnimationFrame(contentSizeFrame);
       detachViewport?.();
       viewport?.dispose();
@@ -1710,6 +1855,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
           <TooltipScrollDismissArea
             ref={attachTimelineViewportElement}
             className="relative h-full min-h-0"
+            // Busy while it scrolls a newly shown thread to its opening.
+            aria-busy={restoringThreadPosition}
             data-assistant-citation-viewport="true"
             // Scopes the find ::highlight rules in index.css to a timeline that is searching.
             data-thread-find-highlights={findActive ? "" : undefined}

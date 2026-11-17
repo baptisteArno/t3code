@@ -728,7 +728,7 @@ export function shouldShowLoadEarlierControl(history: ThreadHistoryMeta): boolea
 
 // Steers join a running turn; every other user message opens one. The timeline shows every
 // notification as a response boundary, whether it opened its run or arrived mid-run.
-function startsTurn(item: OrchestrationV2TurnItem): boolean {
+export function startsTurn(item: OrchestrationV2TurnItem): boolean {
   return (
     item.type === "notification" ||
     (item.type === "user_message" &&
