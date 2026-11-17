@@ -1,6 +1,7 @@
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import {
+  isCompactionCommandMessage,
   isOrchestrationV2WorkActive,
   ORCHESTRATION_V2_WS_METHODS,
   type EnvironmentId as EnvironmentIdType,
@@ -70,6 +71,7 @@ import {
   mergeRestoredHistoryMessagesIntoProjection,
   nextEarlierHistoryContinuationBudget,
   oldestHistorySeam,
+  startsTurn,
   type ThreadHistoryMeta,
 } from "./threadHistoryMerge.ts";
 import * as ThreadSnapshotLoader from "./threadSnapshotHttp.ts";
@@ -119,6 +121,15 @@ function formatHistoryError(error: unknown): string {
     return error.message;
   }
   return HISTORY_LOAD_ERROR;
+}
+
+// The prompt a thread opens on; an automatic `/compact` is a user message too, but never one.
+function isPrompt(item: OrchestrationV2TurnItem): boolean {
+  return (
+    item.type === "user_message" &&
+    startsTurn(item) &&
+    !isCompactionCommandMessage({ role: "user", ...item })
+  );
 }
 
 function historyMetaFromSnapshot(snapshot: OrchestrationV2ThreadDetailSnapshot): ThreadHistoryMeta {
@@ -1219,7 +1230,11 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
             ? page.nextCursor !== null
             : page.detached !== true &&
               page.hasMoreHistory &&
-              (jumping ? !page.items.some(({ item }) => reachesTarget(item)) : nextBudget !== null);
+              (jumping
+                ? !page.items.some(({ item }) => reachesTarget(item))
+                : range?.throughPrompt === true
+                  ? !fromGap && !page.items.some(({ item }) => isPrompt(item))
+                  : nextBudget !== null);
         if (keepPaging && (page.nextCursor === null || page.nextCursor === fetchCursor))
           return yield* failLoad(
             workAnchorId === undefined
