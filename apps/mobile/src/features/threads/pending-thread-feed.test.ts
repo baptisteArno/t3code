@@ -4,6 +4,8 @@ import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import {
   appendPendingThreadMessages,
   createThreadFeedGrouping,
+  latestPromptRowId,
+  replyFollowsPrompt,
   selectPendingAcknowledgedMessages,
 } from "./pending-thread-feed";
 
@@ -60,6 +62,35 @@ describe("pending timeline messages", () => {
     expect(steers[1]?.userMessageGrouping.continuesSteer).toBe(true);
     expect(singleSteer[1]?.userMessageGrouping.continuesSteer).toBe(false);
     expect(steers[1]).not.toBe(singleSteer[1]);
+  });
+
+  it("opens on the latest prompt rather than a later compaction", () => {
+    const [prompt, compact] = appendPendingThreadMessages(
+      [],
+      [],
+      [pending("prompt"), { ...pending("compact"), text: "/compact" }],
+    ).map((entry) => ({ ...entry, pendingMessage: undefined }));
+    expect(latestPromptRowId([prompt!, compact!])).toBe(prompt!.id);
+    expect(latestPromptRowId([compact!])).toBeNull();
+  });
+
+  it("tells whether a prompt already has its reply", () => {
+    const [earlier, prompt] = appendPendingThreadMessages(
+      [],
+      [],
+      [pending("earlier"), pending("prompt")],
+    );
+    if (earlier?.type !== "message" || prompt?.type !== "message") {
+      throw new Error("Expected message rows");
+    }
+    const reply = (id: string) => ({
+      ...prompt,
+      id,
+      message: { ...prompt.message, role: "assistant" as const },
+    });
+    expect(replyFollowsPrompt([earlier, reply("before"), prompt], prompt.id)).toBe(false);
+    expect(replyFollowsPrompt([earlier, prompt, reply("after")], prompt.id)).toBe(true);
+    expect(replyFollowsPrompt([earlier, reply("after")], prompt.id)).toBe(false);
   });
 
   it("marks the synthetic creation prompt pending without duplicating it", () => {

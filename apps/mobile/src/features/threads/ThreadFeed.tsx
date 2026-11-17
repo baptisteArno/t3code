@@ -295,6 +295,7 @@ import {
   type ThreadHistoryAutoLoadGap,
   type ThreadHistoryAutoLoadState,
   type ThreadHistoryAutoLoadViewport,
+  type EnvironmentThreadStatus,
   type ThreadHistoryGapSeam,
 } from "@t3tools/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
@@ -319,6 +320,8 @@ import {
   createPendingTurnAppender,
   createThreadFeedGrouping,
   isCompactionCommandFeedEntry,
+  latestPromptRowId,
+  replyFollowsPrompt,
   type GroupedThreadFeedRow,
   type ThreadFeedRow,
 } from "./pending-thread-feed";
@@ -435,6 +438,13 @@ export interface ThreadFeedHistoryControls {
   readonly loading: boolean;
   readonly error: string | null;
   readonly onLoadEarlier: () => void;
+  /**
+   * Set when the thread has a prompt; loads earlier history through it. Resolves true once pages
+   * landed; an interrupted or no-op load resolves false, and the opening asks again.
+   */
+  readonly onLoadThroughPrompt?: () => Promise<boolean>;
+  /** Set with onLoadThroughPrompt, which runs only once the thread is live (caught up). */
+  readonly threadStatus?: EnvironmentThreadStatus;
   /** Loads the entry: the history down to it, or the page around it when it is far back. */
   readonly onLoadThrough: (entryId: string) => void;
   readonly gaps: ReadonlyArray<ThreadHistoryGapSeam>;
@@ -4238,6 +4248,136 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             />
           ))
       : null;
+  // The feed remounts per thread; LegendList takes its initial scroll from the first rows. It opens
+  // on the latest prompt unless a jump or a just-sent turn owns the position, decided once. A prompt
+  // a long turn left out is awaited at the top, where the history control says it is loading.
+  const [openingRowId, setOpeningRowId] = useState<string | null | undefined>(undefined);
+  const [promptLoaded, setPromptLoaded] = useState(false);
+  const [waitedForPrompt, setWaitedForPrompt] = useState(false);
+  const [readerScrolledWhileWaiting, setReaderScrolledWhileWaiting] = useState(false);
+  // An opening that rests at the end until its thread is live, then waits for its prompt unless
+  // the reader moved.
+  const [showedProvisionalEnd, setShowedProvisionalEnd] = useState(false);
+  // A list that mounted before its rows arrived follows its empty end; its initial scroll reaches
+  // the prompt, then the next row measurement pulls it back down. Only an explicit scroll stops that.
+  const [mountedWithoutRows] = useState(groupedFeed.length === 0);
+  // A copy cached before the reply came opens on a prompt that ends the list, so the list rests
+  // at its end and follows the reply in; once the reply arrives the opening lands on the prompt.
+  const [openedBeforeReply, setOpenedBeforeReply] = useState(false);
+  const promptLoadInFlightRef = useRef(false);
+  const promptLoadAskedAgainRef = useRef(false);
+  const [promptLoadRetries, setPromptLoadRetries] = useState(0);
+  const history = props.historyControls;
+  let openingRow = openingRowId;
+  let waitsForPrompt = false;
+  let showsProvisionalEnd = false;
+  if (openingRow === undefined && groupedFeed.length > 0) {
+    const positionedElsewhere = !!jumpToMessageId || !!props.anchorMessageId;
+    const prompt = positionedElsewhere ? null : latestPromptRowId(groupedFeed);
+    waitsForPrompt =
+      !positionedElsewhere &&
+      prompt === null &&
+      history?.onLoadThroughPrompt !== undefined &&
+      history.hasMoreHistory &&
+      history.error === null &&
+      // The load's promise can settle before the thread state carries its page.
+      (!promptLoaded || history.loading);
+    // A thread still synchronizing waits at the top; one disconnected or failed to synchronize
+    // rests at its end, and stays there through later attempts until it is live.
+    showsProvisionalEnd =
+      waitsForPrompt &&
+      history?.threadStatus !== "live" &&
+      (history?.threadStatus !== "synchronizing" || showedProvisionalEnd);
+    if (showsProvisionalEnd) {
+      waitsForPrompt = false;
+      openingRow = null;
+      if (readerScrolledWhileWaiting) {
+        showsProvisionalEnd = false;
+        setOpeningRowId(null);
+      } else if (!showedProvisionalEnd) {
+        setShowedProvisionalEnd(true);
+      }
+    } else if (!waitsForPrompt) {
+      openingRow = prompt;
+      setOpeningRowId(prompt);
+      if (prompt !== null && !replyFollowsPrompt(groupedFeed, prompt)) setOpenedBeforeReply(true);
+    } else if (!waitedForPrompt) {
+      setWaitedForPrompt(true);
+    }
+  }
+  const openingIndex = openingRow ? groupedFeed.findIndex((entry) => entry.id === openingRow) : -1;
+  // A load before the thread is live fails while the environment reconnects, or pages a window
+  // the server's snapshot then replaces; either would make the opening give up at the end.
+  const promptLoadDue =
+    waitsForPrompt && history?.loading === false && history.threadStatus === "live";
+  // Changes each time the opening asks again, so the effect below sends one load per ask.
+  const promptLoadAsk = promptLoadDue ? promptLoadRetries : null;
+  const loadThroughPrompt = useEffectEvent(() => {
+    const load = history?.onLoadThroughPrompt;
+    if (!load) return;
+    // A thread that catches up while its load is out asks again; that load, made against the
+    // window the catch-up replaced, then ends without a page, and the ask must not be lost.
+    if (promptLoadInFlightRef.current) {
+      promptLoadAskedAgainRef.current = true;
+      return;
+    }
+    promptLoadInFlightRef.current = true;
+    promptLoadAskedAgainRef.current = false;
+    void load().then((landed) => {
+      promptLoadInFlightRef.current = false;
+      if (landed) setPromptLoaded(true);
+      else if (promptLoadAskedAgainRef.current) setPromptLoadRetries((n) => n + 1);
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests earlier history through the prompt while the opening waits for it
+  useEffect(() => {
+    if (promptLoadAsk !== null) loadThroughPrompt();
+  }, [promptLoadAsk]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shows the loading history control when the list opened, or rested at a provisional end, before the wait began
+  useEffect(() => {
+    if (waitsForPrompt) void listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [listRef, waitsForPrompt]);
+  const returnToProvisionalEnd = useEffectEvent(() => {
+    if (waitedForPrompt && !readerScrolledWhileWaiting) {
+      void listRef.current?.scrollToEnd({ animated: false });
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- brings the native list back to the end when a wait at the top gives way to a provisional end
+  useEffect(() => {
+    if (showsProvisionalEnd) returnToProvisionalEnd();
+  }, [showsProvisionalEnd]);
+  // The list already rests at its end when a provisional opening settles on a prompt.
+  const lateOpeningRow =
+    waitedForPrompt || showedProvisionalEnd || (mountedWithoutRows && openingRowId)
+      ? openingRowId
+      : undefined;
+  const landLateOpening = useEffectEvent(() => {
+    const list = listRef.current;
+    if (!list || readerScrolledWhileWaiting) return;
+    void (openingIndex < 0
+      ? list.scrollToEnd({ animated: false })
+      : list.scrollToIndex({
+          index: openingIndex,
+          viewPosition: 0,
+          viewOffset: (usesNativeAutomaticInsets ? 0 : topContentInset) + CHAT_LIST_ANCHOR_OFFSET,
+          animated: false,
+        }));
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to where a late opening settled; an explicit scroll also stops end following
+  useEffect(() => {
+    if (lateOpeningRow !== undefined) landLateOpening();
+  }, [lateOpeningRow]);
+  // A prompt sent since the opening owns the position instead.
+  const replyArrivedAfterOpening =
+    openedBeforeReply &&
+    !!openingRowId &&
+    !props.anchorMessageId &&
+    latestPromptRowId(groupedFeed) === openingRowId &&
+    replyFollowsPrompt(groupedFeed, openingRowId);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list back to the prompt when its reply arrives; an explicit scroll also stops end following
+  useEffect(() => {
+    if (replyArrivedAfterOpening) landLateOpening();
+  }, [replyArrivedAfterOpening]);
   const { contentInsetEndAdjustment } = props;
   const attachList = (list: LegendListRef | null) => {
     listRef.current = list;
@@ -5027,7 +5167,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             freeze={props.freeze}
             maintainScrollAtEnd={jumpReady ? false : THREAD_FEED_MAINTAIN_SCROLL_AT_END}
             maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
-            maintainVisibleContentPosition
+            // Pages loading above the top while it waits must not push the history control out of view.
+            maintainVisibleContentPosition={!waitsForPrompt || readerScrolledWhileWaiting}
+            {...(waitsForPrompt ||
+            showsProvisionalEnd ||
+            (openedBeforeReply && !replyArrivedAfterOpening)
+              ? { onScrollBeginDrag: () => setReaderScrolledWhileWaiting(true) }
+              : {})}
             data={groupedFeed}
             extraData={listExtraData}
             renderItem={renderItem}
@@ -5065,15 +5211,28 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             scrollToOverflowEnabled
             estimatedItemSize={180}
             alignItemsAtEnd
-            {...(resumeScroll
-              ? {
-                  // The position was read from the viewport's top, which the content inset covers.
-                  initialScrollIndex: {
-                    index: resumeScroll.index,
-                    viewOffset: resumeScroll.viewOffset - contentTopInsetOffset,
-                  },
-                }
-              : { initialScrollAtEnd: true })}
+            {...(waitedForPrompt
+              ? {}
+              : resumeScroll
+                ? {
+                    // The position was read from the viewport's top, which the content inset covers.
+                    initialScrollIndex: {
+                      index: resumeScroll.index,
+                      viewOffset: resumeScroll.viewOffset - contentTopInsetOffset,
+                    },
+                  }
+                : openingIndex >= 0
+                  ? {
+                      initialScrollIndex: {
+                        index: openingIndex,
+                        viewPosition: 0,
+                        // Index targets already sit below a native top inset; a header spacer is content.
+                        viewOffset:
+                          (usesNativeAutomaticInsets ? 0 : topContentInset) +
+                          CHAT_LIST_ANCHOR_OFFSET,
+                      },
+                    }
+                  : { initialScrollAtEnd: true })}
             onReady={() => {
               setLoadedListKey(feedThreadKey);
               // A feed that opens at a row has no way to travel to its end, so it has landed.

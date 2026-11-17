@@ -52,6 +52,7 @@ import { TimelineRowCtx } from "./timelineRowContext";
 import { collectThreadFindRanges } from "./threadFindHighlights";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
 import { rememberTimelinePosition } from "./timelineScrollAnchoring";
+import type { TimelineNavigation } from "./timelineViewport";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 
 const environmentQuery = vi.hoisted(() => ({
@@ -267,6 +268,35 @@ function renderTimeline(entries: ReadonlyArray<Entry>, props: Partial<TimelinePr
   );
 }
 
+/** A prompt and a reply taller than the viewport. */
+function longTurn(prefix: string, more = ""): Entry[] {
+  return [
+    message(`${prefix} prompt`, {}, `${prefix}-prompt`),
+    message(
+      `${prefix} reply\n\n${"line\n\n".repeat(80)}${more}`,
+      { role: "assistant" },
+      `${prefix}-reply`,
+    ),
+  ];
+}
+
+/** Waits until the timeline has scrolled the thread to its opening, which a jump must not race. */
+async function expectOpened(container: HTMLElement) {
+  await vi.waitFor(() =>
+    expect(container.querySelector("[data-assistant-citation-viewport]")).toHaveAttribute(
+      "aria-busy",
+      "false",
+    ),
+  );
+}
+
+/** How far a turn's prompt sits below the top of the viewport, if rendered. */
+function promptOffset(container: HTMLElement, viewport: HTMLElement, prefix: string) {
+  const row = container.querySelector(`[data-timeline-row-id="entry-${prefix}-prompt"]`);
+  if (!row) return undefined;
+  return Math.round(row.getBoundingClientRect().top - viewport.getBoundingClientRect().top);
+}
+
 async function click(element: HTMLElement) {
   await act(async () => element.click());
 }
@@ -407,8 +437,9 @@ describe("MessagesTimeline work rows", () => {
     container.style.cssText =
       "height: min(600px, 100vh); width: 900px; display: flex; flex-direction: column;";
     const entries = [
+      // No prompt to open on, so the thread opens at its live end.
       ...Array.from({ length: 12 }, (_, index) =>
-        message(`Earlier context ${index}`, {}, `context-${index}`),
+        message(`Earlier context ${index}`, { role: "assistant" }, `context-${index}`),
       ),
       message("Progress details\n\n".repeat(50), { role: "assistant", runId }, "progress"),
       work("work-step", { runId, label: "Ran check", tone: "tool" }),
@@ -816,6 +847,347 @@ describe("MessagesTimeline messages", () => {
     expect(maxNestedCommits).toBeLessThan(20);
   });
 
+  it("opens a thread on its latest prompt and lets a running reply stream below it", async () => {
+    setup();
+    const navigations: TimelineNavigation[] = [];
+    const atEnd: boolean[] = [];
+    const base = {
+      ...baseProps(),
+      isWorking: true,
+      onIsAtEndChange: (isAtEnd: boolean) => atEnd.push(isAtEnd),
+      onViewportAttach: (viewport: Parameters<NonNullable<TimelineProps["onViewportAttach"]>>[0]) =>
+        viewport.subscribe((navigation) => navigations.push(navigation)),
+    };
+    const entries = [...longTurn("earlier"), ...longTurn("latest")];
+    await using screen = await renderElement(
+      <MessagesTimeline {...base} timelineEntries={entries} />,
+    );
+    const viewport = base.listRef.current!.getScrollableNode()!;
+    await vi.waitFor(() => expect(promptOffset(screen.container, viewport, "latest")).toBe(16));
+    // Follow lets go, so the live end does not pull the prompt away.
+    expect(navigations).toEqual([{ source: "command", releasesFollow: true }]);
+    await expectOpened(screen.container);
+    expect(atEnd.at(-1)).toBe(false);
+
+    await screen.rerender(
+      <MessagesTimeline
+        {...base}
+        liveFollowEnabled={false}
+        timelineEntries={[
+          ...entries,
+          message("More output\n\n".repeat(60), { role: "assistant" }, "latest-more"),
+        ]}
+      />,
+    );
+    await vi.waitFor(() => expect(screen.text()).toContain("More output"));
+    expect(promptOffset(screen.container, viewport, "latest")).toBe(16);
+  });
+
+  it.each([
+    ["the page lands before the load settles", false],
+    ["the load settles before the page lands", true],
+  ])(
+    "waits at the top for an earlier page, then opens on the prompt it held: %s",
+    async (_, settlesFirst) => {
+      setup();
+      const base = baseProps();
+      const [prompt, reply] = longTurn("latest");
+      const loaded = Promise.withResolvers<boolean>();
+      const onLoadThroughPrompt = vi.fn(() => loaded.promise);
+      const history = {
+        hasMoreHistory: true,
+        loading: false,
+        error: null,
+        onLoadEarlier: vi.fn(),
+        onLoadThroughPrompt,
+        threadStatus: "live" as const,
+      };
+      await using screen = await renderElement(
+        <MessagesTimeline {...base} timelineEntries={[reply!]} historyControls={history} />,
+      );
+      const viewport = base.listRef.current!.getScrollableNode()!;
+      await vi.waitFor(() => expect(onLoadThroughPrompt).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(viewport.scrollTop).toBe(0));
+      expect(screen.container.querySelector("[data-assistant-citation-viewport]")).toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
+      // The command's promise and the thread state reach the client separately, in either order.
+      if (settlesFirst) {
+        await screen.rerender(
+          <MessagesTimeline
+            {...base}
+            timelineEntries={[reply!]}
+            historyControls={{ ...history, loading: true }}
+          />,
+        );
+        await act(async () => loaded.resolve(true));
+      }
+      await screen.rerender(
+        <MessagesTimeline
+          {...base}
+          timelineEntries={[...longTurn("earlier"), prompt!, reply!]}
+          historyControls={{ ...history, hasMoreHistory: false }}
+        />,
+      );
+      if (!settlesFirst) await act(async () => loaded.resolve(true));
+      await vi.waitFor(() => expect(promptOffset(screen.container, viewport, "latest")).toBe(16));
+      await expectOpened(screen.container);
+      expect(onLoadThroughPrompt).toHaveBeenCalledTimes(1);
+      expect(history.onLoadEarlier).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["the load ends before the thread is live again", true],
+    ["the thread is live again before the load ends", false],
+  ])(
+    "asks again for an earlier page when a load ends without one, then opens on the prompt: %s",
+    async (_, endsFirst) => {
+      setup();
+      const base = baseProps();
+      const [prompt, reply] = longTurn("latest");
+      const loads: Array<PromiseWithResolvers<boolean>> = [];
+      const onLoadThroughPrompt = vi.fn(() => {
+        const load = Promise.withResolvers<boolean>();
+        loads.push(load);
+        return load.promise;
+      });
+      const history = {
+        hasMoreHistory: true,
+        loading: false,
+        error: null,
+        onLoadEarlier: vi.fn(),
+        onLoadThroughPrompt,
+        threadStatus: "live" as const,
+      };
+      const open = (threadStatus: "live" | "synchronizing") => (
+        <MessagesTimeline
+          {...base}
+          timelineEntries={[reply!]}
+          historyControls={{ ...history, threadStatus }}
+        />
+      );
+      await using screen = await renderElement(open("live"));
+      const viewport = base.listRef.current!.getScrollableNode()!;
+      await vi.waitFor(() => expect(onLoadThroughPrompt).toHaveBeenCalledTimes(1));
+      // A thread shown again still reads live until its subscription restarts, so the load finds
+      // nothing to page yet. Over a slow link it can catch up while that load is still out.
+      if (endsFirst) await act(async () => loads[0]!.resolve(false));
+      await screen.rerender(open("synchronizing"));
+      await screen.rerender(open("live"));
+      if (!endsFirst) await act(async () => loads[0]!.resolve(false));
+      await vi.waitFor(() => expect(onLoadThroughPrompt).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(viewport.scrollTop).toBe(0));
+      await screen.rerender(
+        <MessagesTimeline
+          {...base}
+          timelineEntries={[...longTurn("earlier"), prompt!, reply!]}
+          historyControls={{ ...history, hasMoreHistory: false }}
+        />,
+      );
+      await act(async () => loads[1]!.resolve(true));
+      await vi.waitFor(() => expect(promptOffset(screen.container, viewport, "latest")).toBe(16));
+      await expectOpened(screen.container);
+    },
+  );
+
+  it("loads through the prompt again when the reader comes back during an earlier load", async () => {
+    setup();
+    const base = baseProps();
+    const [, reply] = longTurn("latest");
+    const pending = Promise.withResolvers<boolean>();
+    const onLoadThroughPrompt = vi.fn(() => pending.promise);
+    const history = {
+      hasMoreHistory: true,
+      loading: false,
+      error: null,
+      onLoadEarlier: vi.fn(),
+      onLoadThroughPrompt,
+      threadStatus: "live" as const,
+    };
+    await using screen = await renderElement(
+      <MessagesTimeline {...base} timelineEntries={[reply!]} historyControls={history} />,
+    );
+    await vi.waitFor(() => expect(onLoadThroughPrompt).toHaveBeenCalledTimes(1));
+    await screen.rerender(
+      <MessagesTimeline
+        {...base}
+        routeThreadKey="environment-local:thread-elsewhere"
+        timelineEntries={longTurn("elsewhere")}
+      />,
+    );
+    await screen.rerender(
+      <MessagesTimeline {...base} timelineEntries={[reply!]} historyControls={history} />,
+    );
+    const viewport = base.listRef.current!.getScrollableNode()!;
+    await vi.waitFor(() => expect(onLoadThroughPrompt).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(viewport.scrollTop).toBe(0));
+    // The first showing's load, interrupted when the reader left, settles late.
+    await act(async () => pending.resolve(false));
+    expect(viewport.scrollTop).toBe(0);
+  });
+
+  it.each([
+    ["waits at the top for a synchronizing thread", "synchronizing", true],
+    ["rests at the end of a disconnected thread", "cached", false],
+  ] as const)(
+    "%s, then opens on its prompt once it is live",
+    async (_, threadStatus, waitsAtTop) => {
+      setup();
+      const base = baseProps();
+      const [prompt, reply] = longTurn("latest");
+      const loaded = Promise.withResolvers<boolean>();
+      const onLoadThroughPrompt = vi.fn(() => loaded.promise);
+      const history = {
+        hasMoreHistory: true,
+        loading: false,
+        error: null,
+        onLoadEarlier: vi.fn(),
+        onLoadThroughPrompt,
+        threadStatus,
+      };
+      await using screen = await renderElement(
+        <MessagesTimeline {...base} timelineEntries={[reply!]} historyControls={history} />,
+      );
+      const viewport = base.listRef.current!.getScrollableNode()!;
+      const distanceFromEnd = () =>
+        viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+      if (waitsAtTop) {
+        await vi.waitFor(() => expect(viewport.scrollTop).toBe(0));
+      } else {
+        await expectOpened(screen.container);
+        await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+        // A new attempt to connect leaves it at the end.
+        await screen.rerender(
+          <MessagesTimeline
+            {...base}
+            timelineEntries={[reply!]}
+            historyControls={{ ...history, threadStatus: "synchronizing" }}
+          />,
+        );
+        expect(distanceFromEnd()).toBeLessThan(2);
+      }
+      expect(onLoadThroughPrompt).not.toHaveBeenCalled();
+      await screen.rerender(
+        <MessagesTimeline
+          {...base}
+          timelineEntries={[reply!]}
+          historyControls={{ ...history, threadStatus: "live" }}
+        />,
+      );
+      await vi.waitFor(() => expect(onLoadThroughPrompt).toHaveBeenCalledTimes(1));
+      await screen.rerender(
+        <MessagesTimeline
+          {...base}
+          timelineEntries={[...longTurn("earlier"), prompt!, reply!]}
+          historyControls={{ ...history, threadStatus: "live", hasMoreHistory: false }}
+        />,
+      );
+      await act(async () => loaded.resolve(true));
+      await vi.waitFor(() => expect(promptOffset(screen.container, viewport, "latest")).toBe(16));
+      await expectOpened(screen.container);
+    },
+  );
+
+  it("opens a disconnected thread on its prompt once all its history arrives", async () => {
+    setup();
+    const base = baseProps();
+    const [prompt, reply] = longTurn("latest");
+    await using screen = await renderElement(
+      <MessagesTimeline
+        {...base}
+        timelineEntries={[reply!]}
+        historyControls={{
+          hasMoreHistory: true,
+          loading: false,
+          error: null,
+          onLoadEarlier: vi.fn(),
+          onLoadThroughPrompt: vi.fn(() => Promise.resolve(true)),
+          threadStatus: "cached",
+        }}
+      />,
+    );
+    const viewport = base.listRef.current!.getScrollableNode()!;
+    await expectOpened(screen.container);
+    // With nothing left to page, the thread shows no history control.
+    await screen.rerender(
+      <MessagesTimeline {...base} timelineEntries={[...longTurn("earlier"), prompt!, reply!]} />,
+    );
+    await vi.waitFor(() => expect(promptOffset(screen.container, viewport, "latest")).toBe(16));
+    await expectOpened(screen.container);
+  });
+
+  it("leaves a disconnected thread to a reader who moved it before it was live", async () => {
+    setup();
+    const base = baseProps();
+    const [, reply] = longTurn("latest");
+    const onLoadThroughPrompt = vi.fn(() => Promise.resolve(true));
+    const history = {
+      hasMoreHistory: true,
+      loading: false,
+      error: null,
+      onLoadEarlier: vi.fn(),
+      onLoadThroughPrompt,
+      threadStatus: "cached" as const,
+    };
+    await using screen = await renderElement(
+      <MessagesTimeline {...base} timelineEntries={[reply!]} historyControls={history} />,
+    );
+    const viewport = base.listRef.current!.getScrollableNode()!;
+    await expectOpened(screen.container);
+    await act(async () => viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: -100 })));
+    const readingAt = viewport.scrollTop;
+    await screen.rerender(
+      <MessagesTimeline
+        {...base}
+        timelineEntries={[reply!]}
+        historyControls={{ ...history, threadStatus: "live" }}
+      />,
+    );
+    await expectOpened(screen.container);
+    expect(onLoadThroughPrompt).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(readingAt);
+  });
+
+  it("reopens on the newest prompt when the reader left the thread where it opened", async () => {
+    setup();
+    const base = baseProps();
+    const thread = base.routeThreadKey;
+    const entries = [...longTurn("first"), ...longTurn("second")];
+    await using screen = await renderElement(
+      <MessagesTimeline {...base} timelineEntries={entries} />,
+    );
+    const viewport = base.listRef.current!.getScrollableNode()!;
+    await vi.waitFor(() => expect(promptOffset(screen.container, viewport, "second")).toBe(16));
+    // ChatView stops following once the opening releases it; the reply streams on below.
+    const grown = [...longTurn("first"), ...longTurn("second", "Still going\n\n")];
+    await screen.rerender(
+      <MessagesTimeline {...base} timelineEntries={grown} liveFollowEnabled={false} />,
+    );
+    await vi.waitFor(() => expect(screen.text()).toContain("Still going"));
+    expect(promptOffset(screen.container, viewport, "second")).toBe(16);
+    // The list's own scroll adjustments, not the reader's, record the position.
+    await act(() => viewport.dispatchEvent(new Event("scroll")));
+
+    await screen.rerender(
+      <MessagesTimeline
+        {...base}
+        routeThreadKey="environment-local:thread-elsewhere"
+        timelineEntries={[message("Elsewhere")]}
+      />,
+    );
+    await vi.waitFor(() => expect(screen.text()).toContain("Elsewhere"));
+    await screen.rerender(
+      <MessagesTimeline
+        {...base}
+        routeThreadKey={thread}
+        timelineEntries={[...grown, ...longTurn("third")]}
+      />,
+    );
+    await vi.waitFor(() => expect(promptOffset(screen.container, viewport, "third")).toBe(16));
+  });
+
   it("keeps rows in item order after a reload or thread switch, before any timer runs", async () => {
     setup();
     // NVDA's browse mode keeps the first DOM order it reads, so a timer that sorts rows later is too late.
@@ -860,10 +1232,11 @@ describe("MessagesTimeline messages", () => {
   it("opens a working parent thread at its end without landing short", async () => {
     setup();
     const props = baseProps();
+    // No prompt to open on, so the thread opens at its end.
     const parent = Array.from({ length: 30 }, (_, index) =>
       message(
         `Parent turn ${index}:\n\n${"x ".repeat(200)}`,
-        { role: index % 2 === 0 ? "user" : "assistant" },
+        { role: "assistant" },
         `parent-${index}`,
       ),
     );

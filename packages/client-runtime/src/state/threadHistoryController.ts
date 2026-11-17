@@ -20,6 +20,8 @@ export type ThreadHistoryRangeRequest = {
   readonly gapSeamItemId?: string;
   /** With a target: narrow loaded deferred-turn expansion to this run when known. */
   readonly runId?: RunId | null;
+  /** Without a target: page past wake notifications to the latest user message. */
+  readonly throughPrompt?: boolean;
 };
 
 export type ThreadHistoryHandler = {

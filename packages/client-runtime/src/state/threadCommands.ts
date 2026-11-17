@@ -88,6 +88,8 @@ export type LoadEarlierThreadHistoryInput = {
   readonly detach?: boolean;
   readonly gapSeamItemId?: string;
   readonly runId?: RunId | null;
+  /** Pages past wake notifications to the latest user message. */
+  readonly throughPrompt?: boolean;
 };
 
 function applySettle(
@@ -163,12 +165,16 @@ export function createThreadEnvironmentAtoms<R, E>(
       input.threadId,
       input.throughEntryId,
       input.workAnchorId,
-      input.detach === undefined && input.gapSeamItemId === undefined && input.runId === undefined
+      input.detach === undefined &&
+        input.gapSeamItemId === undefined &&
+        input.runId === undefined &&
+        input.throughPrompt === undefined
         ? undefined
         : {
             ...(input.detach === undefined ? {} : { detach: input.detach }),
             ...(input.gapSeamItemId === undefined ? {} : { gapSeamItemId: input.gapSeamItemId }),
             ...(input.runId === undefined ? {} : { runId: input.runId }),
+            ...(input.throughPrompt === undefined ? {} : { throughPrompt: input.throughPrompt }),
           },
     );
   });
