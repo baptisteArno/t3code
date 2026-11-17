@@ -17,8 +17,8 @@ function setup() {
       readResetGeneration: () => generation,
       blocked,
       onPasteImages,
-      onSubmit: (action) => {
-        if (!blocked) onSubmit(action);
+      onSubmit: (action, stayOnThread) => {
+        if (!blocked) onSubmit(action, stayOnThread);
       },
     });
     useLayoutEffect(() => {
@@ -107,8 +107,17 @@ it("waits for other attachment preparation and sends once after all images join 
   await Promise.all([first, second]);
   expect(state.onSubmit).not.toHaveBeenCalled();
   state.setBlocked(false);
-  expect(state.onSubmit).toHaveBeenCalledExactlyOnceWith("steer");
+  expect(state.onSubmit).toHaveBeenCalledExactlyOnceWith("steer", false);
   state.setBlocked(true);
   state.setBlocked(false);
   expect(state.onSubmit).toHaveBeenCalledOnce();
+});
+
+it("keeps a send-and-stay held behind converting images", async () => {
+  using state = setup();
+  const paste = state.queue.pasteImages(["image"]);
+  expect(state.queue.deferSend(undefined, true)).toBe(true);
+  await state.finish(true);
+  await paste;
+  expect(state.onSubmit).toHaveBeenCalledWith(undefined, true);
 });

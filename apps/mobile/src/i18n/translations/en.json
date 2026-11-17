@@ -10835,6 +10835,7 @@
   "ea582287833b8fde": "Queue",
   "0f9ee33c83dbc5da": "Steer now",
   "ddc0929c7efc970d": "Restart turn",
+  "08d1012c1c7909e0": "Send and stay on thread",
   "3b22f02b2bbd49c2": "Run after the current turn",
   "6522a7e905640488": "Interrupt what the agent is doing",
   "80169c716c793021": "Start the turn over with this message",
