@@ -108,6 +108,7 @@ import {
   type ComposerSendPresentation,
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
+import { SwipeDownAction } from "./SwipeDownAction";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
@@ -188,10 +189,14 @@ export interface ThreadComposerProps {
   readonly onStopThread: () => void;
   /** Present while the thread's queue is held. */
   readonly onResumeQueue: (() => Promise<void>) | null;
-  /** `stillSendable` reports whether the draft is unchanged after any wait before sending. */
+  /**
+   * `stillSendable` reports whether the draft is unchanged after any wait before sending.
+   * `stayOnThread` skips Next thread after sending for this message.
+   */
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
+    stayOnThread?: boolean,
   ) => Promise<MessageId | null>;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
   readonly canSwitchProvider: boolean;
@@ -210,6 +215,8 @@ const FOLLOW_UP_ACTION_LABEL = {
   restart: msg("Restart turn"),
 } as const;
 
+const SEND_AND_STAY_LABEL = msg("Send and stay on thread");
+
 const FOLLOW_UP_ACTION_SUBTITLE = {
   queue: msg("Run after the current turn"),
   steer: msg("Interrupt what the agent is doing"),
@@ -221,11 +228,12 @@ function SendActionButton(props: {
   readonly accessibilityLabel: string;
   readonly presentation: ComposerSendPresentation;
   readonly disabled: boolean;
-  readonly onSend: (followUp?: ActiveTurnComposerAction) => void;
+  readonly onSend: (followUp?: ActiveTurnComposerAction, stayOnThread?: boolean) => void;
 }) {
   const { presentation } = props;
   const gt = useGT();
   const m = useMessages();
+  const sendAndStay = () => props.onSend(undefined, true);
   const button = (
     <ComposerActionButton
       accessibilityLabel={props.accessibilityLabel}
@@ -234,30 +242,39 @@ function SendActionButton(props: {
       variant="primary"
       disabled={props.disabled}
       onPress={() => props.onSend()}
+      accessibilityActions={
+        props.disabled ? undefined : [{ name: "sendAndStay", label: m(SEND_AND_STAY_LABEL) }]
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "sendAndStay") sendAndStay();
+      }}
     />
   );
-  if (!presentation.offersFollowUpChoice || presentation.action === null || props.disabled) {
-    return button;
+  if (props.disabled) return button;
+  if (!presentation.offersFollowUpChoice || presentation.action === null) {
+    return <SwipeDownAction onSwipe={sendAndStay}>{button}</SwipeDownAction>;
   }
   const actions = [presentation.action, presentation.alternate].filter(
     (action): action is ActiveTurnComposerAction => action !== null,
   );
   return (
-    <Menu
-      accessibilityLabel={gt`Choose how to send this message`}
-      shouldOpenOnLongPress
-      actions={actions.map((action) => ({
-        id: action,
-        title: m(FOLLOW_UP_ACTION_LABEL[action]),
-        subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
-        state: action === presentation.action ? ("on" as const) : ("off" as const),
-      }))}
-      onPressAction={({ nativeEvent }) =>
-        props.onSend(nativeEvent.event as ActiveTurnComposerAction)
-      }
-    >
-      {button}
-    </Menu>
+    <SwipeDownAction onSwipe={sendAndStay}>
+      <Menu
+        accessibilityLabel={gt`Choose how to send this message`}
+        shouldOpenOnLongPress
+        actions={actions.map((action) => ({
+          id: action,
+          title: m(FOLLOW_UP_ACTION_LABEL[action]),
+          subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
+          state: action === presentation.action ? ("on" as const) : ("off" as const),
+        }))}
+        onPressAction={({ nativeEvent }) =>
+          props.onSend(nativeEvent.event as ActiveTurnComposerAction)
+        }
+      >
+        {button}
+      </Menu>
+    </SwipeDownAction>
   );
 }
 
@@ -568,10 +585,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.onEditorFocusChange(false);
     onEditorFocusChange?.(false);
   };
-  const handleSend = async (followUp?: ActiveTurnComposerAction) => {
+  const handleSend = async (followUp?: ActiveTurnComposerAction, stayOnThread = false) => {
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Sending now would leave a still-converting pasted image out of the turn, so wait for it.
-    if (nativeImageSubmit.deferSend(followUp)) return;
+    if (nativeImageSubmit.deferSend(followUp, stayOnThread)) return;
     if (pendingPastedTextAttachmentCountRef.current > 0) return;
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
       if (openUsageLimits()) onChangeDraftMessage("");
@@ -594,7 +611,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         )
       );
     };
-    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable));
+    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable, stayOnThread));
     inFlightThreadIdsRef.current.delete(threadKey);
     if (AsyncResult.isFailure(sent)) {
       console.error("[composer] send failed", squashAtomCommandFailure(sent));
@@ -624,7 +641,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     readResetGeneration,
     blocked: isSubmissionLocked || sendBlockedReason !== null,
     onPasteImages: props.onNativePasteImages,
-    onSubmit: (followUp) => void handleSend(followUp),
+    onSubmit: (followUp, stayOnThread) => void handleSend(followUp, stayOnThread),
   });
 
   const lockedProviderInstanceId = props.canSwitchProvider
@@ -1014,17 +1031,19 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   placeholder={props.placeholder}
                   onFocus={handleFocus}
                   onBlur={handleBlur}
+                  // The modifier send stays on the thread, as Mod+Enter does on desktop.
                   onSubmit={(alternate) =>
                     void handleSend(
                       alternate && sendPresentation.alternate !== null
                         ? sendPresentation.alternate
                         : undefined,
+                      alternate,
                     )
                   }
                   submitTitle={sendPresentation.label}
                   alternateSubmitTitle={
                     sendPresentation.alternate === null
-                      ? sendPresentation.label
+                      ? messages(SEND_AND_STAY_LABEL)
                       : messages(FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate])
                   }
                   {...compactEditor.editorProps}

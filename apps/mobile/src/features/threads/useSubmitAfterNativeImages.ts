@@ -6,12 +6,13 @@ export function useSubmitAfterNativeImages(props: {
   readonly readResetGeneration: () => number;
   readonly blocked: boolean;
   readonly onPasteImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
-  readonly onSubmit: (followUp?: ActiveTurnComposerAction) => void;
+  readonly onSubmit: (followUp?: ActiveTurnComposerAction, stayOnThread?: boolean) => void;
 }) {
   type HeldSend = {
     readonly draftKey: string;
     readonly generation: number;
     readonly followUp?: ActiveTurnComposerAction;
+    readonly stayOnThread: boolean;
   };
   const pendingCount = useRef(0);
   const failed = useRef(false);
@@ -20,7 +21,7 @@ export function useSubmitAfterNativeImages(props: {
   const consumedSend = useRef<HeldSend | null>(null);
   const sendReleased = useEffectEvent((held: HeldSend) => {
     if (held.draftKey === props.draftKey && held.generation === props.readResetGeneration()) {
-      props.onSubmit(held.followUp);
+      props.onSubmit(held.followUp, held.stayOnThread);
     }
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- submits from the render where the native images joined the draft
@@ -30,12 +31,13 @@ export function useSubmitAfterNativeImages(props: {
     sendReleased(releasedSend);
   }, [releasedSend, props.blocked]);
   return {
-    deferSend: (followUp?: ActiveTurnComposerAction) => {
+    deferSend: (followUp?: ActiveTurnComposerAction, stayOnThread = false) => {
       if (pendingCount.current === 0) return false;
       heldSend.current = {
         draftKey: props.draftKey,
         generation: props.readResetGeneration(),
         followUp,
+        stayOnThread,
       };
       return true;
     },
