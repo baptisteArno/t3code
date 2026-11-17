@@ -248,3 +248,25 @@ export function isCompactionCommandFeedEntry(entry: PendingThreadFeedEntry): boo
     isCompactionCommandMessage(entry.message)
   );
 }
+
+/** The row a thread opens on: the latest prompt, never a `/compact` command, which is a user message too. */
+export function latestPromptRowId(rows: ReadonlyArray<ThreadFeedRow>): string | null {
+  return (
+    rows.findLast(
+      (row): row is PendingThreadFeedEntry =>
+        row.type === "message" && row.message.role === "user" && !isCompactionCommandFeedEntry(row),
+    )?.id ?? null
+  );
+}
+
+/** Whether an assistant message follows the prompt row; false while the prompt is missing. */
+export function replyFollowsPrompt(rows: ReadonlyArray<ThreadFeedRow>, promptRowId: string) {
+  const promptIndex = rows.findIndex((row) => row.id === promptRowId);
+  return (
+    promptIndex >= 0 &&
+    rows.some(
+      (row, index) =>
+        index > promptIndex && row.type === "message" && row.message.role === "assistant",
+    )
+  );
+}

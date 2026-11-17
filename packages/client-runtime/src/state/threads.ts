@@ -1,6 +1,7 @@
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import {
+  isCompactionCommandMessage,
   isOrchestrationV2WorkActive,
   ORCHESTRATION_V2_WS_METHODS,
   type EnvironmentId as EnvironmentIdType,
@@ -120,6 +121,15 @@ function startsTurn(item: OrchestrationV2TurnItem): boolean {
     (item.type === "user_message" &&
       item.inputIntent !== "steer" &&
       item.inputIntent !== "promoted_queued_to_steer")
+  );
+}
+
+// The prompt a thread opens on; an automatic `/compact` is a user message too, but never one.
+function isPrompt(item: OrchestrationV2TurnItem): boolean {
+  return (
+    item.type === "user_message" &&
+    startsTurn(item) &&
+    !isCompactionCommandMessage({ role: "user", ...item })
   );
 }
 
@@ -895,7 +905,10 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
               page.hasMoreHistory &&
               (jumping
                 ? !page.items.some(({ item }) => reachesTarget(item))
-                : !fromGap && !page.items.some(({ item }) => startsTurn(item)));
+                : !fromGap &&
+                  !page.items.some(({ item }) =>
+                    range?.throughPrompt === true ? isPrompt(item) : startsTurn(item),
+                  ));
         if (keepPaging && (page.nextCursor === null || page.nextCursor === fetchCursor))
           return yield* failLoad(
             workAnchorId === undefined
