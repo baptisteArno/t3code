@@ -18,7 +18,7 @@ import {
   type ReviewRenderableLineRow,
 } from "./reviewModel";
 import type { ReviewInlineComment } from "./reviewCommentSelection";
-import { msg, mSource } from "gt-react-native";
+import { msg, mSource, plural, part, type M } from "gt-react-native";
 
 const NATIVE_REVIEW_MAX_WORD_DIFF_RANGE_COUNT = 4;
 const NATIVE_REVIEW_MAX_WORD_DIFF_COVERAGE = 0.45;
@@ -165,7 +165,7 @@ export interface NativeReviewDiffCommentTarget {
   readonly lineIndex: number;
 }
 
-type NoticeText = (message: string) => string;
+type NoticeText = (message: NonNullable<Parameters<M>[0]>) => string;
 
 export interface BuildNativeReviewDiffDataInput {
   readonly resolve?: NoticeText;
@@ -480,12 +480,17 @@ function prepareFileRows(
   let lineIndex = 0;
   sourceRows.forEach((row, rowIndex) => {
     if (row.kind === "hunk") {
-      rows.push({
-        kind: "hunk",
-        id: `${file.id}:hunk:${rowIndex}:${row.id}`,
-        fileId: file.id,
-        text: row.context ? `${row.header} ${row.context}` : row.header,
-      });
+      // Like the web diff, a separator only marks unchanged lines the diff leaves out.
+      if (row.collapsedBefore > 0) {
+        rows.push({
+          kind: "hunk",
+          id: `${file.id}:hunk:${rowIndex}:${row.id}`,
+          fileId: file.id,
+          text: m(
+            msg`${plural({ count: row.collapsedBefore }, { one: part`${{ count: row.collapsedBefore }} unmodified line`, other: part`${{ count: row.collapsedBefore }} unmodified lines` })}`,
+          ),
+        });
+      }
       return;
     }
 
