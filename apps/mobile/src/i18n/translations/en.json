@@ -13733,5 +13733,20 @@
   "67d89add43012f9b": "No visible files loaded yet",
   "d908dcab8fb0ebfe": "Only hidden files changed",
   "5af6cfc63be1c67a": ["Test files and ", ["setting"], " are hidden from this review."],
-  "d8d3790d7daaad0c": "Show hidden files"
+  "d8d3790d7daaad0c": "Show hidden files",
+  "5ada4dd68270c9ff": "Added",
+  "d1358a12d37ed061": "Modified",
+  "a994d4e4accede16": "Deleted",
+  "5796d94c638231e7": "Renamed",
+  "93cf7fee57331f1c": "Back to files",
+  "c11861302f6d935b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unmodified line"],
+        "other": [["count"], " unmodified lines"]
+      }
+    ]
+  ]
 }

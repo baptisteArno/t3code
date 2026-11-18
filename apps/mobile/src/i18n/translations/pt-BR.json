@@ -13936,5 +13936,20 @@
   "67d89add43012f9b": "Nenhum arquivo visível carregado ainda",
   "d908dcab8fb0ebfe": "Só arquivos ocultos foram alterados",
   "5af6cfc63be1c67a": ["Arquivos de teste e ", ["setting"], " estão ocultos nesta revisão."],
-  "d8d3790d7daaad0c": "Mostrar arquivos ocultos"
+  "d8d3790d7daaad0c": "Mostrar arquivos ocultos",
+  "5ada4dd68270c9ff": "Adicionado",
+  "d1358a12d37ed061": "Modificado",
+  "a994d4e4accede16": "Excluído",
+  "5796d94c638231e7": "Renomeado",
+  "93cf7fee57331f1c": "Voltar aos arquivos",
+  "c11861302f6d935b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linha sem alterações"],
+        "other": [["count"], " linhas sem alterações"]
+      }
+    ]
+  ]
 }
