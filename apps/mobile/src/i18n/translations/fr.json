@@ -13604,5 +13604,20 @@
   "67d89add43012f9b": "Aucun fichier visible chargé pour l’instant",
   "d908dcab8fb0ebfe": "Seuls des fichiers masqués ont changé",
   "5af6cfc63be1c67a": ["Les fichiers de test et ", ["setting"], " sont masqués dans cette revue."],
-  "d8d3790d7daaad0c": "Afficher les fichiers masqués"
+  "d8d3790d7daaad0c": "Afficher les fichiers masqués",
+  "5ada4dd68270c9ff": "Ajouté",
+  "d1358a12d37ed061": "Modifié",
+  "a994d4e4accede16": "Supprimé",
+  "5796d94c638231e7": "Renommé",
+  "93cf7fee57331f1c": "Retour aux fichiers",
+  "c11861302f6d935b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ligne inchangée"],
+        "other": [["count"], " lignes inchangées"]
+      }
+    ]
+  ]
 }
