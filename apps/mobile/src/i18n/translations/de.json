@@ -12879,5 +12879,20 @@
   "67d89add43012f9b": "Noch keine sichtbaren Dateien geladen",
   "d908dcab8fb0ebfe": "Nur ausgeblendete Dateien wurden geändert",
   "5af6cfc63be1c67a": ["Testdateien und ", ["setting"], " sind in dieser Prüfung ausgeblendet."],
-  "d8d3790d7daaad0c": "Ausgeblendete Dateien anzeigen"
+  "d8d3790d7daaad0c": "Ausgeblendete Dateien anzeigen",
+  "5ada4dd68270c9ff": "Hinzugefügt",
+  "d1358a12d37ed061": "Geändert",
+  "a994d4e4accede16": "Gelöscht",
+  "5796d94c638231e7": "Umbenannt",
+  "93cf7fee57331f1c": "Zurück zu den Dateien",
+  "c11861302f6d935b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unveränderte Zeile"],
+        "other": [["count"], " unveränderte Zeilen"]
+      }
+    ]
+  ]
 }
