@@ -22447,5 +22447,6 @@
   ],
   "f238d91a88839ac7": "Réinitialiser « Seulement quand un fil a besoin de vous »",
   "bc343dee852a15e5": "Un fil qui répond dans ce nombre de minutes après votre message a besoin de vous maintenant, comme un fil qui attend votre réponse ou votre approbation. « Plus anciens d'abord » le remonte ; « Seulement quand un fil a besoin de vous » alerte. 0 désactive cela.",
-  "9b4f4c60756ba95f": "notification filtre silencieux réponse rapide saisie approbation besoin de vous maintenant"
+  "9b4f4c60756ba95f": "notification filtre silencieux réponse rapide saisie approbation besoin de vous maintenant",
+  "ad21fe61f8994151": ["a attendu ", ["duration"]]
 }
