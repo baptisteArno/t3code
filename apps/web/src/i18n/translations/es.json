@@ -23140,5 +23140,6 @@
   ],
   "f238d91a88839ac7": "Restablecer «Solo cuando un hilo te necesita»",
   "bc343dee852a15e5": "Un hilo que responde en estos minutos tras tu mensaje te necesita ahora, como uno que espera tu respuesta o aprobación. «Más antiguos primero» lo sube; «Solo cuando un hilo te necesita» avisa. 0 lo desactiva.",
-  "9b4f4c60756ba95f": "notificación filtro silencio respuesta rápida entrada aprobación te necesita ahora"
+  "9b4f4c60756ba95f": "notificación filtro silencio respuesta rápida entrada aprobación te necesita ahora",
+  "ad21fe61f8994151": ["esperó ", ["duration"]]
 }
