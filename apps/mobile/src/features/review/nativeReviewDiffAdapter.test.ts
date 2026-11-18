@@ -143,6 +143,30 @@ describe("getCachedNativeReviewDiffData", () => {
     expect(JSON.stringify(data.rows).length).toBeLessThan(5000);
   });
 
+  it("labels hunk separators with the unchanged lines they hide", () => {
+    const data = buildNativeReviewDiffData(
+      buildReviewParsedDiff(
+        [
+          "diff --git a/example.ts b/example.ts",
+          "--- a/example.ts",
+          "+++ b/example.ts",
+          "@@ -2 +2 @@",
+          "-two",
+          "+TWO",
+          "@@ -10 +10 @@",
+          "-ten",
+          "+TEN",
+          "",
+        ].join("\n"),
+        "native-hunk-separators",
+      ),
+    );
+    expect(data.rows.filter((row) => row.kind === "hunk").map((row) => row.text)).toEqual([
+      "1 unmodified line",
+      "7 unmodified lines",
+    ]);
+  });
+
   it("keeps cached IDs and targets local to each parsed section and file layout", () => {
     const original = filesPatch(["example.ts", "second.ts"]);
     const variants = [
