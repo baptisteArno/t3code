@@ -12842,5 +12842,20 @@
     ["setting"],
     " están ocultos en esta revisión."
   ],
-  "d8d3790d7daaad0c": "Mostrar archivos ocultos"
+  "d8d3790d7daaad0c": "Mostrar archivos ocultos",
+  "5ada4dd68270c9ff": "Añadido",
+  "d1358a12d37ed061": "Modificado",
+  "a994d4e4accede16": "Eliminado",
+  "5796d94c638231e7": "Renombrado",
+  "93cf7fee57331f1c": "Volver a los archivos",
+  "c11861302f6d935b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " línea sin cambios"],
+        "other": [["count"], " líneas sin cambios"]
+      }
+    ]
+  ]
 }
