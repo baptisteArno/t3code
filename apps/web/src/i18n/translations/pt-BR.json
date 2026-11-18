@@ -22328,5 +22328,6 @@
   ],
   "f238d91a88839ac7": "Redefinir “Só quando uma thread precisar de você” para o padrão",
   "bc343dee852a15e5": "Uma thread que responde até esses minutos depois da sua mensagem precisa de você agora, como uma que aguarda sua resposta ou aprovação. “Mais antigas primeiro” a sobe; “Só quando uma thread precisar de você” avisa. 0 desativa.",
-  "9b4f4c60756ba95f": "notificação filtro silêncio resposta rápida entrada aprovação precisa de você agora"
+  "9b4f4c60756ba95f": "notificação filtro silêncio resposta rápida entrada aprovação precisa de você agora",
+  "ad21fe61f8994151": ["esperou ", ["duration"]]
 }
