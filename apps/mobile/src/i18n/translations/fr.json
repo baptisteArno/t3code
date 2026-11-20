@@ -12905,5 +12905,11 @@
       }
     ]
   ],
-  "ad21fe61f8994151": ["a attendu ", ["duration"]]
+  "ad21fe61f8994151": ["a attendu ", ["duration"]],
+  "652e3e4292197762": "Seulement quand un fil a besoin de vous",
+  "979ddb0cd28f7aec": [
+    "Alerter seulement pour un fil qui attend votre réponse, votre approbation ou votre plan, ou qui a répondu dans les ",
+    ["minutes"],
+    " min suivant votre message (fenêtre de réponse rapide). Les exécutions longues, les échecs et les demandes d'invités restent silencieux."
+  ]
 }
