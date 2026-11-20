@@ -14045,5 +14045,11 @@
     ]
   ],
   "ad21fe61f8994151": ["väntade i ", ["duration"]],
+  "652e3e4292197762": "Bara när en tråd behöver dig",
+  "979ddb0cd28f7aec": [
+    "Avisera bara för en tråd som väntar på ditt svar, godkännande eller din plan, eller som svarade inom ",
+    ["minutes"],
+    " min efter ditt meddelande (snabbsvarsfönster). Längre körningar, fel och gästförfrågningar förblir tysta."
+  ],
   "1cb25be99bf1762f": "Skicka och gå till nästa tråd"
 }
