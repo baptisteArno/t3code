@@ -144,7 +144,7 @@ export interface Preferences {
   readonly pullRequestActivityVisibility?: PullRequestActivityVisibility;
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly liveActivitiesEnabled?: boolean;
-  /** Push only approvals, questions and failures; finished turns stay quiet. */
+  /** Filter notifications to threads needing attention. */
   readonly notificationsOnlyWhenNeeded?: boolean;
   readonly themeId?: MobileThemeId;
   readonly lightThemeId?: MobileThemeId;
@@ -265,7 +265,9 @@ const isReadAloudSettings = Schema.is(ReadAloudSettings);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
 
-function sanitizePreferences(parsed: Preferences): Preferences {
+function sanitizePreferences(
+  parsed: Preferences & { readonly notifyOnlyWhenNeeded?: boolean },
+): Preferences {
   const preferences: {
     readAloud?: ReadAloudSettings;
     navigationTabOrder?: readonly string[];
@@ -374,8 +376,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.liveActivitiesEnabled === "boolean") {
     preferences.liveActivitiesEnabled = parsed.liveActivitiesEnabled;
   }
-  if (typeof parsed.notificationsOnlyWhenNeeded === "boolean") {
-    preferences.notificationsOnlyWhenNeeded = parsed.notificationsOnlyWhenNeeded;
+  const onlyWhenNeeded = parsed.notificationsOnlyWhenNeeded ?? parsed.notifyOnlyWhenNeeded;
+  if (typeof onlyWhenNeeded === "boolean") {
+    preferences.notificationsOnlyWhenNeeded = onlyWhenNeeded;
   }
   if (
     typeof parsed.themeId === "string" &&
