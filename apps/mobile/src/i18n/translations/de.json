@@ -14003,5 +14003,11 @@
     ]
   ],
   "08d1012c1c7909e0": "Senden und im Thread bleiben",
-  "ad21fe61f8994151": [["duration"], " gewartet"]
+  "ad21fe61f8994151": [["duration"], " gewartet"],
+  "652e3e4292197762": "Nur wenn ein Thread dich braucht",
+  "979ddb0cd28f7aec": [
+    "Nur bei einem Thread benachrichtigen, der auf deine Antwort, Freigabe oder deinen Plan wartet, oder der innerhalb von ",
+    ["minutes"],
+    " Min. nach deiner Nachricht geantwortet hat (Schnellantwort-Fenster). Längere Läufe, Fehler und Gastanfragen bleiben stumm."
+  ]
 }
