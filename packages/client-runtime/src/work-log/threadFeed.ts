@@ -1772,12 +1772,13 @@ function deriveThreadFeedRunFolds(
           const isCompaction =
             entry.type === "activity-group" && isContextCompactionActivityGroup(entry);
           const isFoldableTrailingActivity =
-            entry.type === "activity-group" &&
-            entry.activities.every(
-              (activity) =>
-                activity.projectedItem.item.type !== "subagent" &&
-                workEntryIsFoldableTrailingActivity(activity.workEntry),
-            );
+            entry.type === "sent-message" ||
+            (entry.type === "activity-group" &&
+              entry.activities.every(
+                (activity) =>
+                  activity.projectedItem.item.type !== "subagent" &&
+                  workEntryIsFoldableTrailingActivity(activity.workEntry),
+              ));
           if (!isCompaction && index > effectiveTerminalEntryIndex && !isFoldableTrailingActivity) {
             return false;
           }
@@ -2007,7 +2008,6 @@ function staysOutOfFold(entry: ThreadFeedEntry, responses: ThreadResponses): boo
   return (
     entry.type === "html-render" ||
     entry.type === "home-widget" ||
-    entry.type === "sent-message" ||
     entry.type === "mcp-app" ||
     (entry.type === "activity-group" &&
       entry.activities.some(
@@ -2426,6 +2426,9 @@ export function deriveThreadFeedPresentation(
       }
     }
   }
+  const zenAnsweringFrom = zen && answering ? feed.findLastIndex(startsRun) + 1 : feed.length;
+  const zenAnsweringResponseRunId =
+    zen && answering && activeRunId !== null ? responses.responseRunId(activeRunId) : null;
   for (let index = start; index < feed.length; index += 1) {
     let entry = feed[index]!;
     if (
@@ -2449,6 +2452,16 @@ export function deriveThreadFeedPresentation(
       const shown = activityGroupForVisibility(entry, toolCallVisibility);
       if (shown === null) continue;
       entry = shown;
+    } else if (
+      // Zen never folds, so text sent mid-turn leaves once its response stops working.
+      zen &&
+      entry.type === "sent-message" &&
+      index < zenAnsweringFrom &&
+      (zenAnsweringResponseRunId === null ||
+        entry.runId === null ||
+        responses.responseRunId(entry.runId) !== zenAnsweringResponseRunId)
+    ) {
+      continue;
     } else if (
       zenAnswerIds !== null &&
       entry.type === "message" &&
