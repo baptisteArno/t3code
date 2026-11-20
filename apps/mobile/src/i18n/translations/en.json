@@ -13361,5 +13361,11 @@
     ]
   ],
   "08d1012c1c7909e0": "Send and stay on thread",
-  "ad21fe61f8994151": ["waited ", ["duration"]]
+  "ad21fe61f8994151": ["waited ", ["duration"]],
+  "652e3e4292197762": "Only when a thread needs you",
+  "979ddb0cd28f7aec": [
+    "Alert only for a thread waiting on your answer, approval or plan, or one that answered within ",
+    ["minutes"],
+    " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."
+  ]
 }

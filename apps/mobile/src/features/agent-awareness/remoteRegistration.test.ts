@@ -33,6 +33,7 @@ import {
 } from "../../persistence/mobile-preferences";
 import { MobileSecureStorageError } from "../../persistence/mobile-secure-storage";
 import * as MobileStorage from "../../persistence/mobile-storage";
+import { makeRelayDeviceRegistrationRequest } from "./registrationPayload";
 import {
   __resetAgentAwarenessRemoteRegistrationForTest,
   agentAwarenessNotificationsReady,
@@ -352,6 +353,36 @@ describe("makeRelayDeviceRegistrationRequest", () => {
     publishWidgetMock.mockClear();
     widgetMocks.dismissEnded.mockReset();
     environmentConfigsMock.configs.clear();
+  });
+
+  it("asks the push service for quick replies only when notifications wait for need", () => {
+    const preferencesFor = (preferences: {
+      readonly notifyOnlyWhenNeeded?: boolean;
+      readonly inboxQuickReplyMinutes?: number;
+    }) =>
+      makeRelayDeviceRegistrationRequest({
+        deviceId: "device-1",
+        label: "iPhone",
+        iosMajorVersion: 26,
+        notificationsEnabled: true,
+        preferences,
+      }).preferences;
+
+    expect(
+      preferencesFor({ notifyOnlyWhenNeeded: true, inboxQuickReplyMinutes: 10 }),
+    ).toMatchObject({
+      notifyOnApproval: true,
+      notifyOnCompletion: false,
+      notifyOnFailure: false,
+      needsYouQuickReplyMinutes: 10,
+    });
+    expect(preferencesFor({ inboxQuickReplyMinutes: 10 })).not.toHaveProperty(
+      "needsYouQuickReplyMinutes",
+    );
+    expect(preferencesFor({ inboxQuickReplyMinutes: 10 })).toMatchObject({
+      notifyOnCompletion: true,
+      notifyOnFailure: true,
+    });
   });
 
   it.effect("registers a Live Activity push token that rotates after registration", () => {

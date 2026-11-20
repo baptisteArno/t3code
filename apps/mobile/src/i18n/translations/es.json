@@ -13580,5 +13580,11 @@
     ]
   ],
   "08d1012c1c7909e0": "Enviar y quedarse en el hilo",
-  "ad21fe61f8994151": ["esperó ", ["duration"]]
+  "ad21fe61f8994151": ["esperó ", ["duration"]],
+  "652e3e4292197762": "Solo cuando un hilo te necesita",
+  "979ddb0cd28f7aec": [
+    "Avisar solo de un hilo que espera tu respuesta, aprobación o plan, o de uno que respondió en los ",
+    ["minutes"],
+    " min siguientes a tu mensaje (ventana de respuesta rápida). Las ejecuciones largas, los fallos y las solicitudes de invitados no avisan."
+  ]
 }

@@ -13564,5 +13564,11 @@
     ]
   ],
   "08d1012c1c7909e0": "Enviar e permanecer na thread",
-  "ad21fe61f8994151": ["esperou ", ["duration"]]
+  "ad21fe61f8994151": ["esperou ", ["duration"]],
+  "652e3e4292197762": "Só quando uma thread precisar de você",
+  "979ddb0cd28f7aec": [
+    "Avisar só de uma thread que aguarda sua resposta, aprovação ou plano, ou de uma que respondeu até ",
+    ["minutes"],
+    " min depois da sua mensagem (janela de resposta rápida). Execuções longas, falhas e pedidos de convidados ficam em silêncio."
+  ]
 }
