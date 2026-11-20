@@ -1445,6 +1445,7 @@ function ThreadRouteContent(
               cwd={requiresWorktreePath ? selectedThreadWorktreePath : selectedThreadCwd}
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
+              thread={selectedThread}
               onReturnToThread={props.onReturnToThread}
             />
           )
