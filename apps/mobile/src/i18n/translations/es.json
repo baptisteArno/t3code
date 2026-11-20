@@ -8294,5 +8294,6 @@
   "93cf7fee57331f1c": "Volver a los archivos",
   "523d2191e2413dec": "Después de deslizar hacia abajo el botón de enviar, responder a una solicitud de aprobación, de secreto o de vinculación o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada. Con la bandeja vacía, empieza un hilo nuevo. Un toque en enviar te mantiene en el hilo.",
   "1cb25be99bf1762f": "Enviar e ir al siguiente hilo",
-  "ad21fe61f8994151": ["esperó ", ["duration"]]
+  "ad21fe61f8994151": ["esperó ", ["duration"]],
+  "979ddb0cd28f7aec": ["Avisar solo de un hilo que espera tu respuesta, aprobación o plan, o de uno que respondió en los ", ["minutes"], " min siguientes a tu mensaje (ventana de respuesta rápida). Las ejecuciones largas, los fallos y las solicitudes de invitados no avisan."]
 }

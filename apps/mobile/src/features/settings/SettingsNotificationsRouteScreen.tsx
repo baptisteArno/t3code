@@ -1,5 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { getMessages, msg, useGT, useMessages } from "gt-react-native";
+import { getMessages, msg, T, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { AuthRelayConfigureScope, AuthRelayWriteScope } from "@t3tools/contracts/auth";
@@ -17,10 +17,15 @@ import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { Linking, Platform } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { NumberField } from "../../components/ui/NumberField";
+import {
+  DEFAULT_INBOX_QUICK_REPLY_MINUTES,
+  MAX_INBOX_QUICK_REPLY_MINUTES,
+} from "@t3tools/contracts/settings";
 import {
   createEnvironmentCommand,
   isAtomCommandInterrupted,
@@ -53,9 +58,14 @@ import {
   updateLinkedEnvironmentLiveActivityPreference,
 } from "../cloud/linkEnvironment";
 import { refreshManagedRelayEnvironments } from "../cloud/managedRelayState";
-import { hasCloudPublicConfig, resolveRelayClerkTokenOptions } from "../cloud/publicConfig";
+import {
+  hasCloudPublicConfig,
+  resolvePushServiceConfig,
+  resolveRelayClerkTokenOptions,
+} from "../cloud/publicConfig";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { runtime } from "../../lib/runtime";
+import type { Preferences } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -254,6 +264,15 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     AsyncResult.isSuccess(preferencesResult) &&
     preferencesResult.value.liveActivitiesEnabled !== false;
 
+  const deviceNotificationsOn =
+    agentAwarenessPushAvailable && notificationStatus === "enabled" && notificationsReady;
+  // Only the fork's push service, which serves iOS, can tell a quick reply from any completion.
+  const needsYouFilterAvailable = Platform.OS === "ios" && resolvePushServiceConfig() !== null;
+  const savedPreferences = AsyncResult.isSuccess(preferencesResult)
+    ? preferencesResult.value
+    : null;
+  const quickReplyMinutes =
+    savedPreferences?.inboxQuickReplyMinutes ?? DEFAULT_INBOX_QUICK_REPLY_MINUTES;
   const connections = Object.values(savedConnectionsById);
   const environmentCount = connections.length;
 
@@ -312,12 +331,12 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     );
   };
 
-  const handleOnlyWhenNeededChange = async (value: boolean) => {
+  const saveAlertPreferences = async (patch: Partial<Preferences>) => {
     setSavingOnlyWhenNeeded(true);
-    const saved = await savePreferences({ notificationsOnlyWhenNeeded: value });
+    const saved = await savePreferences(patch);
     if (saved._tag === "Success") {
       const registered = await runtime.runPromiseExit(
-        updateAgentAwarenessRegistrationPreferences({ notificationsOnlyWhenNeeded: value }),
+        updateAgentAwarenessRegistrationPreferences(patch),
       );
       if (Exit.isFailure(registered) && !Cause.hasInterruptsOnly(registered.cause)) {
         Dialog.alert(
@@ -586,15 +605,17 @@ function ConfiguredSettingsNotificationsRouteScreen() {
               notificationStatus === "unsupported"
             }
             subtitle={agentAwarenessSubtitle}
-            value={
-              agentAwarenessPushAvailable && notificationStatus === "enabled" && notificationsReady
-            }
+            value={deviceNotificationsOn}
             onValueChange={handleDeviceNotificationsChange}
           />
           <SettingsSwitchRow
             icon="person.badge.clock"
             label={gt`Only when a thread needs you`}
-            subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
+            subtitle={
+              needsYouFilterAvailable
+                ? gt`Alert only for a thread waiting on your answer, approval or plan, or one that answered within ${{ minutes: quickReplyMinutes }} min of your message (Quick reply window). Longer runs, failures and guest requests stay silent.`
+                : gt`Approvals, questions and failures. Finished turns stay quiet.`
+            }
             disabled={
               !agentAwarenessPlatform.supported ||
               !agentAwarenessPushAvailable ||
@@ -602,8 +623,28 @@ function ConfiguredSettingsNotificationsRouteScreen() {
               savingOnlyWhenNeeded
             }
             value={notificationsOnlyWhenNeeded}
-            onValueChange={(value) => void handleOnlyWhenNeededChange(value)}
+            onValueChange={(value) =>
+              void saveAlertPreferences({ notificationsOnlyWhenNeeded: value })
+            }
           />
+          {needsYouFilterAvailable && deviceNotificationsOn && notificationsOnlyWhenNeeded ? (
+            <View className="flex-row items-center gap-4 px-4 py-4">
+              <View className="w-[22px]" />
+              <Text className="flex-1 text-foreground text-lg">
+                <T>Quick reply window</T>
+              </Text>
+              <NumberField
+                value={quickReplyMinutes}
+                min={0}
+                max={MAX_INBOX_QUICK_REPLY_MINUTES}
+                label={gt`Quick reply window`}
+                formatValue={(value) => `${value} min`}
+                onValueChange={(value) =>
+                  void saveAlertPreferences({ inboxQuickReplyMinutes: value })
+                }
+              />
+            </View>
+          ) : null}
           <SettingsSwitchRow
             disabled={
               !agentAwarenessPlatform.supported ||

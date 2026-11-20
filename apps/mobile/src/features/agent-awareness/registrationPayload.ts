@@ -1,5 +1,6 @@
 import { resolveThreadAlertKinds } from "@t3tools/client-runtime/state/thread-alert-kinds";
 import type { RelayDeviceRegistrationRequest } from "@t3tools/contracts/relay";
+import { DEFAULT_INBOX_QUICK_REPLY_MINUTES } from "@t3tools/contracts/settings";
 
 import type { Preferences } from "../../persistence/mobile-preferences";
 import { supportsAgentAwarenessPush } from "./capabilities";
@@ -21,7 +22,11 @@ export function makeRelayDeviceRegistrationRequest(
     readonly notificationsEnabled: boolean;
     readonly preferences: Preferences;
   } & (
-    | { readonly platform?: "ios"; readonly iosMajorVersion: number }
+    | {
+        readonly platform?: "ios";
+        readonly usesPushService?: boolean;
+        readonly iosMajorVersion: number;
+      }
     | {
         readonly platform: "android";
         readonly androidApiLevel: number;
@@ -30,6 +35,11 @@ export function makeRelayDeviceRegistrationRequest(
   ),
 ): RelayDeviceRegistrationRequest {
   const pushAvailable = supportsAgentAwarenessPush();
+  // Only the fork's push service, which serves iOS, tells a quick reply from any completion.
+  const quickReplies =
+    input.platform !== "android" &&
+    input.usesPushService === true &&
+    input.preferences.notificationsOnlyWhenNeeded === true;
   const liveActivitiesEnabled =
     pushAvailable &&
     input.preferences.liveActivitiesEnabled !== false &&
@@ -51,6 +61,13 @@ export function makeRelayDeviceRegistrationRequest(
       liveActivitiesEnabled,
       notificationsEnabled: pushAvailable && input.notificationsEnabled,
       ...resolveThreadAlertKinds(input.preferences.notificationsOnlyWhenNeeded === true),
+      notifyOnFailure: !quickReplies,
+      ...(quickReplies
+        ? {
+            needsYouQuickReplyMinutes:
+              input.preferences.inboxQuickReplyMinutes ?? DEFAULT_INBOX_QUICK_REPLY_MINUTES,
+          }
+        : {}),
     },
   };
 }

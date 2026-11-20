@@ -8054,5 +8054,6 @@
   "93cf7fee57331f1c": "Tillbaka till filerna",
   "523d2191e2413dec": "När du har svept nedåt på skicka-knappen, svarat på en begäran om godkännande, hemlighet eller anslutning eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd. Ett tryck på skicka håller dig kvar i tråden.",
   "1cb25be99bf1762f": "Skicka och gå till nästa tråd",
-  "ad21fe61f8994151": ["väntade i ", ["duration"]]
+  "ad21fe61f8994151": ["väntade i ", ["duration"]],
+  "979ddb0cd28f7aec": ["Avisera bara för en tråd som väntar på ditt svar, godkännande eller din plan, eller som svarade inom ", ["minutes"], " min efter ditt meddelande (snabbsvarsfönster). Längre körningar, fel och gästförfrågningar förblir tysta."]
 }
