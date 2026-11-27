@@ -1,8 +1,10 @@
+import * as Redacted from "effect/Redacted";
 import {
   chromium,
   type Browser,
   type BrowserContext,
   type CDPSession,
+  type Locator,
   type Page,
 } from "playwright-core";
 import {
@@ -262,6 +264,136 @@ describe("server browser element refs", () => {
     await ServerBrowserPage.type(page, { locator: "#t", text: "one\r\ntwo" });
     expect(await page.locator("#t").inputValue()).toBe("one\ntwo");
     expect(await page.locator("#sent").inputValue()).toBe("");
+  });
+
+  it("dots a plain field before typing a secret into it, so snapshots never show the value", async () => {
+    await page.setContent(
+      `<input id=user aria-label=Token><div id=host></div><iframe srcdoc="<input aria-label=child>"></iframe><script>host.attachShadow({mode:"open"}).innerHTML = "<input id=inner>";</script>`,
+    );
+    await page.frameLocator("iframe").getByRole("textbox").waitFor();
+    const dots = (field: Locator) =>
+      field.evaluate((element) =>
+        (
+          globalThis as unknown as {
+            getComputedStyle(element: unknown): { getPropertyValue(name: string): string };
+          }
+        )
+          .getComputedStyle(element)
+          .getPropertyValue("-webkit-text-security"),
+      );
+    await ServerBrowserPage.type(page, {
+      locator: "#user",
+      text: "",
+      secret: Redacted.make("dummy-secret-1"),
+    });
+    await page.locator("#host #inner").click();
+    await ServerBrowserPage.type(page, { text: "", secret: Redacted.make("dummy-secret-2") });
+    const child = locators(
+      String((await takeSnapshot()).accessibilityTree)
+        .split("\n")
+        .find((line) => line.includes('textbox "child"')),
+    )[0]!;
+    await ServerBrowserPage.type(page, {
+      locator: child,
+      text: "",
+      clear: true,
+      secret: Redacted.make("dummy-secret-3"),
+    });
+    expect(await page.locator("#user").inputValue()).toBe("dummy-secret-1");
+    expect(await dots(page.locator("#user"))).toBe("disc");
+    expect(await dots(page.locator("#host #inner"))).toBe("disc");
+    expect(await dots(page.frameLocator("iframe").getByRole("textbox"))).toBe("disc");
+    const result = await takeSnapshot();
+    expect(`${String(result.accessibilityTree)}${result.visibleText}`).not.toMatch(/dummy-secret/);
+  });
+
+  it("keeps a secret dotted after a show-password toggle", async () => {
+    await page.setContent(`<input id=pw type=password aria-label=Password>`);
+    await ServerBrowserPage.type(page, {
+      locator: "#pw",
+      text: "",
+      secret: Redacted.make("dummy-pass"),
+    });
+    await page.locator("#pw").evaluate((element) => {
+      (element as unknown as { type: string }).type = "text";
+    });
+    const result = await takeSnapshot();
+    expect(`${String(result.accessibilityTree)}${result.visibleText}`).not.toMatch(/dummy-pass/);
+  });
+
+  it("stops typing a secret when the page moves focus, with an error that says nothing of it", async () => {
+    await page.setContent(
+      `<input id=code aria-label=Code><input id=next aria-label=Next><script>code.oninput = () => next.focus();</script>`,
+    );
+    const failure = await ServerBrowserPage.type(page, {
+      locator: "#code",
+      text: "",
+      secret: Redacted.make("dummy-pass"),
+    }).catch((cause: unknown) => cause);
+    expect(failure).toMatchObject({
+      message: "Typing the secret failed; the field may hold part of it.",
+    });
+    expect(JSON.stringify(failure)).not.toMatch(/dummy|10/);
+    expect(await page.locator("#code").inputValue()).toBe("d");
+    expect(await page.locator("#next").inputValue()).toBe("");
+  });
+
+  it.each([
+    [
+      "the page",
+      `<input id=code aria-label=Code><input id=next aria-label=Next><script>code.onkeydown = () => next.focus();</script>`,
+    ],
+    [
+      "one shadow root",
+      `<div id=host></div><script>const root = host.attachShadow({mode:"open"}); root.innerHTML = "<input id=code aria-label=Code><input id=next aria-label=Next>"; root.querySelector("#code").onkeydown = () => root.querySelector("#next").focus();</script>`,
+    ],
+  ])(
+    "dots a field focused from a key handler in %s before the key lands in it",
+    async (_, html) => {
+      await page.setContent(html);
+      await expect(
+        ServerBrowserPage.type(page, {
+          locator: "#code",
+          text: "",
+          secret: Redacted.make("dummy"),
+        }),
+      ).rejects.toMatchObject({
+        message: "Typing the secret failed; the field may hold part of it.",
+      });
+      expect(await page.locator("#next").inputValue()).toBe("d");
+      const result = await takeSnapshot();
+      expect(`${String(result.accessibilityTree)}${result.visibleText}`).not.toMatch(/"d"|: d\b/);
+      expect(
+        await page
+          .locator("#next")
+          .evaluate((element) =>
+            (
+              element as unknown as { style: { getPropertyValue(name: string): string } }
+            ).style.getPropertyValue("-webkit-text-security"),
+          ),
+      ).toBe("disc");
+    },
+  );
+
+  it("leaves fields focused after a secret alone, even when the page replaced the secret's field", async () => {
+    await page.setContent(
+      `<div id=box><input id=code aria-label=Code></div><input id=other aria-label=Other><script>code.oninput = () => { box.innerHTML = "<input id=code2>"; box.firstChild.focus(); };</script>`,
+    );
+    await ServerBrowserPage.type(page, {
+      locator: "#code",
+      text: "",
+      secret: Redacted.make("dummy"),
+    }).catch(() => undefined);
+    await page.locator("#other").focus();
+    expect(
+      await page
+        .locator("#other")
+        .evaluate((element) =>
+          (
+            element as unknown as { style: { getPropertyValue(name: string): string } }
+          ).style.getPropertyValue("-webkit-text-security"),
+        ),
+    ).toBe("");
   });
 
   it("shows dotted fields as dots wherever their value appears, keeping text values and refs", async () => {

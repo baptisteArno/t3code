@@ -9,9 +9,11 @@ import {
   PreviewAutomationRecordingDesktopUpdateRequiredError,
   PreviewAutomationRecordingArtifact,
   PreviewAutomationActInputs,
+  PreviewAutomationTypeInput,
   OrchestratorMcpFailure,
   type ToolActivityIcon,
   type ThreadId,
+  type PreviewAutomationAction,
   type PreviewAutomationOperation,
   type PreviewAutomationOpenInput,
   type PreviewAutomationRecordingStatus,
@@ -31,9 +33,11 @@ import {
 } from "../../../attachmentStore.ts";
 import { resolveAttachmentRelativePath } from "../../../attachmentPaths.ts";
 import * as ServerConfig from "../../../config.ts";
+import { assertFullAccess, loadCaller } from "../../threadAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
+import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import { PreviewSnapshotToolkit, PreviewStandardToolkit, PreviewToolkit } from "./tools.ts";
 
 /** Whether a preview the agent
@@ -117,6 +121,11 @@ const decodeActInput = Record.map(PreviewAutomationActInputs, (schema) =>
   Schema.decodeUnknownEffect(schema),
 );
 
+const invalidRequest = (message: string) =>
+  new OrchestratorMcpFailure({ code: "invalid_request", message });
+
+const decodeTypeInput = Schema.decodeUnknownEffect(PreviewAutomationTypeInput);
+
 const UploadedRecordingArtifact = Schema.Struct({
   ...PreviewAutomationRecordingArtifact.fields,
   uploadedAttachmentId: Schema.optional(Schema.String),
@@ -189,6 +198,18 @@ export const claimPreviewRecording = Effect.fn("PreviewToolkit.claimRecording")(
   return { ...recording, id: finalId, path: finalPath };
 });
 
+const actOn = (action: PreviewAutomationAction, input: { readonly [key: string]: unknown }) =>
+  decodeActInput[action](input).pipe(
+    Effect.mapError((cause) => invalidRequest(cause.message)),
+    Effect.flatMap((decoded) =>
+      invokeTargeted<object>(
+        action,
+        decoded,
+        "timeoutMs" in decoded ? decoded.timeoutMs : undefined,
+      ),
+    ),
+  );
+
 const handlers = {
   preview_dialog: McpToolAccess.actsAsCaller((input) =>
     invokeTargeted<PreviewAutomationStatus>("dialog", input),
@@ -233,31 +254,53 @@ const handlers = {
       },
     );
   }),
-  preview_act: McpToolAccess.actsAsCaller(({ action, ...input }) =>
+  preview_act: McpToolAccess.actsAsCaller(({ action, secretFile, secretRef, ...input }) => {
     // The flat schema offers modifiers to every action; decoding would silently drop them.
-    (input.modifiers !== undefined && !("modifiers" in PreviewAutomationActInputs[action].fields)
-      ? Effect.fail(
-          new OrchestratorMcpFailure({
-            code: "invalid_request",
-            message: `${action} does not take modifiers; only press does.`,
-          }),
-        )
-      : decodeActInput[action](input).pipe(
-          Effect.mapError(
-            (cause) =>
-              new OrchestratorMcpFailure({ code: "invalid_request", message: cause.message }),
+    if (
+      input.modifiers !== undefined &&
+      !("modifiers" in PreviewAutomationActInputs[action].fields)
+    )
+      return Effect.fail(invalidRequest(`${action} does not take modifiers; only press does.`));
+    const source =
+      secretFile !== undefined
+        ? { file: secretFile }
+        : secretRef !== undefined
+          ? { ref: secretRef }
+          : undefined;
+    if (source === undefined) return actOn(action, input);
+    return Effect.gen(function* () {
+      // Checked before the secret is taken, so a refused call never spends it.
+      const scope = yield* McpInvocationContext.requireThreadMcpCapability("preview");
+      if (action !== "type" || input.text !== undefined || (secretFile && secretRef)) {
+        return yield* invalidRequest(
+          "secretFile or secretRef goes alone, with action 'type' and no text.",
+        );
+      }
+      const decoded = yield* decodeTypeInput({ ...input, text: "" }).pipe(
+        Effect.mapError((cause) => invalidRequest(cause.message)),
+      );
+      const secrets = yield* SecretRequests.SecretRequests;
+      if ("ref" in source) {
+        const secret = yield* secrets
+          .consumeForThread({ ref: source.ref, threadId: scope.thread.threadId })
+          .pipe(Effect.mapError((error) => invalidRequest(`${error.message} Nothing was typed.`)));
+        return yield* invokeTargeted<object>("type", { ...decoded, secret }, decoded.timeoutMs);
+      }
+      // Deleting a file outside the workspace is a full-access act; secretRef works in any mode.
+      yield* assertFullAccess(
+        yield* loadCaller(),
+        "secretFile needs a full-access thread. Ask with request_secret and pass its secretRef.",
+      );
+      const secret = yield* secrets
+        .consumeFile(source.file)
+        .pipe(
+          Effect.mapError((error) =>
+            invalidRequest(`secretFile ${error.message}; nothing was typed.`),
           ),
-        )
-    ).pipe(
-      Effect.flatMap((decoded) =>
-        invokeTargeted<object>(
-          action,
-          decoded,
-          "timeoutMs" in decoded ? decoded.timeoutMs : undefined,
-        ),
-      ),
-    ),
-  ),
+        );
+      return yield* invokeTargeted<object>("type", { ...decoded, secret }, decoded.timeoutMs);
+    });
+  }),
   preview_evaluate: McpToolAccess.actsAsCaller(({ tabId, ...input }) =>
     invoke<unknown>("evaluate", input, undefined, tabId).pipe(
       Effect.map(({ result, toolIcon }) => ({
