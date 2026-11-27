@@ -1,6 +1,12 @@
 import { Schema } from "effect";
 
-import { EnvironmentId, NonBlankString, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  EnvironmentId,
+  NonBlankString,
+  SecretRef,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import {
   PREVIEW_VIEWPORT_MAX_AREA,
   PreviewRenderedViewportSize,
@@ -467,6 +473,15 @@ export const PreviewAutomationActInput = Schema.Struct({
   button: Schema.optional(Schema.Literals(["left", "right", "middle"])),
   clickCount: Schema.optional(Schema.Int),
   text: Schema.optional(Schema.String),
+  secretFile: Schema.optional(
+    TrimmedNonEmptyString.annotate({
+      description:
+        "type only, instead of `text`: absolute path of an owner-only (mode 600) file in the temp dir or from `request_secret`. T3 types its one line and deletes the file.",
+    }),
+  ),
+  secretRef: Schema.optional(
+    SecretRef.annotate({ description: "type only, instead of `text`: a `request_secret` ref." }),
+  ),
   clear: Schema.optional(Schema.Boolean),
   values: Schema.optional(Schema.Array(Schema.String)),
   source: Schema.optional(Locator),

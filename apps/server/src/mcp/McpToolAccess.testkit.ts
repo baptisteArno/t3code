@@ -72,6 +72,12 @@ export const liveThreadsLayer = Layer.effect(
   Layer.provide(McpToolkitSupport.makeMcpTestBaseLayer({ name: "mcp-tool-access-live-threads" })),
 );
 
+/** Live threads whose modes are read at each call, for a test that switches them. */
+export const liveThreadsLayerWithModes = (modes: () => Parameters<typeof liveThreadShell>[1]) =>
+  Layer.mock(ThreadManagement.ThreadManagementService)({
+    getThreadShell: (threadId) => Effect.sync(() => liveThreadShell(threadId, modes())),
+  });
+
 export const idleThreadProjection = (
   shell: OrchestrationV2ThreadShell,
 ): OrchestrationV2ThreadProjection => {
