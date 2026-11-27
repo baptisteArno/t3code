@@ -1,8 +1,10 @@
+import * as Redacted from "effect/Redacted";
 import {
   chromium,
   type Browser,
   type BrowserContext,
   type CDPSession,
+  type Locator,
   type Page,
 } from "playwright-core";
 import {
@@ -331,6 +333,198 @@ describe("server browser element refs", () => {
     expect(await page.evaluate("keys")).toBe("");
     await page.setContent(`<input id=a oninput="if(this.value==='xy')this.remove()">`);
     await ServerBrowserPage.type(page, { locator: "#a", text: "xy" });
+  });
+
+  it("dots a plain field before typing a secret into it, so snapshots never show the value", async () => {
+    await page.setContent(
+      `<input id=user aria-label=Token><div id=host></div><iframe srcdoc="<input aria-label=child>"></iframe><script>host.attachShadow({mode:"open"}).innerHTML = "<input id=inner>";</script>`,
+    );
+    await page.frameLocator("iframe").getByRole("textbox").waitFor();
+    const dots = (field: Locator) =>
+      field.evaluate((element) =>
+        (
+          globalThis as unknown as {
+            getComputedStyle(element: unknown): { getPropertyValue(name: string): string };
+          }
+        )
+          .getComputedStyle(element)
+          .getPropertyValue("-webkit-text-security"),
+      );
+    await ServerBrowserPage.type(page, {
+      locator: "#user",
+      text: "",
+      secret: Redacted.make("dummy-secret-1"),
+    });
+    await page.locator("#host #inner").click();
+    await ServerBrowserPage.type(page, { text: "", secret: Redacted.make("dummy-secret-2") });
+    const child = locators(
+      String((await takeSnapshot()).accessibilityTree)
+        .split("\n")
+        .find((line) => line.includes('textbox "child"')),
+    )[0]!;
+    await ServerBrowserPage.type(page, {
+      locator: child,
+      text: "",
+      clear: true,
+      secret: Redacted.make("dummy-secret-3"),
+    });
+    expect(await page.locator("#user").inputValue()).toBe("dummy-secret-1");
+    expect(await dots(page.locator("#user"))).toBe("disc");
+    expect(await dots(page.locator("#host #inner"))).toBe("disc");
+    expect(await dots(page.frameLocator("iframe").getByRole("textbox"))).toBe("disc");
+    const result = await takeSnapshot();
+    expect(`${String(result.accessibilityTree)}${result.visibleText}`).not.toMatch(/dummy-secret/);
+  });
+
+  it("keeps a secret dotted after a show-password toggle", async () => {
+    await page.setContent(`<input id=pw type=password aria-label=Password>`);
+    await ServerBrowserPage.type(page, {
+      locator: "#pw",
+      text: "",
+      secret: Redacted.make("dummy-pass"),
+    });
+    await page.locator("#pw").evaluate((element) => {
+      (element as unknown as { type: string }).type = "text";
+    });
+    const result = await takeSnapshot();
+    expect(`${String(result.accessibilityTree)}${result.visibleText}`).not.toMatch(/dummy-pass/);
+  });
+
+  it("masks a complete numbered login code before typing and follows only its pinned fields", async () => {
+    const markup = Array.from(
+      { length: 6 },
+      (_, i) => '<span><input aria-label="Caractère ' + (i + 1) + '/6"></span>',
+    ).join("");
+    const setup = (onInput: string) =>
+      page.setContent(
+        "<form>" +
+          markup +
+          '</form><input id=other><script>document.querySelector("form").oninput = e => {' +
+          "const fields = Array.from(e.target.form.elements); const i = fields.indexOf(e.target);" +
+          'if (!fields.every(f => getComputedStyle(f).webkitTextSecurity === "disc")) throw Error("not masked");' +
+          onInput +
+          "}</script>",
+      );
+    const typeCode = () =>
+      ServerBrowserPage.type(page, {
+        locator: "form input >> nth=0",
+        text: "",
+        secret: Redacted.make("012345"),
+      });
+    await setup("fields[i+1]?.focus()");
+    await typeCode();
+    for (let i = 0; i < 6; i++)
+      expect(await page.locator("form input").nth(i).inputValue()).toBe(String(i));
+    for (const redirect of [
+      "other.focus()",
+      "fields[2].focus()",
+      "const clone=fields[1].cloneNode(); fields[1].replaceWith(clone); clone.focus()",
+    ]) {
+      await setup(redirect);
+      await expect(typeCode()).rejects.toThrow("Typing the secret failed");
+      expect(await page.locator("input").nth(0).inputValue()).toBe("0");
+      expect(await page.locator("input").nth(1).inputValue()).toBe("");
+      expect(await page.locator("input").nth(2).inputValue()).toBe("");
+      expect(await page.locator("#other").inputValue()).toBe("");
+    }
+  });
+
+  it("only follows numeric single-character OTP slots when their count matches", async () => {
+    const setup = () =>
+      page.setContent(
+        "<div>" +
+          '<input autocomplete="one-time-code" inputmode="numeric" maxlength="1">'.repeat(4) +
+          "</div><script>document.oninput = e => e.target.nextElementSibling?.focus()</script>",
+      );
+    const typeCode = (code: string) =>
+      ServerBrowserPage.type(page, {
+        locator: "input >> nth=0",
+        text: "",
+        secret: Redacted.make(code),
+      });
+    await setup();
+    await typeCode("0123");
+    expect(await page.locator("input").last().inputValue()).toBe("3");
+    for (const secret of ["01234", "abcd"]) {
+      await setup();
+      await expect(typeCode(secret)).rejects.toThrow("Typing the secret failed");
+      expect(await page.locator("input").nth(1).inputValue()).toBe("");
+    }
+  });
+
+  it("stops typing a secret when the page moves focus, with an error that says nothing of it", async () => {
+    await page.setContent(
+      `<input id=code aria-label=Code><input id=next aria-label=Next><script>code.oninput = () => next.focus();</script>`,
+    );
+    const failure = await ServerBrowserPage.type(page, {
+      locator: "#code",
+      text: "",
+      secret: Redacted.make("dummy-pass"),
+    }).catch((cause: unknown) => cause);
+    expect(failure).toMatchObject({
+      message: "Typing the secret failed; the field may hold part of it.",
+    });
+    expect(JSON.stringify(failure)).not.toMatch(/dummy|10/);
+    expect(await page.locator("#code").inputValue()).toBe("d");
+    expect(await page.locator("#next").inputValue()).toBe("");
+  });
+
+  it.each([
+    [
+      "the page",
+      `<input id=code aria-label=Code><input id=next aria-label=Next><script>code.onkeydown = () => next.focus();</script>`,
+    ],
+    [
+      "one shadow root",
+      `<div id=host></div><script>const root = host.attachShadow({mode:"open"}); root.innerHTML = "<input id=code aria-label=Code><input id=next aria-label=Next>"; root.querySelector("#code").onkeydown = () => root.querySelector("#next").focus();</script>`,
+    ],
+  ])(
+    "masks a field focused from a key handler in %s and blocks the redirected key",
+    async (_, html) => {
+      await page.setContent(html);
+      await expect(
+        ServerBrowserPage.type(page, {
+          locator: "#code",
+          text: "",
+          secret: Redacted.make("dummy"),
+        }),
+      ).rejects.toMatchObject({
+        message: "Typing the secret failed; the field may hold part of it.",
+      });
+      expect(await page.locator("#next").inputValue()).toBe("");
+      const result = await takeSnapshot();
+      expect(`${String(result.accessibilityTree)}${result.visibleText}`).not.toMatch(/"d"|: d\b/);
+      expect(
+        await page
+          .locator("#next")
+          .evaluate((element) =>
+            (
+              element as unknown as { style: { getPropertyValue(name: string): string } }
+            ).style.getPropertyValue("-webkit-text-security"),
+          ),
+      ).toBe("disc");
+    },
+  );
+
+  it("leaves fields focused after a secret alone, even when the page replaced the secret's field", async () => {
+    await page.setContent(
+      `<div id=box><input id=code aria-label=Code></div><input id=other aria-label=Other><script>code.oninput = () => { box.innerHTML = "<input id=code2>"; box.firstChild.focus(); };</script>`,
+    );
+    await ServerBrowserPage.type(page, {
+      locator: "#code",
+      text: "",
+      secret: Redacted.make("dummy"),
+    }).catch(() => undefined);
+    await page.locator("#other").focus();
+    expect(
+      await page
+        .locator("#other")
+        .evaluate((element) =>
+          (
+            element as unknown as { style: { getPropertyValue(name: string): string } }
+          ).style.getPropertyValue("-webkit-text-security"),
+        ),
+    ).toBe("");
   });
 
   it("shows dotted fields as dots wherever their value appears, keeping text values and refs", async () => {
