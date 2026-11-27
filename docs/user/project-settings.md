@@ -12,6 +12,8 @@ For sparse checkout set `worktreeSparsePatternsPath` in `t3.json` to a repo-rela
 
 ### Storage cleanup
 
+**Thread images**: A thread keeps a copy of each local image it shows, so the image still appears after a reboot empties `/tmp` or its file is deleted. The copies go when the thread is deleted, and 30 days after it is settled. An image no client displayed before its file went away has no copy.
+
 **Settings → Worktrees → Cleanup** is off by default. Choose inactivity, settlement or merge rules. **Settings → Maintenance → Cleanup → Delete now** runs them immediately. Active sessions and shared worktrees are protected.
 
 - **Uncommitted changes** protects tracked edits and untracked files. **Edited tracked files** protects only tracked edits. To keep ignored files like `.env` choose **Any local files**. Even protected worktrees can lose ignored `node_modules` and, except under **Any local files**, tagged caches. Reinstall dependencies manually.
