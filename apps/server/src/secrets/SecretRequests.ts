@@ -2,6 +2,8 @@
 // Consuming tools keep values out of transcripts, projections, clients and model context.
 // A `file` request instead moves its value to an owner-only file for the agent's own shell.
 // A secret the user pasted in chat goes straight to such a file, with no card.
+import * as NodeOS from "node:os";
+
 import {
   CommandId,
   SecretRef,
@@ -13,6 +15,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -23,6 +26,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -32,6 +36,18 @@ import * as Metrics from "../observability/Metrics.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 
 const SECRET_REF_PREFIX = "secret-ref:";
+const SECRET_FILE_MAX_BYTES = 4096;
+
+/** `consumeFile` refused a path; the file, if any, is left as it was. */
+export class SecretFileError extends Schema.TaggedError<SecretFileError>()("SecretFileError", {
+  path: Schema.String,
+  problem: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {
+  override get message(): string {
+    return `${this.path} ${this.problem}`;
+  }
+}
 const storeName = (ref: SecretRef) => `secret-request-${ref.slice(SECRET_REF_PREFIX.length)}`;
 const REF_PATTERN = /^secret-ref:[0-9a-f]{32}$/;
 const SECRET_REF_TTL_MS = 24 * 60 * 60 * 1000;
@@ -89,6 +105,18 @@ export class SecretRequests extends Context.Service<
       { readonly file: string } | { readonly files: { readonly [name: string]: string } },
       SecretRequestError
     >;
+    /** `consume` with the project of the thread that holds the ref. */
+    readonly consumeForThread: (input: {
+      readonly ref: SecretRef;
+      readonly threadId: ThreadId;
+    }) => Effect.Effect<Redacted.Redacted<string>, SecretRequestError>;
+    /**
+     * Takes the one line of an owner-only file the agent's own command wrote in the temp dir, or a
+     * `file` request delivered, and deletes it, so a tool call carries only its path.
+     */
+    readonly consumeFile: (
+      file: string,
+    ) => Effect.Effect<Redacted.Redacted<string>, SecretFileError>;
     /** Writes a secret the user pasted in chat to an owner-only file and returns its path. */
     readonly savePasted: (input: {
       readonly threadId: ThreadId;
@@ -444,7 +472,109 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return SecretRequests.of({ answer, savedRef, consume, saveToFile, savePasted });
+  const consumeForThread: SecretRequests["Service"]["consumeForThread"] = Effect.fn(
+    "SecretRequests.consumeForThread",
+  )(function* (input) {
+    const thread = yield* threadManagement
+      .getThreadShell(input.threadId)
+      .pipe(Effect.mapError((cause) => new SecretRequestError({ reason: "load_failed", cause })));
+    if (thread === null) return yield* new SecretRequestError({ reason: "load_failed" });
+    return Redacted.make(yield* consume({ ref: input.ref, projectId: thread.projectId }));
+  });
+
+  const consumeFile: SecretRequests["Service"]["consumeFile"] = Effect.fn(
+    "SecretRequests.consumeFile",
+  )(function* (file) {
+    const refuse = (problem: string, cause?: unknown) =>
+      Effect.fail(new SecretFileError({ path: file, problem, cause }));
+    if (yield* HostProcess.isWindows) {
+      return yield* refuse("can't be used on Windows, which has no owner-only file mode");
+    }
+    if (!path.isAbsolute(file) || path.normalize(file) !== file) {
+      return yield* refuse("is not a plain absolute path");
+    }
+    const uid = yield* HostProcess.UserId;
+    const real = (dir: string) =>
+      fileSystem.realPath(dir).pipe(Effect.asSome, Effect.orElseSucceed(Option.none));
+    const ownedBy = (info: FileSystem.File.Info, owners: ReadonlyArray<number | undefined>) =>
+      owners.includes(Option.getOrUndefined(info.uid));
+    // No other account may replace a folder or link on the way, as given or resolved: each is ours
+    // or root's, and only a sticky folder (as /tmp) may be writable by others. Otherwise a link
+    // could be pointed at another folder with a file of the same name: another site's password.
+    const safe = (info: FileSystem.File.Info) =>
+      ownedBy(info, [uid, 0]) &&
+      (info.type === "SymbolicLink" ||
+        (info.type === "Directory" && ((info.mode & 0o022) === 0 || (info.mode & 0o1000) !== 0)));
+    const safeChain = Effect.fn(function* (dir: string) {
+      for (let at = dir; ; at = path.dirname(at)) {
+        const info = yield* fileSystem.lstat(at).pipe(Effect.option);
+        if (Option.isNone(info) || !safe(info.value)) return false;
+        if (path.dirname(at) === at) return true;
+      }
+    });
+    const roots: Array<string> = [];
+    for (const root of [NodeOS.tmpdir(), "/tmp", ...(filesDir === undefined ? [] : [filesDir])]) {
+      const resolved = Option.getOrUndefined(yield* real(root));
+      if (resolved !== undefined && (yield* safeChain(root)) && (yield* safeChain(resolved))) {
+        roots.push(resolved);
+      }
+    }
+    if (!(yield* safeChain(path.dirname(file)))) {
+      return yield* refuse("has a folder or link on its path that another account could replace");
+    }
+    const parent = Option.getOrUndefined(yield* real(path.dirname(file)));
+    // In a root or one folder below it: a deeper folder could be swapped by whoever owns its parent.
+    const inRoot = parent !== undefined && roots.includes(parent);
+    const below = parent !== undefined && !inRoot && roots.includes(path.dirname(parent));
+    if (parent === undefined || !(inRoot || below)) {
+      return yield* refuse(
+        "is not in the temp dir, a folder of its own there, or a secret file dir",
+      );
+    }
+    if (below) {
+      const folder = yield* fileSystem.lstat(parent).pipe(Effect.option);
+      if (!(
+        Option.isSome(folder) &&
+        folder.value.type === "Directory" &&
+        ownedBy(folder.value, [uid]) &&
+        (folder.value.mode & 0o022) === 0
+      )) {
+        return yield* refuse("is in a folder others can write");
+      }
+    }
+    // Every step uses the resolved folder, so a link on the way can't point later steps elsewhere.
+    const target = path.join(parent, path.basename(file));
+    const info = yield* fileSystem.lstat(target).pipe(Effect.option);
+    if (Option.isNone(info) || info.value.type !== "File") {
+      return yield* refuse("is not a regular file");
+    }
+    if (!ownedBy(info.value, [uid]) || (info.value.mode & 0o077) !== 0) {
+      return yield* refuse("must be yours with mode 600");
+    }
+    if (Number(info.value.size) > SECRET_FILE_MAX_BYTES) return yield* refuse("is over 4 KiB");
+    const contents = yield* fileSystem
+      .readFileString(target)
+      .pipe(Effect.catch((cause) => refuse("could not be read", cause)));
+    const value = contents.replace(/\r?\n$/u, "");
+    if (value === "") return yield* refuse("is empty");
+    // A password is one line; more usually means the wrong file.
+    if (/[\r\n]/u.test(value)) return yield* refuse("holds more than one line");
+    // One use, as for refs: if it cannot be deleted, it is not handed out.
+    yield* fileSystem
+      .remove(target)
+      .pipe(Effect.catch((cause) => refuse("could not be deleted", cause)));
+    return Redacted.make(value);
+  });
+
+  return SecretRequests.of({
+    answer,
+    savedRef,
+    consume,
+    consumeForThread,
+    consumeFile,
+    saveToFile,
+    savePasted,
+  });
 });
 
 export const layer = Layer.effect(SecretRequests, make);
