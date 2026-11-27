@@ -63,6 +63,12 @@ export const liveThreadsLayer = Layer.mock(ThreadManagement.ThreadManagementServ
   getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
 });
 
+/** Live threads whose modes are read at each call, for a test that switches them. */
+export const liveThreadsLayerWithModes = (modes: () => Parameters<typeof liveThreadShell>[1]) =>
+  Layer.mock(ThreadManagement.ThreadManagementService)({
+    getThreadShell: (threadId) => Effect.sync(() => liveThreadShell(threadId, modes())),
+  });
+
 export const idleThreadProjection = (
   shell: OrchestrationV2ThreadShell,
 ): OrchestrationV2ThreadProjection => {
