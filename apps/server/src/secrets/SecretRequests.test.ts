@@ -22,6 +22,7 @@ import * as Tracer from "effect/Tracer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -134,6 +135,7 @@ const withService = <A, E>(
         }),
       ),
       Layer.mock(ThreadManagementService.ThreadManagementService)({
+        getThreadShell: () => Effect.succeed({ projectId } as never),
         // Reads yield like a real store, so two answers can both see a pending card.
         getThreadRecords: () =>
           Effect.yieldNow.pipe(
@@ -179,6 +181,14 @@ const withService = <A, E>(
       return yield* body({ service, stored, dispatched });
     }).pipe(Effect.provide(SecretRequests.layer.pipe(Layer.provide(layerDependencies))));
   });
+
+/** Sets TMPDIR, which `os.tmpdir()` reads, and returns the value it replaced. */
+const swapTmpdir = (value: string | undefined) => {
+  const previous = process.env.TMPDIR;
+  if (value === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = value;
+  return previous;
+};
 
 const singleFile = (saved: { readonly file: string } | { readonly files: unknown }) =>
   "file" in saved ? saved.file : assert.fail("expected a single file");
@@ -564,5 +574,121 @@ it.effect("a pasted secret goes straight to an owner-only file, with no card", (
     yield* TestClock.setTime(Option.getOrThrow(mtime).getTime() + SECRET_FILE_TTL_MS + 1);
     yield* withService(() => Effect.void, { directory });
     assert.isFalse(yield* fs.exists(file));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+it.effect("a ref used by its thread is typed once, as a redacted value", () =>
+  withService(({ service }) =>
+    Effect.gen(function* () {
+      yield* service.answer({ threadId, turnItemId, answer: { type: "save", secret: "pw-1" } });
+      const ref = Option.getOrThrow(yield* service.savedRef({ threadId, turnItemId }));
+      const value = yield* service.consumeForThread({ ref, threadId });
+      assert.equal(Redacted.value(value), "pw-1");
+      assert.notInclude(String(value), "pw-1");
+      const again = yield* service.consumeForThread({ ref, threadId }).pipe(Effect.flip);
+      assert.equal(again.reason, "ref_unavailable");
+    }),
+  ),
+);
+
+it.effect("a secret file is read once and deleted, and any file it refuses is left alone", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "secret-files-test-" });
+    const own = yield* fs.makeTempDirectoryScoped();
+    const file = path.join(own, "pw");
+    const write = (target: string, contents: string, mode = 0o600) =>
+      fs.writeFileString(target, contents).pipe(Effect.andThen(fs.chmod(target, mode)));
+    yield* withService(
+      ({ service }) =>
+        Effect.gen(function* () {
+          const refused = function* (target: string, problem: string) {
+            const error = yield* service.consumeFile(target).pipe(Effect.flip);
+            assert.equal(error.message, `${target} ${problem}`);
+            assert.notInclude(JSON.stringify(error), "pw-");
+          };
+          if ((yield* HostProcess.Platform) === "win32") {
+            yield* write(file, "pw-1\n");
+            yield* refused(file, "can't be used on Windows, which has no owner-only file mode");
+            return;
+          }
+          yield* refused("pw", "is not a plain absolute path");
+          yield* refused(`${own}/../${path.basename(own)}/pw`, "is not a plain absolute path");
+          yield* refused(file, "is not a regular file");
+          yield* write(file, "pw-1\n", 0o644);
+          yield* refused(file, "must be yours with mode 600");
+          yield* fs.chmod(file, 0o600);
+          yield* fs.chmod(own, 0o777);
+          yield* refused(
+            file,
+            "has a folder or link on its path that another account could replace",
+          );
+          yield* fs.chmod(own, 0o700);
+          yield* write(file, "pw-1\npw-2\n");
+          yield* refused(file, "holds more than one line");
+          yield* write(file, "\n");
+          yield* refused(file, "is empty");
+          const deeper = path.join(own, "nested");
+          yield* fs.makeDirectory(deeper, { mode: 0o700 });
+          yield* write(path.join(deeper, "pw"), "pw-1");
+          yield* refused(
+            path.join(deeper, "pw"),
+            "is not in the temp dir, a folder of its own there, or a secret file dir",
+          );
+          const link = path.join(own, "link");
+          yield* fs.symlink(path.join(deeper, "pw"), link);
+          yield* refused(link, "is not a regular file");
+          assert.isTrue(yield* fs.exists(path.join(deeper, "pw")));
+
+          yield* write(file, "pw-1\n");
+          assert.equal(Redacted.value(yield* service.consumeFile(file)), "pw-1");
+          assert.isFalse(yield* fs.exists(file));
+
+          // A TMPDIR under a folder others could rename is no root, and no path through it is safe.
+          const shared = path.join(own, "shared");
+          yield* fs.makeDirectory(path.join(shared, "tmp"), { recursive: true });
+          yield* fs.chmod(path.join(shared, "tmp"), 0o700);
+          yield* fs.chmod(shared, 0o777);
+          yield* write(path.join(shared, "tmp", "pw"), "pw-1");
+          const inSharedTmp = Effect.fn(function* () {
+            const tmpdir = swapTmpdir(path.join(shared, "tmp"));
+            return yield* service
+              .consumeFile(path.join(shared, "tmp", "pw"))
+              .pipe(Effect.result, Effect.ensuring(Effect.sync(() => swapTmpdir(tmpdir))));
+          });
+          const rerooted = yield* inSharedTmp();
+          assert.isTrue(
+            rerooted._tag === "Failure" &&
+              rerooted.failure.message.includes("another account could replace"),
+          );
+          yield* fs.chmod(shared, 0o700);
+          const trusted = yield* inSharedTmp();
+          assert.equal(
+            trusted._tag === "Success" ? Redacted.value(trusted.success) : trusted.failure.message,
+            "pw-1",
+          );
+
+          // A link others could repoint could swap in another site's password of the same name.
+          const real = path.join(own, "real");
+          const open = path.join(own, "open");
+          yield* fs.makeDirectory(real, { mode: 0o700 });
+          yield* fs.makeDirectory(open);
+          yield* fs.chmod(open, 0o777);
+          yield* write(path.join(real, "pw"), "pw-other");
+          yield* fs.symlink(real, path.join(open, "alias"));
+          yield* refused(
+            path.join(open, "alias", "pw"),
+            "has a folder or link on its path that another account could replace",
+          );
+          assert.isTrue(yield* fs.exists(path.join(real, "pw")));
+
+          // A `file` request's delivery is a secret file too.
+          yield* service.answer({ threadId, turnItemId, answer: { type: "save", secret: "pw-3" } });
+          const delivered = singleFile(yield* service.saveToFile({ threadId, turnItemId }));
+          assert.equal(Redacted.value(yield* service.consumeFile(delivered)), "pw-3");
+          assert.isFalse(yield* fs.exists(delivered));
+        }),
+      { delivery: "file", directory },
+    );
   }).pipe(Effect.provide(NodeServices.layer)),
 );
