@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+import { SecretRequests } from "../secrets/SecretRequests.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 
 const EPOCH = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
@@ -60,16 +61,22 @@ export const liveThreadShell = (
   };
 };
 
-export const liveThreadsLayer = Layer.effect(
-  ThreadManagement.ThreadManagementService,
-  Effect.map(ThreadManagement.ThreadManagementService, (real) =>
-    ThreadManagement.ThreadManagementService.of({
-      ...real,
-      getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
-    }),
-  ),
-).pipe(
-  Layer.provide(McpToolkitSupport.makeMcpTestBaseLayer({ name: "mcp-tool-access-live-threads" })),
+const base = McpToolkitSupport.makeMcpTestBaseLayer({ name: "mcp-tool-access-live-threads" });
+
+export const liveThreadsLayerWithModes = (modes: () => Parameters<typeof liveThreadShell>[1]) =>
+  Layer.effect(
+    ThreadManagement.ThreadManagementService,
+    Effect.map(ThreadManagement.ThreadManagementService, (real) =>
+      ThreadManagement.ThreadManagementService.of({
+        ...real,
+        getThreadShell: (threadId) => Effect.sync(() => liveThreadShell(threadId, modes())),
+      }),
+    ),
+  ).pipe(Layer.provide(base));
+
+export const liveThreadsLayer = liveThreadsLayerWithModes(() => undefined);
+export const secretRequestsLayer = Layer.effect(SecretRequests, SecretRequests).pipe(
+  Layer.provide(base),
 );
 
 export const idleThreadProjection = (

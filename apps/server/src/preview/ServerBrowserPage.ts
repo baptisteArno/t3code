@@ -21,8 +21,16 @@ import {
   type PreviewAutomationWaitForInput,
 } from "@t3tools/contracts";
 import { constVoid } from "effect/Function";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import type { CDPSession, ConsoleMessage, Frame, Locator, Page } from "playwright-core";
+import type {
+  CDPSession,
+  ConsoleMessage,
+  ElementHandle,
+  Frame,
+  Locator,
+  Page,
+} from "playwright-core";
 import * as NodeCrypto from "node:crypto";
 import * as NodeUtil from "node:util";
 import { BrowserControlInterrupted } from "./SessionControl.ts";
@@ -1029,6 +1037,195 @@ const textTarget = (target: FocusCandidate | null, fill = false) => {
   return active != null && (active === element || element.contains(active)) ? active : null;
 };
 
+// A click can leave focus inside a cross-origin payment frame. Follow only the
+// active embedding elements, then pin the actual input just as for a snapshot ref.
+const focusedSecretFrame = async (page: Page) => {
+  let frame = page.mainFrame();
+  while (frame.childFrames().length > 0) {
+    await using active = await frame.evaluateHandle(() => {
+      let element = (
+        globalThis as unknown as { document: { activeElement: FocusCandidate | null } }
+      ).document.activeElement;
+      while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+      return element?.tagName === "IFRAME" || element?.tagName === "FRAME" ? element : null;
+    });
+    const owner: ElementHandle | null = active.asElement();
+    if (!owner) break;
+    const child = await owner.contentFrame();
+    if (!child || child.parentFrame() !== frame) throw notEditable();
+    frame = child;
+  }
+  return frame;
+};
+
+type FocusTarget = FocusCandidate & {
+  readonly ownerDocument: { hasFocus(): boolean };
+};
+type SecretField = FocusTarget & {
+  readonly parentElement: SecretGroup | null;
+  readonly form: unknown;
+  readonly value: string;
+  readonly maxLength: number;
+  readonly inputMode: string;
+  readonly autocomplete: string;
+  getAttribute(name: string): string | null;
+  checkVisibility(options: { opacityProperty: boolean; visibilityProperty: boolean }): boolean;
+  readonly style: { setProperty(name: string, value: string, priority: string): void };
+};
+type SecretGroup = {
+  readonly parentElement: SecretGroup | null;
+  querySelectorAll(selector: string): ArrayLike<SecretField>;
+};
+
+// Serialized into the page. Only the exact original elements can receive keys.
+const holdsFocus = (
+  guard: { element: SecretField; slots: SecretField[] | null },
+  { index, framed }: { index: number; framed: boolean },
+) => {
+  const element = guard.slots ? guard.slots[index] : guard.element;
+  if (!element || (!framed && !element.ownerDocument.hasFocus())) return false;
+  let active = element.getRootNode().activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  if (active !== element) return false;
+  if (!guard.slots) return true;
+  element.style.setProperty("-webkit-text-security", "disc", "important");
+  return (
+    !element.disabled &&
+    !element.readOnly &&
+    element.value === "" &&
+    element.form === guard.element.form &&
+    element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  );
+};
+
+// Electron emulates focus on the hidden guest's main document only. A child
+// can report hasFocus() === false while every parent points to that very frame.
+const frameHoldsFocus = (frame: FocusTarget, outermost: boolean) =>
+  frame.getRootNode().activeElement === frame && (!outermost || frame.ownerDocument.hasFocus());
+
+class SecretFocusLost extends Schema.TaggedError<SecretFocusLost>()("SecretFocusLost", {}) {}
+const isSecretFocusLost = Schema.is(SecretFocusLost);
+
+// Serialized into the page. While a secret is typed, any field taking focus is dotted before a key
+// can land in it, as a page may move focus from a key handler. Focus moving inside a shadow root
+// never reaches the document, so each root up from the field listens.
+const guardFocus = (element: SecretField, digits: number) => {
+  // Pin a complete, empty OTP group before typing. Never discover the next
+  // target from whichever control a page handler happened to focus.
+  const findSlots = () => {
+    if (!digits || element.tagName !== "INPUT") return null;
+    let group = element.parentElement;
+    for (let depth = 0; group && depth < 3; depth++, group = group.parentElement) {
+      const fields = Array.from(group.querySelectorAll("input:not([type=hidden])"));
+      if (fields.length < 2) continue;
+      if (fields.length !== digits || fields[0] !== element) return null;
+      const label = element
+        .getAttribute("aria-label")
+        ?.match(/^((?:caractère|chiffre|character|digit) )1\/([4-8])$/i);
+      const numbered =
+        label?.[2] === String(digits) &&
+        fields.every((f, i) => f.getAttribute("aria-label") === label[1]! + (i + 1) + "/" + digits);
+      const otp =
+        element.autocomplete === "one-time-code" &&
+        fields.every((f) => f.maxLength === 1 && f.inputMode === "numeric");
+      if (
+        !(numbered || otp) ||
+        !fields.every(
+          (f) =>
+            f.form === element.form &&
+            (f.type === "text" || f.type === "tel" || f.type === "number") &&
+            !f.disabled &&
+            !f.readOnly &&
+            f.value === "" &&
+            f.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        )
+      )
+        return null;
+      return fields;
+    }
+    return null;
+  };
+  const slots = findSlots();
+  for (const slot of slots ?? [])
+    slot.style.setProperty("-webkit-text-security", "disc", "important");
+
+  type Target = { style?: { setProperty(name: string, value: string, priority: string): void } };
+  type Root = {
+    readonly host?: { getRootNode(): unknown };
+    addEventListener(type: string, listener: unknown, capture: boolean): void;
+    removeEventListener(type: string, listener: unknown, capture: boolean): void;
+  };
+  const dot = (event: { composedPath(): Array<Target> }) =>
+    event.composedPath()[0]?.style?.setProperty("-webkit-text-security", "disc", "important");
+  const roots: Array<Root> = [];
+  for (
+    let root = element.getRootNode() as Root | undefined;
+    root;
+    root = root.host?.getRootNode() as Root | undefined
+  ) {
+    root.addEventListener("focusin", dot, true);
+    roots.push(root);
+  }
+  return { roots, dot, element, slots };
+};
+
+// Serialized into the page; the roots guardFocus listened on, even if the page replaced the field.
+const unguardFocus = (guard: {
+  readonly roots: ReadonlyArray<{
+    removeEventListener(type: string, listener: unknown, capture: boolean): void;
+  }>;
+  readonly dot: unknown;
+}) => {
+  for (const root of guard.roots) root.removeEventListener("focusin", guard.dot, true);
+};
+
+// One key at a time, each only while the dotted field has focus: a page that moves focus mid-word
+// would otherwise get the rest of the secret in a field that shows it.
+const typeSecretKeys = async (
+  field: ElementHandle,
+  text: string,
+  page: Page,
+  deadline: number,
+  stop: () => Promise<boolean>,
+) => {
+  const guard = await field.evaluateHandle(guardFocus, /^[0-9]{4,8}$/.test(text) ? text.length : 0);
+  const owners: ElementHandle[] = [];
+  try {
+    if (page.frames().length > 1) {
+      let frame = await field.ownerFrame();
+      while (frame && frame !== page.mainFrame()) {
+        owners.push(await frame.frameElement());
+        frame = frame.parentFrame();
+      }
+      if (!frame) throw new SecretFocusLost();
+    }
+    // A verified group moves focus after each digit. Its pinned slots guard the remaining keys.
+    if (await guard.evaluate((g) => g.slots !== null)) await stop();
+    let index = 0;
+    for (const key of text) {
+      const focused = await pageAnswer(
+        Promise.all([
+          guard.evaluate(holdsFocus, { index: index++, framed: owners.length > 0 }),
+          ...owners.map((owner, i) => owner.evaluate(frameHoldsFocus, i === owners.length - 1)),
+        ]),
+        Math.max(1, deadline - Date.now()),
+      );
+      if (!focused.every(Boolean)) throw new SecretFocusLost();
+      if (Date.now() >= deadline) {
+        throw new ServerBrowserOperationError({
+          tag: "PreviewAutomationTimeoutError",
+          message: "Secret typing timed out.",
+        });
+      }
+      await page.keyboard.type(key);
+    }
+  } finally {
+    await Promise.all(owners.map((owner) => owner.dispose().catch(constVoid)));
+    await guard.evaluate(unguardFocus).catch(constVoid);
+    await guard.dispose().catch(constVoid);
+  }
+};
+
 // Playwright's own timeout covers finding the element, not a page that stops answering the evaluation.
 const pageAnswer = async <A>(answer: Promise<A>, timeout: number) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1101,29 +1298,67 @@ const guardTyping = (target: FocusCandidate | null, timeout: number) => {
   };
 };
 
-export const type = async (page: Page, input: PreviewAutomationTypeInput) => {
+const notEditable = () =>
+  new ServerBrowserOperationError({
+    tag: "PreviewAutomationTargetNotEditableError",
+    message: "The target is not an enabled text field, so no text was typed.",
+  });
+
+/** `secret`, set only by the server, replaces `text`; the field shows dots before any key lands. */
+export type TypeInput = PreviewAutomationTypeInput & {
+  readonly secret?: Redacted.Redacted<string>;
+};
+
+export const type = (page: Page, input: TypeInput) => {
+  if (input.secret === undefined) return typeText(page, input, false);
+  return typeText(page, { ...input, text: Redacted.value(input.secret) }, true).catch(
+    (cause: unknown) => {
+      const tag = isServerBrowserOperationError(cause)
+        ? cause.tag
+        : "PreviewAutomationExecutionError";
+      // Thrown before any key, with a fixed message.
+      if (tag === "PreviewAutomationTargetNotEditableError") throw cause;
+      // Any other message may quote the value or count its characters.
+      throw new ServerBrowserOperationError({
+        tag,
+        message: isSecretFocusLost(cause)
+          ? "Typing the secret failed because the field or its frame lost focus. Check the field before retrying with a fresh snapshot ref."
+          : "Typing the secret failed; the field may hold part of it.",
+      });
+    },
+  );
+};
+
+const typeText = async (page: Page, input: PreviewAutomationTypeInput, secret: boolean) => {
   // One deadline across steps keeps the reply inside the broker's grace; Playwright reads 0 as none.
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const deadline = Date.now() + timeoutMs;
   const remaining = () => Math.max(1, deadline - Date.now());
   const locator = targetLocator(page, input);
+  const targetFrame =
+    secret && locator === null
+      ? await pageAnswer(focusedSecretFrame(page), remaining())
+      : page.mainFrame();
   const timeout = remaining();
   await using field = await pageAnswer(
     locator === null
       ? // A `*:focus` locator needs Playwright's utility world, which some desktop tabs never get.
-        page.evaluateHandle(textTarget, null)
+        targetFrame.evaluateHandle(textTarget, null)
       : locator.evaluateHandle(textTarget, input.clear, { timeout }),
     timeout,
   );
-  const element = field.asElement();
-  if (!element) {
-    throw new ServerBrowserOperationError({
-      tag: "PreviewAutomationTargetNotEditableError",
-      message: "The target is not an enabled text field, so no text was typed.",
-    });
+  const element: ElementHandle | null = field.asElement();
+  if (!element) throw notEditable();
+  if (secret) {
+    await pageAnswer(
+      element.evaluate((el: SecretField) =>
+        el.style.setProperty("-webkit-text-security", "disc", "important"),
+      ),
+      remaining(),
+    );
   }
 
-  if (input.clear && locator !== null) {
+  if (!secret && input.clear && locator !== null) {
     // Pickers and sliders take a value such as 2026-01-31 only from fill, and some reject an empty one.
     const valueOnly = await pageAnswer(
       field.evaluate(
@@ -1155,10 +1390,12 @@ export const type = async (page: Page, input: PreviewAutomationTypeInput) => {
   const progress = () =>
     `Sent ${sent} of ${input.text.length} UTF-16 code units. Check the field before retrying.`;
   const lostFocus = () =>
-    new ServerBrowserOperationError({
-      tag: "PreviewAutomationExecutionError",
-      message: `The target lost focus. ${progress()}`,
-    });
+    secret
+      ? new SecretFocusLost()
+      : new ServerBrowserOperationError({
+          tag: "PreviewAutomationExecutionError",
+          message: `The target lost focus. ${progress()}`,
+        });
   const checkDeadline = () => {
     if (Date.now() >= deadline) {
       throw new ServerBrowserOperationError({
@@ -1179,13 +1416,20 @@ export const type = async (page: Page, input: PreviewAutomationTypeInput) => {
 
   const stop = () => guard.evaluate((g) => g.stop());
   try {
-    if (input.clear && locator !== null) {
+    if (input.clear && (locator !== null || targetFrame !== page.mainFrame())) {
       await element.fill("", { timeout: remaining() });
     } else if (input.clear) {
       await requireFocus();
       await page.keyboard.press("ControlOrMeta+A");
       await requireFocus();
       await page.keyboard.press("Delete");
+    }
+
+    if (secret) {
+      await requireFocus();
+      await typeSecretKeys(element, input.text, page, deadline, stop);
+      if (await pageAnswer(stop(), remaining())) throw lostFocus();
+      return;
     }
 
     // A single keyboard.type call cannot be cancelled when focus leaves the frame.
