@@ -33,6 +33,11 @@ model.
   read needs `providers:manage` on top of its method's scope, whether the reference is saved in
   settings or used once, as in a secret request answered with a reference. Typed values need only
   the method's scope. Clients hide the secret provider picker from sessions without it.
+- **Agents type secrets by reference.** `preview_act` takes a `request_secret` ref at any access
+  mode, since the ref is one-use and tied to the thread's project. Its `secretFile` reads and
+  deletes a file outside the workspace, so it needs a full-access thread, and
+  [`SecretRequests.consumeFile`](../../apps/server/src/secrets/SecretRequests.ts) only takes an
+  owner-only file in the temp dir, a folder of the user's own there, or a `file` request's delivery.
 - **Project scripts need `orchestration:operate`.** The host runs a saved project script itself,
   on worktree creation and on settle, so saving one needs `orchestration:operate` on top of
   `settings:write`, whether it arrives in a settings patch or a project update.

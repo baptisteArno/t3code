@@ -25,3 +25,4 @@ When an agent calls `request_secret`, T3 Code displays a private card in the thr
 
 - Enter a value (or pick a 1Password reference if configured and permitted) and click **Save securely**, or **Decline**.
 - Values never appear in conversation history. For T3 tools, the secret is passed directly without exposing it to the agent; for shell commands, the card tells you that the value is written to a private temporary file readable by the agent's commands for ~24 hours.
+- An agent can type a password you saved this way, or one its own command read from 1Password, into a sign-in page in the [preview browser](./browser.md) without seeing it. The field shows dots from the first key, in the tab, screenshots and recordings, even if the page has a "show password" button. Each saved value is used once.
