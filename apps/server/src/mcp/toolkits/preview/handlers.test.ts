@@ -15,6 +15,7 @@ import * as FileSystem from "effect/FileSystem";
 import { flow } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 
 import {
@@ -24,8 +25,10 @@ import {
 import * as ServerConfig from "../../../config.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
+import { liveThreadShell, liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
+import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import { claimPreviewRecording, layerStandard } from "./handlers.ts";
 import { PreviewStandardToolkit } from "./tools.ts";
 
@@ -144,6 +147,125 @@ it.effect("preview_recording_start reports the recording size limit", () =>
     });
   }).pipe(withPreviewScope),
 );
+
+const threadScope = {
+  environmentId: EnvironmentId.make("environment-1"),
+  requestNamespace: "provider-session-1",
+  thread: {
+    threadId: ThreadId.make("thread-1"),
+    providerSessionId: "provider-session-1",
+    providerInstanceId: ProviderInstanceId.make("codex"),
+  },
+  client: undefined,
+  capabilities: new Set(["preview"] as const),
+  issuedAt: 1,
+};
+
+it.effect("preview_act types a secret by reference, after every check that could refuse it", () => {
+  const taken: Array<string> = [];
+  let runtimeMode: "full-access" | "approval-required" = "full-access";
+  return Effect.gen(function* () {
+    const scope = yield* McpInvocationContext.McpInvocationContext;
+    const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
+    const connected = yield* Deferred.make<void>();
+    const requests: PreviewAutomationRequest[] = [];
+    const events = yield* broker.connect({
+      clientId: "client-1",
+      environmentId: scope.environmentId,
+    });
+    yield* Stream.runForEach(events, (event) => {
+      if (event.type === "connected") return Deferred.succeed(connected, undefined);
+      requests.push(event.request);
+      return broker.respond({
+        clientId: "client-1",
+        connectionId: event.connectionId,
+        requestId: event.request.requestId,
+        ok: true,
+        result: event.request.operation === "status" ? { available: false } : undefined,
+      });
+    }).pipe(Effect.forkScoped);
+    yield* Deferred.await(connected);
+    const toolkit = yield* PreviewStandardToolkit.pipe(
+      Effect.provide(McpToolAccess.HandlersLayer.layer(layerStandard)),
+    );
+    const act = (input: object) =>
+      toolkit
+        .handle("preview_act", { action: "type", locator: "#pw", ...input } as never)
+        .pipe(Stream.unwrap, Stream.runCollect, Effect.result);
+    const message = (result: { readonly _tag: string }) =>
+      result._tag === "Failure" ? JSON.stringify(result) : "";
+
+    for (const input of [
+      { secretFile: "/tmp/pw", text: "x" },
+      { secretFile: "/tmp/pw", secretRef: "secret-ref:1" },
+      { secretFile: "/tmp/pw", action: "click" },
+      { secretFile: "/tmp/pw", clear: "yes" },
+    ]) {
+      expect((yield* act(input))._tag).toBe("Failure");
+    }
+    const withoutPreview = yield* act({ secretFile: "/tmp/pw" }).pipe(
+      Effect.provideService(McpInvocationContext.McpInvocationContext, {
+        ...threadScope,
+        capabilities: new Set<never>(),
+      }),
+    );
+    expect(withoutPreview._tag).toBe("Failure");
+    runtimeMode = "approval-required";
+    expect(message(yield* act({ secretFile: "/tmp/pw" }))).toContain("full-access");
+    expect(taken).toEqual([]);
+
+    expect((yield* act({ secretRef: "secret-ref:1" }))._tag).toBe("Success");
+    runtimeMode = "full-access";
+    expect((yield* act({ secretFile: "/tmp/pw", clear: true }))._tag).toBe("Success");
+    expect(message(yield* act({ secretFile: "/tmp/missing" }))).toContain(
+      "secretFile /tmp/missing is not a regular file; nothing was typed.",
+    );
+    expect(taken).toEqual(["ref secret-ref:1", "file /tmp/pw", "file /tmp/missing"]);
+    expect(
+      requests
+        .filter(({ operation }) => operation === "type")
+        .map(({ input }) => {
+          const { secret, ...rest } = input as { secret: Redacted.Redacted<string> };
+          return { ...rest, secret: Redacted.value(secret) };
+        }),
+    ).toEqual([
+      { locator: "#pw", text: "", secret: "dummy-ref-pass" },
+      { locator: "#pw", text: "", clear: true, secret: "dummy-pass" },
+    ]);
+  }).pipe(
+    Effect.scoped,
+    Effect.provideService(McpInvocationContext.McpInvocationContext, threadScope),
+    Effect.provide(
+      Layer.mergeAll(
+        PreviewAutomationBroker.layer,
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadShell: (threadId) =>
+            Effect.sync(() => liveThreadShell(threadId, { runtimeMode })),
+        }),
+        Layer.mock(SecretRequests.SecretRequests)({
+          consumeForThread: ({ ref, threadId }) =>
+            Effect.sync(() => {
+              taken.push(`ref ${ref}`);
+              expect(threadId).toBe(threadScope.thread.threadId);
+              return Redacted.make("dummy-ref-pass");
+            }),
+          consumeFile: (file) =>
+            Effect.suspend(() => {
+              taken.push(`file ${file}`);
+              return file === "/tmp/pw"
+                ? Effect.succeed(Redacted.make("dummy-pass"))
+                : Effect.fail(
+                    new SecretRequests.SecretFileError({
+                      path: file,
+                      problem: "is not a regular file",
+                    }),
+                  );
+            }),
+        }),
+      ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    ),
+  );
+});
 
 describe("claimPreviewRecording", () => {
   it.effect("overlapping and repeated claims return the same retained recording", () =>

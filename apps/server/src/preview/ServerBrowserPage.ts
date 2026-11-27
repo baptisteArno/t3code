@@ -21,8 +21,16 @@ import {
   type PreviewAutomationWaitForInput,
 } from "@t3tools/contracts";
 import { constVoid } from "effect/Function";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import type { CDPSession, ConsoleMessage, Frame, Locator, Page } from "playwright-core";
+import type {
+  CDPSession,
+  ConsoleMessage,
+  ElementHandle,
+  Frame,
+  Locator,
+  Page,
+} from "playwright-core";
 import * as NodeCrypto from "node:crypto";
 import * as NodeUtil from "node:util";
 import { BrowserControlInterrupted } from "./SessionControl.ts";
@@ -943,6 +951,94 @@ const focusTextTarget = (target: FocusCandidate | null) => {
   return active != null && (active === element || element.contains(active));
 };
 
+type SecretTarget = FocusCandidate & {
+  closest(selector: string): { readonly control: SecretTarget | null } | null;
+  readonly style: { setProperty(name: string, value: string, priority: string): void };
+};
+
+// Serialized into the page. Dots before the first key keep a secret out of frames, snapshots and recordings.
+const hideValue = (target: SecretTarget | null) => {
+  const scope = globalThis as unknown as { document: { activeElement: SecretTarget | null } };
+  let element = target ?? scope.document.activeElement;
+  if (target === null) {
+    while (element?.shadowRoot?.activeElement)
+      element = element.shadowRoot.activeElement as SecretTarget;
+  } else if (!["INPUT", "TEXTAREA"].includes(target.tagName) && !target.isContentEditable) {
+    element = target.closest("label")?.control ?? null;
+  }
+  // Password fields too: a page's "show password" toggle turns them into text fields.
+  element?.style.setProperty("-webkit-text-security", "disc", "important");
+  return element ?? null;
+};
+
+// Serialized into the page: the dotted field still has focus, so the next key lands in it.
+const holdsFocus = (element: {
+  getRootNode(): { activeElement?: { shadowRoot?: unknown } | null };
+  readonly ownerDocument: { hasFocus(): boolean };
+}) => {
+  let active = element.getRootNode().activeElement as FocusCandidate | null | undefined;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return element.ownerDocument.hasFocus() && active === (element as unknown);
+};
+
+// Serialized into the page. While a secret is typed, any field taking focus is dotted before a key
+// can land in it, as a page may move focus from a key handler. Focus moving inside a shadow root
+// never reaches the document, so each root up from the field listens.
+const guardFocus = (element: { getRootNode(): unknown }) => {
+  type Target = { style?: { setProperty(name: string, value: string, priority: string): void } };
+  type Root = {
+    readonly host?: { getRootNode(): unknown };
+    addEventListener(type: string, listener: unknown, capture: boolean): void;
+    removeEventListener(type: string, listener: unknown, capture: boolean): void;
+  };
+  const dot = (event: { composedPath(): Array<Target> }) =>
+    event.composedPath()[0]?.style?.setProperty("-webkit-text-security", "disc", "important");
+  const roots: Array<Root> = [];
+  for (
+    let root = element.getRootNode() as Root | undefined;
+    root;
+    root = root.host?.getRootNode() as Root | undefined
+  ) {
+    root.addEventListener("focusin", dot, true);
+    roots.push(root);
+  }
+  return { roots, dot };
+};
+
+// Serialized into the page; the roots guardFocus listened on, even if the page replaced the field.
+const unguardFocus = (guard: {
+  readonly roots: ReadonlyArray<{
+    removeEventListener(type: string, listener: unknown, capture: boolean): void;
+  }>;
+  readonly dot: unknown;
+}) => {
+  for (const root of guard.roots) root.removeEventListener("focusin", guard.dot, true);
+};
+
+// One key at a time, each only while the dotted field has focus: a page that moves focus mid-word
+// would otherwise get the rest of the secret in a field that shows it.
+const typeSecretKeys = async (field: ElementHandle, text: string, page: Page, deadline: number) => {
+  const guard = await field.evaluateHandle(guardFocus);
+  try {
+    await typeEachKey(field, text, page, deadline);
+  } finally {
+    await guard.evaluate(unguardFocus).catch(constVoid);
+    await guard.dispose().catch(constVoid);
+  }
+};
+
+const typeEachKey = async (field: ElementHandle, text: string, page: Page, deadline: number) => {
+  for (const key of text) {
+    if (Date.now() >= deadline || !(await field.evaluate(holdsFocus))) {
+      throw new ServerBrowserOperationError({
+        tag: "PreviewAutomationExecutionError",
+        message: "The field lost focus or time ran out before the secret was typed.",
+      });
+    }
+    await page.keyboard.type(key);
+  }
+};
+
 // Playwright's own timeout covers finding the element, not a page that stops answering the evaluation.
 const pageAnswer = async <A>(answer: Promise<A>, timeout: number) => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1000,22 +1096,72 @@ const typeKeys = async (page: Page, text: string, timeoutMs: number, deadline: n
   }
 };
 
-export const type = async (page: Page, input: PreviewAutomationTypeInput) => {
+const notEditable = () =>
+  new ServerBrowserOperationError({
+    tag: "PreviewAutomationTargetNotEditableError",
+    message: "The target is not an enabled text field, so no text was typed.",
+  });
+
+/** `secret`, set only by the server, replaces `text`; the field shows dots before any key lands. */
+export type TypeInput = PreviewAutomationTypeInput & {
+  readonly secret?: Redacted.Redacted<string>;
+};
+
+export const type = (page: Page, input: TypeInput) => {
+  if (input.secret === undefined) return typeText(page, input, false);
+  return typeText(page, { ...input, text: Redacted.value(input.secret) }, true).catch(
+    (cause: unknown) => {
+      const tag = isServerBrowserOperationError(cause)
+        ? cause.tag
+        : "PreviewAutomationExecutionError";
+      // Thrown before any key, with a fixed message.
+      if (tag === "PreviewAutomationTargetNotEditableError") throw cause;
+      // Any other message may quote the value or count its characters.
+      throw new ServerBrowserOperationError({
+        tag,
+        message: "Typing the secret failed; the field may hold part of it.",
+      });
+    },
+  );
+};
+
+const typeText = async (page: Page, input: PreviewAutomationTypeInput, secret: boolean) => {
   // One deadline across steps keeps the reply inside the broker's grace; Playwright reads 0 as none.
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const deadline = Date.now() + timeoutMs;
   const remaining = () => Math.max(1, deadline - Date.now());
   const locator = targetLocator(page, input);
+  const hide = async () => {
+    const hidden =
+      locator === null
+        ? await pageAnswer(page.evaluateHandle(hideValue, null), remaining())
+        : await locator.evaluateHandle(hideValue, undefined, { timeout: remaining() });
+    const field = hidden.asElement();
+    if (field === null) throw notEditable();
+    return field;
+  };
+  const typeAll = async (field: ElementHandle | null) => {
+    if (field === null) return typeKeys(page, input.text, timeoutMs, deadline);
+    try {
+      await typeSecretKeys(field, input.text, page, deadline);
+    } finally {
+      await field.dispose().catch(constVoid);
+    }
+  };
   if (locator !== null && input.clear) {
     // Pickers and sliders take a value such as 2026-01-31 only from fill, and some reject an empty one.
     const timeout = remaining();
-    if (await pageAnswer(locator.evaluate(valueOnlyInput, undefined, { timeout }), timeout)) {
+    if (
+      !secret &&
+      (await pageAnswer(locator.evaluate(valueOnlyInput, undefined, { timeout }), timeout))
+    ) {
       await locator.fill(input.text, { timeout: remaining() });
       return;
     }
+    const field = secret ? await hide() : null;
     // fill follows a label to its control and leaves that control focused for the keys.
     await locator.fill("", { timeout: remaining() });
-    await typeKeys(page, input.text, timeoutMs, deadline);
+    await typeAll(field);
     return;
   }
   const focused =
@@ -1023,17 +1169,13 @@ export const type = async (page: Page, input: PreviewAutomationTypeInput) => {
       ? // A `*:focus` locator needs Playwright's utility world, which some desktop tabs never get.
         await pageAnswer(page.evaluate(focusTextTarget, null), remaining())
       : await locator.evaluate(focusTextTarget, undefined, { timeout: remaining() });
-  if (focused !== true) {
-    throw new ServerBrowserOperationError({
-      tag: "PreviewAutomationTargetNotEditableError",
-      message: "The target is not an enabled text field, so no text was typed.",
-    });
-  }
+  if (focused !== true) throw notEditable();
+  const field = secret ? await hide() : null;
   if (input.clear) {
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.press("Delete");
   }
-  await typeKeys(page, input.text, timeoutMs, deadline);
+  await typeAll(field);
 };
 
 export const hover = async (
