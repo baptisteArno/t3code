@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   collapsedSplitTransition,
+  detailLeadsWithBack,
   nativeStackPopAction,
   nativeWorkspacePopAction,
   nativeWorkspacePopCount,
@@ -132,6 +133,15 @@ describe("workspace router projection", () => {
     expect(
       nativeStackPopAction(history([home, settings, environments]), environments.key, home.key),
     ).toMatchObject({ payload: { count: 1 } });
+  });
+
+  it("leaves a lone detail page to the sidebar toggle and leads deeper pages with Back", () => {
+    const environments = { key: "environments", name: "SettingsEnvironments" };
+    expect(detailLeadsWithBack([], {})).toBe(false);
+    expect(detailLeadsWithBack([environments], {})).toBe(false);
+    expect(detailLeadsWithBack([environments, legal], {})).toBe(true);
+    expect(detailLeadsWithBack([environments, legal], { headerBackVisible: false })).toBe(false);
+    expect(detailLeadsWithBack([files], { customBackVisible: true })).toBe(true);
   });
 
   it("retains a cold-linked detail route without changing the router history", () => {
