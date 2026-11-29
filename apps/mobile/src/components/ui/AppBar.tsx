@@ -166,6 +166,8 @@ export function AppBar(props: AppBarProps) {
             splitBack === null &&
             !listBeside &&
             !(props.guardBack && props.onBack),
+          customBackVisible:
+            props.onClose === undefined && (rootBack !== null || splitBack !== null),
           ...(props.guardBack ? { gestureEnabled: false } : undefined),
           title: props.title,
           unstable_headerSubtitle: props.subtitle || undefined,
