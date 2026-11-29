@@ -32,6 +32,16 @@ export function projectWorkspaceStack(
   return { primary, detail, overlays };
 }
 
+/** `customBackVisible` covers a Back the screen draws on the first detail page, with no page below. */
+export function detailLeadsWithBack(
+  detail: readonly Route[],
+  options: { readonly headerBackVisible?: boolean; readonly customBackVisible?: boolean },
+): boolean {
+  return (
+    options.customBackVisible === true || (detail.length > 1 && options.headerBackVisible !== false)
+  );
+}
+
 /** Native callbacks can arrive after a JS pop or replace; those must not pop the next screen. */
 export function nativeWorkspacePopCount(
   state: Pick<NavigationState, "index" | "routes">,
