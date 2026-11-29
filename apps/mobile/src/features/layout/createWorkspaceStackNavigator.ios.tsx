@@ -68,6 +68,7 @@ import { useWorkspaceSidebarHeaderItem } from "./useWorkspaceSidebarHeaderItem";
 import type { AppNativeStackNavigationOptions } from "../../native/StackHeader";
 import {
   detailScreenKey,
+  detailLeadsWithBack,
   nativeWorkspacePopAction,
   nextDetailScreenKeys,
   projectWorkspaceStack,
@@ -307,6 +308,18 @@ function WorkspaceColumns(
   const hideInspector = () => {
     if (showInspector) toggleAuxiliaryPane();
   };
+  const slotOptions = use(WorkspaceSlotOptionsContext);
+  const activeDetailDescriptor = activeDetailKey ? props.descriptors[activeDetailKey] : undefined;
+  const activeDetailLeadsWithBack =
+    activeDetailDescriptor !== undefined &&
+    detailLeadsWithBack(
+      props.detail,
+      slotScreenOptions<AppNativeStackNavigationOptions>(
+        slotOptions,
+        activeDetailKey,
+        activeDetailDescriptor.options,
+      ),
+    );
   const compactColumn = activeDetailKey ? "secondary" : "primary";
   const hostRef = useRef<SplitHostCommands>(null);
   const { followAppearance, onCollapse, onExpand } = useCollapsedSplitColumn({
@@ -403,7 +416,8 @@ function WorkspaceColumns(
         else if (nativeEvent.nextDisplayMode === "secondaryOnly") setPrimarySidebarVisible(false);
       }}
       displayModeButtonVisibility="never"
-      presentsWithGesture
+      // While a Back leads the detail bar, an edge swipe is the Back gesture, never the sidebar's.
+      presentsWithGesture={!activeDetailLeadsWithBack}
       showInspector={showInspector}
       onInspectorHide={hideInspector}
       columnMetrics={{
