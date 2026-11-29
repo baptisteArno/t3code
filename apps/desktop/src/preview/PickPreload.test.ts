@@ -206,3 +206,57 @@ it("records a picked selector without the asset token CSS.escape wrote into it",
     `#${CSS.escape(id("logo.png"))} > [alt="${CSS.escape("/api/assets/a")}"]`,
   );
 });
+
+it("keeps what is typed in password and CSS-dotted fields out of the picked preview", async () => {
+  const getComputedStyle = window.getComputedStyle.bind(window);
+  // jsdom computes no -webkit-text-security.
+  using _ = vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
+    const style = getComputedStyle(element);
+    const value = style.getPropertyValue.bind(style);
+    const dots = element.hasAttribute("data-dotted") ? "disc" : "none";
+    return Object.defineProperty(style, "getPropertyValue", {
+      value: (name: string) => (name === "-webkit-text-security" ? dots : value(name)),
+    });
+  });
+  const form = document.body.appendChild(document.createElement("form"));
+  form.innerHTML = [
+    '<input name="email" value="kept@example.test">',
+    '<input type="password" value="typed-password">',
+    '<textarea data-dotted="">typed-recovery-key</textarea>',
+    '<div data-dotted="">kept label</div>',
+  ].join("");
+  const password = form.querySelector('input[type="password"]');
+  if (!password) throw new Error("password field missing");
+
+  pageElementContext.mockResolvedValueOnce({
+    htmlPreview: '<input type="password" value="typed-password" />',
+  });
+  expect((await pickAndAttach(password))?.htmlPreview).toBe(
+    '<input type="password" value="••••••••">',
+  );
+
+  const recoveryKey = form.querySelector("textarea");
+  if (!recoveryKey) throw new Error("recovery key field missing");
+  pageElementContext.mockImplementationOnce(async () => {
+    // The page undots the field and shows its text in a plain copy while the lookup runs.
+    const copy = recoveryKey.cloneNode(true);
+    if (copy instanceof Element) copy.removeAttribute("data-dotted");
+    form.append(copy);
+    recoveryKey.removeAttribute("data-dotted");
+    return { htmlPreview: "<form>typed-recovery-key</form>" };
+  });
+  const preview = (await pickAndAttach(form))?.htmlPreview;
+  expect(preview).not.toMatch(/typed-password|typed-recovery-key/);
+  expect(preview).toContain('value="kept@example.test"');
+  expect(preview).toContain('<textarea data-dotted="">••••••••</textarea>');
+  expect(preview).toContain("kept label");
+
+  const plain = document.body.appendChild(document.createElement("form"));
+  pageElementContext.mockImplementationOnce(async () => {
+    plain.innerHTML = '<input type="password" value="late-password">';
+    throw new Error("page lookup failed");
+  });
+  expect((await pickAndAttach(plain))?.htmlPreview).toBe(
+    '<form><input type="password" value="••••••••"></form>',
+  );
+});
