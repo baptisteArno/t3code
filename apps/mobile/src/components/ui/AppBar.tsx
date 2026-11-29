@@ -62,22 +62,26 @@ export function AppBar(props: AppBarProps) {
     setOptions({ headerShown: true });
     return () => setOptions({ headerShown: false });
   }, [ownsInspectorBar, setOptions]);
-  const splitBackPress = props.backInSplitView?.onPress ?? props.onBack;
-  const splitBack =
-    layout.usesSplitView && props.backInSplitView && splitBackPress
-      ? { ...props.backInSplitView, onPress: splitBackPress }
-      : null;
   const navigation = use(NavigationContext);
   const route = use(NavigationRouteContext);
-  // A thread opened from another thread sits on it, not beside the list, so it keeps Back.
-  const threadBelow = useSyncExternalStore(
+  const routeBelow = useSyncExternalStore(
     (onChange) => navigation?.addListener("state", onChange) ?? (() => {}),
     () => {
       const routes = navigation?.getState()?.routes;
       const index = routes?.findIndex((candidate) => candidate.key === route?.key) ?? -1;
-      return route?.name === "Thread" && index > 0 && routes?.[index - 1]?.name === "Thread";
+      return index > 0 ? (routes?.[index - 1]?.name ?? null) : null;
     },
   );
+  // A thread opened from another thread sits on it, not beside the list, so it keeps Back.
+  const threadBelow = route?.name === "Thread" && routeBelow === "Thread";
+  // Over another detail page, the native Back leads: UIKit refuses its back swipe while the
+  // native Back is hidden, so a drawn one would leave the edge swipe doing nothing.
+  const detailPageBelow = routeBelow !== null && routeBelow !== "Home" && routeBelow !== "Settings";
+  const splitBackPress = props.backInSplitView?.onPress ?? props.onBack;
+  const splitBack =
+    layout.usesSplitView && props.backInSplitView && splitBackPress && !detailPageBelow
+      ? { ...props.backInSplitView, onPress: splitBackPress }
+      : null;
   const listBeside = layout.usesSplitView && props.onBackToList !== undefined && !threadBelow;
   const rootBack =
     !layout.usesSplitView && props.onBackToList && navigation?.canGoBack() === false
@@ -162,6 +166,8 @@ export function AppBar(props: AppBarProps) {
             splitBack === null &&
             !listBeside &&
             !(props.guardBack && props.onBack),
+          customBackVisible:
+            props.onClose === undefined && (rootBack !== null || splitBack !== null),
           ...(props.guardBack ? { gestureEnabled: false } : undefined),
           title: props.title,
           unstable_headerSubtitle: props.subtitle || undefined,
