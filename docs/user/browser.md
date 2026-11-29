@@ -19,7 +19,7 @@ Configure defaults in **Settings → Browser**:
 
 ## Pick elements, annotate, and record
 
-- **Element picker & annotations**: Pick elements or annotate regions on the page to attach them directly into the composer as inline context chips.
+- **Element picker & annotations**: Pick elements or annotate regions on the page to attach them directly into the composer as inline context chips. What is typed in a password field, or in a field the page shows as dots, reaches the chip as dots.
 - **Screen recordings**: Record browser interactions directly from the tab toolbar. Configure **Browser recording frame rate**, **Show key presses in recordings**, and **Show mouse presses in recordings** in **Settings → Browser**.
 
 ## Agent browser access

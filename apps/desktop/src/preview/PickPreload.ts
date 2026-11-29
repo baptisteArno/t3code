@@ -28,6 +28,7 @@ import {
 } from "./AnnotationStroke.ts";
 import { previewAnnotationStyles } from "./AnnotationStyles.generated.ts";
 import { pageWorld } from "./PageWorldBridge.ts";
+import { redactedOuterHtml } from "./PickedFieldRedaction.ts";
 import { pickElementAtPoint } from "./PickTarget.ts";
 import { withoutPreviewAssetToken } from "./PreviewAssetUrl.ts";
 import { installRecordingCursor } from "./RecordingCursor.ts";
@@ -474,6 +475,13 @@ function withCaptureTimeout<A>(promise: Promise<A>, millis: number): Promise<A |
 
 const HTML_PREVIEW_MAX_CHARS = 500;
 
+function clampHtmlPreview(html: string) {
+  const before = html.charCodeAt(HTML_PREVIEW_MAX_CHARS - 1);
+  const after = html.charCodeAt(HTML_PREVIEW_MAX_CHARS);
+  const splitPair = before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
+  return html.slice(0, splitPair ? HTML_PREVIEW_MAX_CHARS - 1 : HTML_PREVIEW_MAX_CHARS);
+}
+
 /** Preserve the tag, HTML, and crop rect when React context lookup fails or stalls. */
 async function captureElement(element: Element): Promise<PickedElementPayload> {
   const base = {
@@ -482,6 +490,9 @@ async function captureElement(element: Element): Promise<PickedElementPayload> {
     tagName: element.tagName.toLowerCase(),
     pickedAt: new Date().toISOString(),
   };
+  // The page world's preview can quote a field's value, so a pick holding a secret field keeps
+  // this copy, taken before page code can undot, clear or duplicate the field during the lookup.
+  const redactedAtPick = redactedOuterHtml(element);
   try {
     const context: unknown = await withCaptureTimeout(
       Promise.resolve(pageWorld.elementContext(element)),
@@ -490,10 +501,14 @@ async function captureElement(element: Element): Promise<PickedElementPayload> {
     if (typeof context === "object" && context !== null) {
       const frames = pageField(context, "stack");
       const stack = Array.isArray(frames) ? frames.map(toStackFrame) : [];
+      const redacted = redactedAtPick ?? redactedOuterHtml(element);
       return {
         ...base,
         selector: pageText(context, "selector"),
-        htmlPreview: pageText(context, "htmlPreview") ?? "",
+        htmlPreview:
+          redacted === null
+            ? (pageText(context, "htmlPreview") ?? "")
+            : clampHtmlPreview(withoutPreviewAssetToken(redacted, location.origin)),
         componentName: pageString(context, "componentName"),
         source: stack[0] ?? null,
         stack,
@@ -501,14 +516,15 @@ async function captureElement(element: Element): Promise<PickedElementPayload> {
       };
     }
   } catch {}
-  const html = withoutPreviewAssetToken(element.outerHTML, location.origin);
-  const before = html.charCodeAt(HTML_PREVIEW_MAX_CHARS - 1);
-  const after = html.charCodeAt(HTML_PREVIEW_MAX_CHARS);
-  const splitPair = before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
   return {
     ...base,
     selector: null,
-    htmlPreview: html.slice(0, splitPair ? HTML_PREVIEW_MAX_CHARS - 1 : HTML_PREVIEW_MAX_CHARS),
+    htmlPreview: clampHtmlPreview(
+      withoutPreviewAssetToken(
+        redactedAtPick ?? redactedOuterHtml(element) ?? element.outerHTML,
+        location.origin,
+      ),
+    ),
     componentName: null,
     source: null,
     stack: [],
