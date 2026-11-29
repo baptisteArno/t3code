@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   collapsedSplitTransition,
   detailScreenKey,
+  detailLeadsWithBack,
   nativeStackPopAction,
   nativeWorkspacePopAction,
   nativeWorkspacePopCount,
@@ -119,6 +120,14 @@ describe("workspace router projection", () => {
       detail: [environments],
       overlays: [],
     });
+  });
+  it("leaves a lone detail page to the sidebar toggle and leads deeper pages with Back", () => {
+    const environments = { key: "environments", name: "SettingsEnvironments" };
+    expect(detailLeadsWithBack([], {})).toBe(false);
+    expect(detailLeadsWithBack([environments], {})).toBe(false);
+    expect(detailLeadsWithBack([environments, legal], {})).toBe(true);
+    expect(detailLeadsWithBack([environments, legal], { headerBackVisible: false })).toBe(false);
+    expect(detailLeadsWithBack([files], { customBackVisible: true })).toBe(true);
   });
 });
 
