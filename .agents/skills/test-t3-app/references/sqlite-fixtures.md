@@ -46,4 +46,6 @@ Most V2 rows carry a `payload_json` that must decode against the schemas in `pac
 
 Direct projection writes are appropriate for ephemeral visual states, edge-case counts, long titles, long timelines, and similar UI fixtures. They do not create a coherent event history. Leave the event log (`orchestration_events`) unchanged, and do not use direct projection writes to claim backend business behavior works.
 
+When a fixture copies a real thread, copy only a settled one, and leave out the provider tables (`provider_session_runtime` and every `orchestration_v2_projection_provider_*` table). A test server that finds a running run, or a provider session it can resume, starts that agent again in the thread's real worktree, next to the agent the user is running.
+
 Use the app's commands or APIs for behavior tests. Use `node apps/server/src/bin.ts auth ...` for auth state rather than editing `auth_pairing_links` or `auth_sessions`.
