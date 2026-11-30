@@ -82,6 +82,11 @@ Confirm the intended projects appear, exercise the affected flow, and capture
 evidence. Actually inspect the screenshots (`device_screenshot`) as a user using
 the feature—check layout, visual hierarchy, touch ergonomics, and flow—and
 iterate on anything that feels off until you are satisfied before handing back.
+
+On iOS, AgentDevice's synthetic swipes and pans (`gesture swipe left-edge`, a
+pan from the screen edge) never start UIKit's edge gestures: interactive back
+and the split view's sidebar swipe. Check the state that enables such a gesture
+instead, and ask the user to confirm the gesture by hand.
 Retain the app and environment while iterating. At teardown, remove
 the disposable connection, close the AgentDevice session, call `device_close`,
 and stop only your backend and Metro processes.
