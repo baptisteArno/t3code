@@ -79,6 +79,20 @@ export function useSheetEnvelopes({ navigation, describe }: V5StackViewProps) {
   };
 }
 
+/** Native Back and swipes skip `beforeRemove`, so a guarded screen refuses them and runs its guard. */
+export function useNativeDismissGuard() {
+  const { preventedRoutes } = usePreventRemoveContext();
+  return (key: string, navigation: { goBack(): void }, gestureDisabled = false) => {
+    const preventRemove = preventedRoutes[key]?.preventRemove === true;
+    return {
+      preventNativeDismiss: preventRemove || gestureDisabled,
+      onNativeDismissPrevented: () => {
+        if (preventRemove) navigation.goBack();
+      },
+    };
+  };
+}
+
 /** Keep outgoing screens until UIKit completes its pop, as required by v5. */
 export function V5CardStackView(
   props: V5StackViewProps & {
@@ -87,7 +101,7 @@ export function V5CardStackView(
     readonly onNativePopChange?: (key: string | null) => void;
   },
 ) {
-  const { preventedRoutes } = usePreventRemoveContext();
+  const nativeDismissGuard = useNativeDismissGuard();
   // Options a screen set inside this workspace tab slot, over its route's.
   const slot = use(WorkspaceSlotOptionsContext);
   const tabActivity = use(NativeWorkspaceTabActivityContext);
@@ -208,14 +222,13 @@ export function V5CardStackView(
               activityMode={
                 attached || screens.nativeCompletingPops.has(route.key) ? "attached" : "detached"
               }
-              preventNativeDismiss={
-                preventedRoutes[route.key]?.preventRemove || options.gestureEnabled === false
-              }
+              {...nativeDismissGuard(
+                route.key,
+                descriptor.navigation,
+                options.gestureEnabled === false,
+              )}
               onDismiss={removeDismissed}
               onNativeDismiss={nativeDismiss}
-              onNativeDismissPrevented={() => {
-                if (preventedRoutes[route.key]?.preventRemove) descriptor.navigation.goBack();
-              }}
               onWillAppear={() => {
                 cardRevealed.current = true;
                 if (isActiveTabSlot()) props.onRootVisibilityChange?.(index === 0);

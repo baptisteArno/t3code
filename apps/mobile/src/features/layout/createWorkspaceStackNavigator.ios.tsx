@@ -55,6 +55,7 @@ import { NativeColumnContent as ColumnContent } from "../../native/NativeColumnC
 import {
   modalEnvelopeOptions,
   useSheetEnvelopes,
+  useNativeDismissGuard,
   V5CardStackView,
   V5StackView,
 } from "../../native/createV5StackNavigator.ios";
@@ -124,6 +125,7 @@ function ColumnScreen(props: {
     descriptor.route.key,
     descriptor.options,
   );
+  const nativeDismissGuard = useNativeDismissGuard();
   const [presented, setPresented] = useState(false);
   const primaryColumn = props.primary
     ? {
@@ -139,6 +141,7 @@ function ColumnScreen(props: {
       screenKey={props.screenKey ?? key}
       activityMode={props.attached === false ? "detached" : "attached"}
       animatesPush={props.animatesPush}
+      {...(props.primary ? undefined : nativeDismissGuard(key, descriptor.navigation))}
       onDismiss={() => props.onDismiss(key, false)}
       onNativeDismiss={() => props.onDismiss(key, true)}
       onWillAppear={() => {

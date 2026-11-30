@@ -18,6 +18,11 @@
   Give Quick Look temporary copies. Custom zoom breaks native dismissal. Hold file leases until
   dismissal finishes.
 
+- Native Back and back swipes pop in UIKit before `beforeRemove` runs, so every `Stack.Screen` a
+  user can pop takes
+  [`useNativeDismissGuard`](../../apps/mobile/src/native/createV5StackNavigator.ios.tsx) to keep
+  `usePreventRemove` guards working, split-view columns included.
+
 ## Development
 
 - Metro bundles pnpm's copy of local modules. Run `vp i` after editing their TypeScript.
