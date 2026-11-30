@@ -305,6 +305,19 @@
       }
     },
     {
+      "name": "patchright-core",
+      "version": "1.64.3",
+      "license": "Apache-2.0",
+      "sourceUrl": "https://github.com/Kaliiiiiiiiii-Vinyzu/patchright",
+      "generatedNotice": {
+        "licenseId": "Apache-2.0",
+        "copyrights": ["Copyright (c) Microsoft Corporation"],
+        "preamble": [
+          "Patchright is a patched build of Playwright.\n\nPlaywright\nCopyright (c) Microsoft Corporation\n\nThis software contains code derived from the Puppeteer project (https://github.com/puppeteer/puppeteer),\navailable under the Apache 2.0 license (https://github.com/puppeteer/puppeteer/blob/master/LICENSE)."
+        ]
+      }
+    },
+    {
       "name": "pdfjs-dist",
       "version": "6.4.299",
       "license": "Apache-2.0",
