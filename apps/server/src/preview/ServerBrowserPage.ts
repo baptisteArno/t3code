@@ -23,14 +23,7 @@ import {
 import { constVoid } from "effect/Function";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import type {
-  CDPSession,
-  ConsoleMessage,
-  ElementHandle,
-  Frame,
-  Locator,
-  Page,
-} from "playwright-core";
+import type { CDPSession, ElementHandle, Frame, Locator, Page } from "playwright-core";
 import * as NodeCrypto from "node:crypto";
 import * as NodeUtil from "node:util";
 import { BrowserControlInterrupted } from "./SessionControl.ts";
@@ -235,17 +228,6 @@ export const withoutDataPayload = (url: string) => {
   const mediaType = /^[\w.+-]{1,64}\/[\w.+-]{1,64}$/.test(type) ? type : "";
   return `data:${mediaType},…`;
 };
-
-/**
- * Chromium's own console messages, which carry no arguments, quote `data:` URLs whole, as in a
- * blocked navigation or a CSP violation. Everything after the first one goes, since Chromium
- * accepts any type and a payload can hold any character. What a page logs itself is its own
- * text, like anything else it shows, so it stays.
- */
-export const consoleText = (message: ConsoleMessage) =>
-  message.args().length > 0
-    ? message.text()
-    : message.text().replace(/(?<![a-z\d])data:[^,;]*[,;][\s\S]*/i, withoutDataPayload);
 
 // Split on LF alone: a value keeps any U+2028 that a multiline regex would treat as a line end.
 const withoutTreeDataPayloads = (tree: string) =>
