@@ -3,8 +3,9 @@
 const CLI_RUNTIME_EXTERNAL_PREFIXES = [
   // Cursor ships computed Webpack imports and platform helper packages.
   "@cursor/sdk",
-  // Playwright reads package.json and browsers.json beside its runtime modules.
+  // Playwright and its Patchright fork read package.json and browsers.json beside their modules.
   "playwright-core",
+  "patchright-core",
   "node-pty",
   "ffi-rs",
   "@yuuang/",
