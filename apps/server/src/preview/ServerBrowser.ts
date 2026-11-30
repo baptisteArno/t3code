@@ -83,14 +83,7 @@ import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type {
-  CDPSession,
-  ConsoleMessage,
-  Download,
-  FileChooser,
-  Frame,
-  Page,
-} from "playwright-core";
+import type { CDPSession, Download, FileChooser, Frame, Page } from "playwright-core";
 
 import { PENDING_ATTACHMENT_THREAD_SEGMENT } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -112,6 +105,7 @@ import {
 import { BrowserControlInterrupted, SessionControl } from "./SessionControl.ts";
 import { installPdfDocumentNavigation, isPdfAssetUrl } from "./PdfDocumentNavigation.ts";
 import { rawAsset } from "../rawAsset.ts";
+import { installPageConsole, type PageConsole } from "./PageConsole.ts";
 
 type ServerBrowserContextsLike = Pick<
   ServerBrowserContexts,
@@ -464,6 +458,8 @@ interface ServerTab {
   readonly viewers: Set<ViewerState>;
   onViewerActive: (() => void) | null;
   readonly consoleEntries: Array<PreviewAutomationConsoleEntry>;
+  /** Navigations the server starts settle console reading first; see `PageConsole`. */
+  readonly pageConsole: PageConsole;
   readonly networkEntries: Array<PreviewAutomationNetworkEntry>;
   /** Requests the page made before the server listened, as last read from the page. */
   earlierRequests: ReadonlyArray<PreviewAutomationNetworkEntry>;
@@ -1402,6 +1398,10 @@ const make = Effect.gen(function* () {
       (run, agent, leavesPage) => whilePainting(tab, run, agent, leavesPage),
     );
     let pendingFileChooserOffer = Promise.resolve();
+    const consoleEntries: Array<PreviewAutomationConsoleEntry> = [];
+    const pageConsole = await installPageConsole(cdp, page.url(), (entry) =>
+      pushBounded(consoleEntries, { ...entry, timestamp: new Date().toISOString() }),
+    );
     const tab: ServerTab = {
       threadId: ThreadId.make(snapshot.threadId),
       tabId: snapshot.tabId,
@@ -1414,7 +1414,8 @@ const make = Effect.gen(function* () {
       usedAt: Date.now(),
       viewers: new Set(),
       onViewerActive: null,
-      consoleEntries: [],
+      consoleEntries,
+      pageConsole,
       networkEntries: [],
       earlierRequests: [],
       actionTimeline: [],
@@ -1524,12 +1525,6 @@ const make = Effect.gen(function* () {
       });
       await answered(cdp.send("Page.enable"));
     }
-    const recordConsole = (message: ConsoleMessage) =>
-      pushBounded(tab.consoleEntries, {
-        level: message.type(),
-        text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
-        timestamp: new Date(message.timestamp()).toISOString(),
-      });
     const recordPageError = (error: Error) =>
       pushBounded(tab.consoleEntries, {
         level: "error",
@@ -1537,12 +1532,6 @@ const make = Effect.gen(function* () {
         timestamp: new Date().toISOString(),
         source: "exception",
       });
-    // Desktop pages and popups log before the server listens. Playwright keeps those messages;
-    // listening as soon as each list arrives neither misses nor repeats one.
-    if (desktop || adopted)
-      for (const message of await answered(page.consoleMessages({ filter: "all" })))
-        recordConsole(message);
-    page.on("console", recordConsole);
     // Playwright reports what a page throws and never catches here, not as a console message.
     if (desktop || adopted)
       for (const error of await answered(page.pageErrors({ filter: "all" })))
@@ -1576,6 +1565,7 @@ const make = Effect.gen(function* () {
         return;
       }
       if (!isMainNavigation(request)) return;
+      void pageConsole.navigating(request.url());
       // Playwright can deliver the first request after Stop has already settled its navigation.
       const stoppedInitialRequest =
         request.url() === tab.pendingInitialRequestUrl &&
@@ -1739,7 +1729,7 @@ const make = Effect.gen(function* () {
       tab.initialNavigation = settleOnAuth(tab, () =>
         ((desktop || adopted) && page.url() === url
           ? page.reload(options)
-          : page.goto(url, options)
+          : pageConsole.navigating(url).then(() => page.goto(url, options))
         ).catch((cause: unknown) => {
           throw ServerBrowserPage.toOperationError(cause, NAVIGATION_TIMEOUT_MS);
         }),
@@ -2697,6 +2687,7 @@ const make = Effect.gen(function* () {
     tab.pendingInitialRequestUrl = null;
     const remaining = () => Math.max(1, timeout - (performance.now() - startedAt));
     await leaveBusyPage(tab, tab.cdp, remaining() / 2);
+    await tab.pageConsole.navigating(url);
     // Chromium would still open the page, although the agent hears that it did not.
     if (performance.now() - startedAt >= timeout)
       throw new DOMException("This navigation expired before it could start.", "TimeoutError");
@@ -4039,6 +4030,7 @@ const make = Effect.gen(function* () {
           const url = normalizePreviewUrl(message.url);
           tab.pendingInitialRequestUrl = null;
           await leaveBusyPage(tab, session);
+          await tab.pageConsole.navigating(url);
           tab.control.trackUntilHandoff(
             settleOnAuth(tab, () => tab.page.goto(url, VIEWER_NAVIGATION_OPTIONS)),
           );
@@ -4071,9 +4063,9 @@ const make = Effect.gen(function* () {
       case "reload":
         tab.pendingInitialRequestUrl = null;
         if (tab.crash) {
-          tab.control.trackUntilHandoff(
-            tab.page.goto(tab.crashedUrl ?? tab.crash.url, VIEWER_NAVIGATION_OPTIONS),
-          );
+          const url = tab.crashedUrl ?? tab.crash.url;
+          await tab.pageConsole.navigating(url);
+          tab.control.trackUntilHandoff(tab.page.goto(url, VIEWER_NAVIGATION_OPTIONS));
           return;
         }
         await leaveBusyPage(tab, session);
