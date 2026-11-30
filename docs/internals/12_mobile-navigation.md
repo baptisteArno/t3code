@@ -30,6 +30,10 @@ behavior that is easy to break:
 - Keep independent caches for leading, trailing, and center item groups (and header config) so
   rebuilding an unchanged group does not pull buttons out of an active UIKit animation.
 - Horizontal `ScrollView`s at their leading edge must yield to the full-screen back gesture.
+- Native Back and back swipes pop in UIKit before `beforeRemove` runs, so every `Stack.Screen` a
+  user can pop takes
+  [`useNativeDismissGuard`](../../apps/mobile/src/native/createV5StackNavigator.ios.tsx) to keep
+  `usePreventRemove` guards working, split-view columns included.
 - Register header scroll views only through
   [`NativeScrollViewMarker`](../../apps/mobile/src/native/NativeScrollViewMarker.tsx) or
   `NativeScrollView` (lint enforces this): shifting via bounds origin rather than content offset
