@@ -89,6 +89,12 @@ Confirm the intended projects appear, exercise the affected flow, and capture
 evidence. Actually inspect the screenshots (`device_screenshot`) as a user using
 the feature—check layout, visual hierarchy, touch ergonomics, and flow—and
 iterate on anything that feels off until you are satisfied before handing back.
+
+On iOS, AgentDevice's fast `gesture swipe left-edge` never starts UIKit's edge
+gestures (interactive back, the split view's sidebar swipe). A slow pan from
+x=1, such as `gesture pan 1 600 400 0 600`, does start interactive back. If a
+gesture still won't start, check the state that enables it instead, and ask the
+user to confirm the gesture by hand.
 Retain the app and environment while iterating. At teardown, remove
 the disposable connection, close the AgentDevice session, call `device_close`,
 and stop only your backend and Metro processes.
