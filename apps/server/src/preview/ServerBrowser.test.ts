@@ -3260,10 +3260,17 @@ it.live("a snapshot's console entries include what the page threw and never caug
       realContextOverride = context;
       const { broker, tabId } = yield* ready;
       const page = context.pages()[0]!;
+      const url = "http://127.0.0.1/cart";
       yield* Effect.promise(() =>
-        page.setContent(`<button onclick="cart.total()">Total</button>
-          <script>console.error("Cart failed to load")</script>`),
+        page.route(url, (route) =>
+          route.fulfill({
+            contentType: "text/html",
+            body: `<button onclick="cart.total()">Total</button>
+              <script>console.error("Cart failed to load")</script>`,
+          }),
+        ),
       );
+      yield* broker.invoke({ scope, tabId, operation: "navigate", input: { url } });
       yield* Effect.promise(() =>
         Promise.all([page.waitForEvent("pageerror"), page.click("button")]),
       );

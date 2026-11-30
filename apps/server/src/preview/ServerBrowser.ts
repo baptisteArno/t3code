@@ -101,6 +101,7 @@ import {
 import { BrowserControlInterrupted, SessionControl } from "./SessionControl.ts";
 import { installPdfDocumentNavigation, isPdfAssetUrl } from "./PdfDocumentNavigation.ts";
 import { rawAsset } from "../rawAsset.ts";
+import { installPageConsole, type PageConsole } from "./PageConsole.ts";
 
 type ServerBrowserContextsLike = Pick<
   ServerBrowserContexts,
@@ -447,6 +448,8 @@ interface ServerTab {
   readonly viewers: Set<ViewerState>;
   onViewerActive: (() => void) | null;
   readonly consoleEntries: Array<PreviewAutomationConsoleEntry>;
+  /** Navigations the server starts settle console reading first; see `PageConsole`. */
+  readonly pageConsole: PageConsole;
   readonly networkEntries: Array<PreviewAutomationNetworkEntry>;
   readonly actionTimeline: Array<PreviewAutomationActionEvent>;
   readonly control: SessionControl;
@@ -1323,6 +1326,10 @@ const make = Effect.gen(function* () {
       (run, agent) => whilePainting(tab, run, agent),
     );
     let pendingFileChooserOffer = Promise.resolve();
+    const consoleEntries: Array<PreviewAutomationConsoleEntry> = [];
+    const pageConsole = await installPageConsole(cdp, page.url(), (entry) =>
+      pushBounded(consoleEntries, { ...entry, timestamp: new Date().toISOString() }),
+    );
     const tab: ServerTab = {
       threadId: ThreadId.make(snapshot.threadId),
       tabId: snapshot.tabId,
@@ -1335,7 +1342,8 @@ const make = Effect.gen(function* () {
       usedAt: Date.now(),
       viewers: new Set(),
       onViewerActive: null,
-      consoleEntries: [],
+      consoleEntries,
+      pageConsole,
       networkEntries: [],
       actionTimeline: [],
       control,
@@ -1470,6 +1478,7 @@ const make = Effect.gen(function* () {
         return;
       }
       if (!isMainNavigation(request)) return;
+      void pageConsole.navigating(request.url());
       // Playwright can deliver the first request after Stop has already settled its navigation.
       const stoppedInitialRequest =
         request.url() === tab.pendingInitialRequestUrl &&
@@ -1569,13 +1578,6 @@ const make = Effect.gen(function* () {
         timestamp: new Date().toISOString(),
       });
     });
-    page.on("console", (message) => {
-      pushBounded(tab.consoleEntries, {
-        level: message.type(),
-        text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
-        timestamp: new Date().toISOString(),
-      });
-    });
     // Playwright reports what a page throws and never catches here, not as a console message.
     page.on("pageerror", (error) => {
       pushBounded(tab.consoleEntries, {
@@ -1636,7 +1638,7 @@ const make = Effect.gen(function* () {
       tab.initialNavigation = settleOnAuth(tab, () =>
         ((desktop || adopted) && page.url() === url
           ? page.reload(options)
-          : page.goto(url, options)
+          : pageConsole.navigating(url).then(() => page.goto(url, options))
         ).catch((cause: unknown) => {
           throw ServerBrowserPage.toOperationError(cause, NAVIGATION_TIMEOUT_MS);
         }),
@@ -2489,6 +2491,7 @@ const make = Effect.gen(function* () {
     tab.pendingInitialRequestUrl = null;
     const remaining = () => Math.max(1, timeout - (performance.now() - startedAt));
     await leaveBusyPage(tab, tab.cdp, remaining() / 2);
+    await tab.pageConsole.navigating(url);
     // Chromium would still open the page, although the agent hears that it did not.
     if (performance.now() - startedAt >= timeout)
       throw new DOMException("This navigation expired before it could start.", "TimeoutError");
@@ -3723,6 +3726,7 @@ const make = Effect.gen(function* () {
           const url = normalizePreviewUrl(message.url);
           tab.pendingInitialRequestUrl = null;
           await leaveBusyPage(tab, session);
+          await tab.pageConsole.navigating(url);
           tab.control.trackUntilHandoff(
             settleOnAuth(tab, () => tab.page.goto(url, VIEWER_NAVIGATION_OPTIONS)),
           );
@@ -3755,9 +3759,9 @@ const make = Effect.gen(function* () {
       case "reload":
         tab.pendingInitialRequestUrl = null;
         if (tab.crash) {
-          tab.control.trackUntilHandoff(
-            tab.page.goto(tab.crashedUrl ?? tab.crash.url, VIEWER_NAVIGATION_OPTIONS),
-          );
+          const url = tab.crashedUrl ?? tab.crash.url;
+          await tab.pageConsole.navigating(url);
+          tab.control.trackUntilHandoff(tab.page.goto(url, VIEWER_NAVIGATION_OPTIONS));
           return;
         }
         await leaveBusyPage(tab, session);
