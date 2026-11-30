@@ -2,7 +2,7 @@
 import * as NodeEvents from "node:events";
 
 import { INCOGNITO_BROWSER_PROFILE_ID } from "@t3tools/contracts";
-import { chromium, type Browser, type BrowserContext, type BrowserType } from "playwright-core";
+import { chromium, type Browser, type BrowserContext, type BrowserType } from "patchright-core";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ServerBrowserContexts } from "./ServerBrowserContexts.ts";
