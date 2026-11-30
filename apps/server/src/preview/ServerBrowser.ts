@@ -97,6 +97,7 @@ import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
 import { presentAsChrome, ServerBrowserContexts } from "./ServerBrowserContexts.ts";
 import { BrowserControlInterrupted, SessionControl } from "./SessionControl.ts";
 import { installPdfDocumentNavigation, isPdfAssetUrl } from "./PdfDocumentNavigation.ts";
+import { installPageConsole, type PageConsole } from "./PageConsole.ts";
 
 const SERVER_HOST_CLIENT_ID = SERVER_BROWSER_AUTOMATION_CLIENT_ID;
 // Each client's report is capped, but the saved catalog is their union, so it has no cap.
@@ -487,6 +488,8 @@ interface ServerTab {
   readonly viewers: Set<ViewerState>;
   viewerAttached: PromiseWithResolvers<void> | null;
   readonly consoleEntries: Array<PreviewAutomationConsoleEntry>;
+  /** Navigations the server starts settle console reading first; see `PageConsole`. */
+  readonly pageConsole: PageConsole;
   readonly networkEntries: Array<PreviewAutomationNetworkEntry>;
   readonly actionTimeline: Array<PreviewAutomationActionEvent>;
   readonly control: SessionControl;
@@ -1193,20 +1196,16 @@ const make = Effect.gen(function* () {
 
   // Closing the session makes the desktop destroy its webview, which drops an unload still in
   // progress, and `runBeforeUnload` resolves before it runs. So wait for the page's `pagehide`.
-  const unloadDesktopPage = async (page: Page) => {
+  const unloadDesktopPage = async (page: Page, cdp: CDPSession) => {
     const unloaded = Promise.withResolvers<void>();
     const timeout = setTimeout(unloaded.resolve, PAGE_CLOSE_GRACE_MS);
     const binding = `__t3PreviewUnloaded${NodeCrypto.randomUUID().replaceAll("-", "")}`;
     void (async () => {
       await page.exposeFunction(binding, unloaded.resolve);
-      await page.evaluate((name) => {
-        const target = globalThis as unknown as {
-          addEventListener: (type: string, listener: () => void) => void;
-        };
-        target.addEventListener("pagehide", () =>
-          Reflect.apply(Reflect.get(target, name), target, []),
-        );
-      }, binding);
+      // Patchright evaluates in an isolated world, which cannot see the page's bindings.
+      await cdp.send("Runtime.evaluate", {
+        expression: `addEventListener("pagehide", () => globalThis[${JSON.stringify(binding)}]())`,
+      });
       await page.close({ runBeforeUnload: true });
     })().catch(unloaded.resolve);
     await unloaded.promise;
@@ -1235,7 +1234,7 @@ const make = Effect.gen(function* () {
           const pending = unloadingTabs.get(tab);
           if (pending) return pending;
           tab.closing = true;
-          const unloading = unloadDesktopPage(tab.page);
+          const unloading = unloadDesktopPage(tab.page, tab.cdp);
           unloadingTabs.set(tab, unloading);
           return unloading;
         }),
@@ -1380,6 +1379,10 @@ const make = Effect.gen(function* () {
       ServerBrowserPage.invalidateRefs(page),
     );
     let pendingFileChooserOffer = Promise.resolve();
+    const consoleEntries: Array<PreviewAutomationConsoleEntry> = [];
+    const pageConsole = await installPageConsole(cdp, page.url(), (entry) =>
+      pushBounded(consoleEntries, { ...entry, timestamp: new Date().toISOString() }),
+    );
     const tab: ServerTab = {
       threadId: ThreadId.make(snapshot.threadId),
       tabId: snapshot.tabId,
@@ -1392,7 +1395,8 @@ const make = Effect.gen(function* () {
       usedAt: Date.now(),
       viewers: new Set(),
       viewerAttached: null,
-      consoleEntries: [],
+      consoleEntries,
+      pageConsole,
       networkEntries: [],
       actionTimeline: [],
       control,
@@ -1511,6 +1515,7 @@ const make = Effect.gen(function* () {
         return;
       }
       if (!isMainNavigation(request)) return;
+      void pageConsole.navigating(request.url());
       // Playwright can deliver the first request after Stop has already settled its navigation.
       const stoppedInitialRequest =
         request.url() === tab.pendingInitialRequestUrl &&
@@ -1610,13 +1615,6 @@ const make = Effect.gen(function* () {
         timestamp: new Date().toISOString(),
       });
     });
-    page.on("console", (message) => {
-      pushBounded(tab.consoleEntries, {
-        level: message.type(),
-        text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
-        timestamp: new Date().toISOString(),
-      });
-    });
     page.on("dialog", (dialog) => {
       // Closing is already decided, so an unsaved-changes guard must not keep the page open.
       if (tab.closing && dialog.type() === "beforeunload") {
@@ -1641,7 +1639,7 @@ const make = Effect.gen(function* () {
     if (closedPendingTabs.delete(key)) {
       if (desktop) {
         tab.closing = true;
-        await unloadDesktopPage(page).catch(constVoid);
+        await unloadDesktopPage(page, cdp).catch(constVoid);
       }
       await control.close().catch(constVoid);
       throw new ServerBrowserTabNotFoundError({ threadId: tab.threadId, tabId: tab.tabId });
@@ -1666,7 +1664,7 @@ const make = Effect.gen(function* () {
       tab.initialNavigation = settleOnAuth(tab, () =>
         ((desktop || adopted) && page.url() === url
           ? page.reload(options)
-          : page.goto(url, options)
+          : pageConsole.navigating(url).then(() => page.goto(url, options))
         ).catch((cause: unknown) => {
           throw ServerBrowserPage.toOperationError(cause, NAVIGATION_TIMEOUT_MS);
         }),
@@ -2472,6 +2470,7 @@ const make = Effect.gen(function* () {
     const startedAt = performance.now();
     const remaining = () => Math.max(1, timeout - (performance.now() - startedAt));
     await leaveBusyPage(tab, tab.cdp, timeout / 2);
+    await tab.pageConsole.navigating(url);
     const navigation = settleOnAuth(tab, () =>
       tab.page.goto(url, { timeout: remaining(), waitUntil: "commit" }),
     );
@@ -3580,6 +3579,7 @@ const make = Effect.gen(function* () {
           const url = normalizePreviewUrl(message.url);
           tab.pendingInitialRequestUrl = null;
           await leaveBusyPage(tab, session);
+          await tab.pageConsole.navigating(url);
           tab.control.trackUntilHandoff(
             settleOnAuth(tab, () => tab.page.goto(url, VIEWER_NAVIGATION_OPTIONS)),
           );
@@ -3607,9 +3607,9 @@ const make = Effect.gen(function* () {
       case "reload":
         tab.pendingInitialRequestUrl = null;
         if (tab.crash) {
-          tab.control.trackUntilHandoff(
-            tab.page.goto(tab.crashedUrl ?? tab.crash.url, VIEWER_NAVIGATION_OPTIONS),
-          );
+          const url = tab.crashedUrl ?? tab.crash.url;
+          await tab.pageConsole.navigating(url);
+          tab.control.trackUntilHandoff(tab.page.goto(url, VIEWER_NAVIGATION_OPTIONS));
           return;
         }
         await leaveBusyPage(tab, session);
