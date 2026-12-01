@@ -3,6 +3,7 @@ import {
   DeviceHostUnavailableError,
   DeviceId,
   DeviceOperationError,
+  DeviceNotFoundError,
   EnvironmentId,
   EventId,
   MessageId,
@@ -122,6 +123,7 @@ const seedThread = (
   id: ThreadId,
   title: string,
   status: "running" | "completed",
+  parent?: ThreadId,
 ) => {
   const runId = RunId.make(`run:${id}`);
   return Effect.gen(function* () {
@@ -132,6 +134,15 @@ const seedThread = (
       occurredAt: EPOCH,
       payload: McpToolAccessTestkit.idleThreadProjection({
         ...McpToolAccessTestkit.liveThreadShell(id),
+        ...(parent === undefined
+          ? {}
+          : {
+              lineage: {
+                rootThreadId: parent,
+                parentThreadId: parent,
+                relationshipToParent: "subagent" as const,
+              },
+            }),
         projectId,
         title,
       }).thread,
@@ -206,6 +217,7 @@ const seedIdleThreadWithBackground = (
 const makeToolkitLayer = <SeedError = never>(
   deviceOverrides: Partial<DeviceService.DeviceService["Service"]>,
   seedExtraThreads: Effect.Effect<void, SeedError, ProjectionStore.ProjectionStoreV2> = Effect.void,
+  parent?: ThreadId,
 ) => {
   const layerSupport = McpToolkitSupport.makeMcpTestBaseLayer({
     prefix: "t3-mcp-device-toolkit-test-",
@@ -228,7 +240,7 @@ const makeToolkitLayer = <SeedError = never>(
   const layerSeed = Layer.effectDiscard(
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;
-      yield* seedThread(projections, threadId, threadId, "running");
+      yield* seedThread(projections, threadId, threadId, "running", parent);
       yield* seedExtraThreads;
     }),
   );
@@ -251,7 +263,7 @@ const defaultDeviceOverrides: Partial<DeviceService.DeviceService["Service"]> = 
   state: Effect.succeed(state),
   list: Effect.succeed(state),
   agentReadinessIfSupported: () => Effect.succeed(readiness),
-  open: (input) =>
+  openUnheld: (input) =>
     Effect.succeed({
       threadId: input.threadId,
       hostId: "local",
@@ -399,7 +411,7 @@ it.effect("rejects unavailable agent access before booting or opening a device",
               reason: "Agent access is disabled.",
             }),
           ),
-        open: () => Effect.die("Must not boot or register a device when agent access fails"),
+        openUnheld: () => Effect.die("Must not boot or register a device when agent access fails"),
       }),
     ),
   ),
@@ -461,6 +473,7 @@ describe("device targeting across hosts", () => {
       SeedError,
       ProjectionStore.ProjectionStoreV2
     > = Effect.void,
+    parent?: ThreadId,
   ) => {
     const opened: Array<{ hostId: string; deviceId: string }> = [];
     const closed: Array<{ hostId?: string | undefined; deviceId?: string | undefined }> = [];
@@ -468,7 +481,7 @@ describe("device targeting across hosts", () => {
       state: Effect.succeed(multiHostState),
       list: Effect.succeed({ ...multiHostState, sessions }),
       agentReadinessIfSupported: () => Effect.succeed(readiness),
-      open: (input) =>
+      openUnheld: (input) =>
         Effect.sync(() => {
           opened.push({ hostId: input.hostId ?? "local", deviceId: input.deviceId });
           return session(input.hostId ?? "local", input.deviceId, input.platform);
@@ -524,7 +537,7 @@ describe("device targeting across hosts", () => {
       );
     return program({ opened, closed, call }).pipe(
       Effect.scoped,
-      Effect.provide(makeToolkitLayer(deviceOverrides, seedExtraThreads)),
+      Effect.provide(makeToolkitLayer(deviceOverrides, seedExtraThreads, parent)),
     );
   };
   const text = (result: McpSchema.CallToolResult) =>
@@ -550,6 +563,196 @@ describe("device targeting across hosts", () => {
         }),
     ),
   );
+
+  describe("devices another thread has open", () => {
+    const designReview = ThreadId.make("thread-design-review");
+    const seedDesignReview = Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
+      seedThread(projections, designReview, "Design review", "running"),
+    );
+    const macSpare = { ...macIphone, id: "MAC-SPARE", name: "iPhone 17", booted: false };
+    const designSession = { ...session("mac-mini", "MAC-UDID", "ios"), threadId: designReview };
+    const held = (devices = [...multiHostState.devices, macSpare], sessions = [designSession]) => {
+      const listed = Effect.succeed({ ...multiHostState, devices, sessions });
+      return { list: listed, state: listed };
+    };
+
+    it.effect("opens a free device instead of the booted one another thread holds", () =>
+      run(
+        [],
+        ({ opened, call }) =>
+          Effect.gen(function* () {
+            const result = yield* call("device_open", { platform: "ios", hostId: "mac-mini" });
+            expect(result.isError).toBe(false);
+            expect(opened).toEqual([{ hostId: "mac-mini", deviceId: "MAC-SPARE" }]);
+            const listed = yield* call("device_list", { hostId: "mac-mini" });
+            expect(listed.structuredContent).toMatchObject({
+              inOtherThreads: [
+                {
+                  hostId: "mac-mini",
+                  deviceId: "MAC-UDID",
+                  threadId: designReview,
+                  threadLink: expect.stringContaining("[Design review]("),
+                },
+              ],
+            });
+          }),
+        held(),
+        seedDesignReview,
+      ),
+    );
+
+    it.effect("refuses a held device, naming its thread and the free ones, never its session", () =>
+      run(
+        [],
+        ({ opened, call }) =>
+          Effect.gen(function* () {
+            const named = yield* call("device_open", { deviceId: "MAC-UDID" });
+            expect(named.isError).toBe(true);
+            expect(text(named)).toContain("iPhone 17 Pro (MAC-UDID) is open in [Design review](");
+            expect(text(named)).toContain(
+              "Free ios devices on 'Mac Mini' (hostId mac-mini): iPhone 17 (MAC-SPARE).",
+            );
+            expect(text(named)).not.toContain("--session");
+            expect(opened).toEqual([]);
+          }),
+        held(),
+        seedDesignReview,
+      ),
+    );
+
+    it.effect("refuses when every device of the platform is held", () =>
+      run(
+        [],
+        ({ opened, call }) =>
+          Effect.gen(function* () {
+            const result = yield* call("device_open", { platform: "ios", hostId: "mac-mini" });
+            expect(result.isError).toBe(true);
+            expect(text(result)).toContain(
+              "Every ios device on host mac-mini is open in another thread: iPhone 17 Pro (MAC-UDID) in [Design review](",
+            );
+            expect(opened).toEqual([]);
+            // With one platform held, the other is the only choice.
+            const either = yield* call("device_open", { hostId: "mac-mini" });
+            expect(either.isError).toBe(false);
+            expect(opened).toEqual([{ hostId: "mac-mini", deviceId: "Pixel_10" }]);
+          }),
+        held(multiHostState.devices),
+        seedDesignReview,
+      ),
+    );
+
+    it.effect("lets a subagent drive the device its parent holds, in the parent's session", () => {
+      const bound: Array<string> = [];
+      return run(
+        [],
+        ({ opened, call }) =>
+          Effect.gen(function* () {
+            const result = yield* call("device_open", { deviceId: "MAC-UDID" });
+            expect(result.isError).toBe(false);
+            expect(opened).toEqual([{ hostId: "mac-mini", deviceId: "MAC-UDID" }]);
+            // agent-device lets one session drive a device.
+            expect(bound).toEqual([designReview, designReview]);
+            const listed = yield* call("device_list", {});
+            expect(listed.structuredContent).toMatchObject({ inOtherThreads: [] });
+          }),
+        {
+          ...held(),
+          agentTarget: (target) =>
+            Effect.sync(() => {
+              bound.push(target.threadId);
+              return { agentDeviceId: "MAC-UDID", session: "parent-device", args: [] };
+            }),
+          agentLauncher: (target) =>
+            Effect.sync(() => {
+              bound.push(target.threadId);
+              return Option.some("/state/device/targets/parent-device/agent-device");
+            }),
+        },
+        seedDesignReview,
+        designReview,
+      );
+    });
+
+    it.effect.each([
+      [
+        "another thread opened it first",
+        new DeviceService.DeviceHeldError({
+          hostId: "mac-mini",
+          deviceId: DeviceId.make("MAC-UDID"),
+        }),
+      ],
+      [
+        "its id changed while another thread booted it",
+        new DeviceNotFoundError({ hostId: "mac-mini", deviceId: DeviceId.make("MAC-UDID") }),
+      ],
+    ] as const)("picks again when the chosen device is gone because %s", ([, lost]) => {
+      const tried: Array<string> = [];
+      let lists = 0;
+      const devices = [...multiHostState.devices, macSpare];
+      return run(
+        [],
+        ({ call }) =>
+          Effect.gen(function* () {
+            const result = yield* call("device_open", { platform: "ios", hostId: "mac-mini" });
+            expect(result.isError).toBe(false);
+            expect(tried).toEqual(["MAC-UDID", "MAC-SPARE"]);
+          }),
+        {
+          // The first listing predates the other thread's open.
+          list: Effect.sync(() => ({
+            ...multiHostState,
+            devices,
+            sessions: lists++ === 0 ? [] : [designSession],
+          })),
+          openUnheld: (input) => {
+            tried.push(input.deviceId);
+            return tried.length === 1
+              ? Effect.fail(lost)
+              : Effect.succeed(session(input.hostId ?? "local", input.deviceId, input.platform));
+          },
+        },
+      );
+    });
+
+    it.effect("keeps a device this thread has open its own when a subagent shares it", () =>
+      run(
+        [],
+        ({ opened, call }) =>
+          Effect.gen(function* () {
+            const listed = yield* call("device_list", {});
+            expect(listed.structuredContent).toMatchObject({ inOtherThreads: [] });
+            const reopened = yield* call("device_open", { deviceId: "MAC-UDID" });
+            expect(reopened.isError).toBe(false);
+            expect(opened).toEqual([{ hostId: "mac-mini", deviceId: "MAC-UDID" }]);
+          }),
+        held(undefined, [designSession, session("mac-mini", "MAC-UDID", "ios")]),
+      ),
+    );
+
+    it.effect(
+      "leaves an Expo catalog entry free while another thread starts a device from it",
+      () =>
+        run(
+          [],
+          ({ opened, call }) =>
+            Effect.gen(function* () {
+              const result = yield* call("device_open", {
+                deviceId: "MAC-UDID",
+                hostId: "mac-mini",
+              });
+              expect(result.isError).toBe(false);
+              expect(opened).toEqual([{ hostId: "mac-mini", deviceId: "MAC-UDID" }]);
+            }),
+          {
+            list: Effect.succeed({
+              ...multiHostState,
+              hosts: [...state.hosts, { ...macHost, kind: "eas" as const }],
+              bootingDevices: [{ ...macIphone, threadId: designReview }],
+            }),
+          },
+        ),
+    );
+  });
 
   it.effect("opens a device id that exists only on another host", () =>
     run([], ({ opened, call }) =>
@@ -648,7 +851,7 @@ describe("device targeting across hosts", () => {
           expect(targets).toEqual(["emulator-5554", "emulator-5554"]);
         }),
       {
-        open: (input) =>
+        openUnheld: (input) =>
           Effect.succeed(session(input.hostId ?? "local", "emulator-5554", "android")),
         agentTarget: (target) =>
           Effect.sync(() => {
@@ -695,7 +898,7 @@ describe("device targeting across hosts", () => {
             expect(text(result)).toBe(expected);
           }),
         {
-          open: () =>
+          openUnheld: () =>
             Effect.fail(
               new DeviceOperationError({
                 operation: "list",
