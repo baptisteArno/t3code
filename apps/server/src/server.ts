@@ -10,6 +10,7 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
+import * as SnoozeTargetReactor from "./orchestration-v2/SnoozeTargetReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
@@ -1037,6 +1038,10 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // Shares the WebSocket's ProviderMaintenanceRunner, so its updates queue behind manual ones.
   ProviderAutoUpdate.layer,
+  // Wakes threads snoozed until another thread settles, here or in a linked environment.
+  Layer.effectDiscard(
+    SnoozeTargetReactor.SnoozeTargetReactor.pipe(Effect.flatMap((reactor) => reactor.start())),
+  ).pipe(Layer.provide(SnoozeTargetReactor.layer.pipe(Layer.provide(ProjectionStoreV2.layer)))),
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),

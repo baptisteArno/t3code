@@ -170,7 +170,10 @@ function sidebarOutlines(
         active: activeKey !== null && keys.includes(activeKey),
         collapsed: toggled.has(collapseKey(section, groupId)) !== startsCollapsed(section),
         sharedWakeAt:
-          section === "snoozed" && members.every((t) => t.snoozedUntil === members[0]!.snoozedUntil)
+          section === "snoozed" &&
+          members.every(
+            (t) => t.snoozedUntilThreadId == null && t.snoozedUntil === members[0]!.snoozedUntil,
+          )
             ? (members[0]!.snoozedUntil ?? null)
             : null,
       };

@@ -1,3 +1,6 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+
+import { snoozeTargetFields, type SnoozeTarget } from "../operations/commands.ts";
 import { effectiveSnoozed, type ThreadSnoozeShell } from "./threadSettled.ts";
 
 // Shared across hook instances so sidebar, header and menu actions invalidate each other.
@@ -50,7 +53,7 @@ export type ThreadUndoStep =
   /** `orderKey: null` restores a pin saved without a manual order; omitted pins at the top. */
   | { readonly action: "pin"; readonly orderKey?: string | null }
   | { readonly action: "reorderActive"; readonly orderKey: string }
-  | { readonly action: "snooze"; readonly snoozedUntil: string };
+  | ({ readonly action: "snooze"; readonly snoozedUntil: string } & SnoozeTarget);
 
 export type ThreadUndoPlan = readonly [ThreadUndoStep, ...ThreadUndoStep[]];
 
@@ -59,6 +62,8 @@ export type ThreadUndoSource = {
   readonly pinOrderKey?: string | null;
   readonly activeOrderKey?: string | null;
   readonly unsettledAt?: string | null;
+  readonly snoozedUntilThreadId?: ThreadId | null;
+  readonly snoozedUntilEnvironmentId?: EnvironmentId | null;
 } & Partial<ThreadSnoozeShell>;
 
 export function planThreadUndo(
@@ -80,9 +85,10 @@ export function planThreadUndo(
     )
       ? thread.snoozedUntil
       : null;
+  const target = thread != null ? snoozeTargetFields(thread) : {};
   if (action === "snooze") {
     if (snoozedUntil != null) {
-      return [{ action: "snooze", snoozedUntil }];
+      return [{ action: "snooze", snoozedUntil, ...target }];
     }
     return [{ action: "unsnooze" }];
   }
@@ -91,7 +97,8 @@ export function planThreadUndo(
     ...(thread != null ? { orderKey: thread.pinOrderKey ?? null } : {}),
   };
   // Pinning clears snooze on the server; restore it after restoring pin placement.
-  const snooze = snoozedUntil != null ? [{ action: "snooze" as const, snoozedUntil }] : [];
+  const snooze =
+    snoozedUntil != null ? [{ action: "snooze" as const, snoozedUntil, ...target }] : [];
   if (action === "unpin") return [pin, ...snooze];
   // Settling clears the pin and the manual active position; a pinned thread keeps both for unpin.
   // The server rejects active reorders while pinned, so the active order goes first.
@@ -135,9 +142,22 @@ export function cancelledOnDevice(value: unknown): boolean {
  */
 export function restoresAfterDeviceCancel(
   step: ThreadUndoStep,
-  current: { readonly snoozedUntil?: string | null } | null | undefined,
+  current:
+    | {
+        readonly snoozedUntil?: string | null;
+        readonly snoozedUntilThreadId?: ThreadId | null;
+        readonly snoozedUntilEnvironmentId?: EnvironmentId | null;
+      }
+    | null
+    | undefined,
 ): boolean {
-  return step.action === "snooze" && current?.snoozedUntil !== step.snoozedUntil;
+  if (step.action !== "snooze") return false;
+  const held = current ? snoozeTargetFields(current) : {};
+  return (
+    current?.snoozedUntil !== step.snoozedUntil ||
+    held.snoozedUntilThreadId !== step.snoozedUntilThreadId ||
+    held.snoozedUntilEnvironmentId !== step.snoozedUntilEnvironmentId
+  );
 }
 
 export async function executeThreadUndo<Result>(
