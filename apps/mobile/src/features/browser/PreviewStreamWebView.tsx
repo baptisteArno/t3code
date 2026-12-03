@@ -70,6 +70,7 @@ type NativeStreamBridge = {
   readonly onStreamingChange?: (streaming: boolean) => void;
   readonly compact?: boolean;
   readonly pdfUri?: string | null;
+  readonly sharedBrowser?: boolean;
 };
 
 async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean) {
@@ -240,6 +241,7 @@ function PreviewStreamDocumentView({
   background,
   compact,
   pdfUri,
+  sharedBrowser,
   onUnauthorized,
   onGone,
   onViewport,
@@ -301,7 +303,7 @@ function PreviewStreamDocumentView({
   const paste = () =>
     void Clipboard.getStringAsync().then(
       (text) => {
-        if (text) command({ type: "text", text });
+        if (text) command({ type: sharedBrowser ? "paste" : "text", text });
       },
       () => Dialog.alert(m(msg("Could not read the clipboard"))),
     );
