@@ -16,6 +16,7 @@ import {
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
 } from "@t3tools/client-runtime/thread-pull-requests";
+import { SERVER_DESKTOP_BROWSER_PROFILE } from "@t3tools/contracts";
 import type {
   ContextMenuItem,
   EnvironmentId,
@@ -1207,7 +1208,17 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
-  const browserProfiles = useBrowserDefaults().profiles;
+  const defaultProfiles = useBrowserDefaults().profiles;
+  const serverConfigs = useServerConfigs();
+  const desktopBrowser =
+    props.environmentId !== null &&
+    serverConfigs.get(props.environmentId)?.environment.capabilities.serverDesktopBrowser === true;
+  const browserProfiles = desktopBrowser
+    ? [
+        ...defaultProfiles.filter((profile) => profile.id !== SERVER_DESKTOP_BROWSER_PROFILE.id),
+        SERVER_DESKTOP_BROWSER_PROFILE,
+      ]
+    : defaultProfiles;
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
   const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);

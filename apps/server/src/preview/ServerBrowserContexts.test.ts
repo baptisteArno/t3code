@@ -11,6 +11,11 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { chromium, type Browser, type BrowserContext, type BrowserType } from "patchright-core";
+import {
+  chromium as desktopChromium,
+  type BrowserContext as DesktopBrowserContext,
+  type BrowserType as DesktopBrowserType,
+} from "playwright-core";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { presentAsChrome, ServerBrowserContexts } from "./ServerBrowserContexts.ts";
@@ -18,6 +23,7 @@ import { presentAsChrome, ServerBrowserContexts } from "./ServerBrowserContexts.
 const launches = vi.hoisted(() => ({
   launch: vi.fn<BrowserType["launch"]>(),
   persistent: vi.fn<BrowserType["launchPersistentContext"]>(),
+  desktop: vi.fn<DesktopBrowserType["launchPersistentContext"]>(),
   mkdir: vi.fn().mockResolvedValue(undefined),
   rm: vi.fn().mockResolvedValue(undefined),
 }));
@@ -25,6 +31,7 @@ const launchChromium = chromium.launch.bind(chromium);
 const launchPersistentChromium = chromium.launchPersistentContext.bind(chromium);
 vi.spyOn(chromium, "launch").mockImplementation(launches.launch);
 vi.spyOn(chromium, "launchPersistentContext").mockImplementation(launches.persistent);
+vi.spyOn(desktopChromium, "launchPersistentContext").mockImplementation(launches.desktop);
 vi.mock("node:fs/promises", () => ({ mkdir: launches.mkdir, rm: launches.rm }));
 
 const makeContext = () => {
@@ -84,6 +91,7 @@ const withLauncher = () => {
 beforeEach(() => {
   launches.launch.mockReset();
   launches.persistent.mockReset();
+  launches.desktop.mockReset();
   launches.mkdir.mockClear();
   launches.rm.mockClear();
 });
@@ -194,6 +202,57 @@ describe("ServerBrowserContexts", () => {
     expect(launches.mkdir).toHaveBeenCalledWith("/test/profiles/work%2Fteam", { recursive: true });
     await pool.close();
     expect(human.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses sandboxed, headed Chrome only for the configured Desktop Chrome profile", async () => {
+    const startupPage = {
+      url: () => "about:blank",
+      isClosed: () => false,
+      close: vi.fn(),
+    };
+    const desktop = { ...makeContext(), pages: () => [startupPage] };
+    const regular = makeContext();
+    launches.desktop.mockResolvedValue(desktop as unknown as DesktopBrowserContext);
+    launches.persistent.mockResolvedValue(regular as unknown as BrowserContext);
+    const pool = new ServerBrowserContexts({
+      ...options(),
+      desktopExecutable: "/opt/google/chrome/chrome",
+      env: { DISPLAY: ":62", T3CODE_SERVER_BROWSER_SANDBOX: "0" },
+    });
+
+    const context = await pool.contextFor("desktop-chrome");
+    expect(context).toBe(desktop);
+    await expect(pool.contextFor("desktop-chrome")).resolves.toBe(desktop);
+    await expect(pool.newPage(context)).resolves.toBe(startupPage);
+    await pool.newPage(context);
+    expect(desktop.newPage).toHaveBeenCalledOnce();
+    expect(startupPage.close).not.toHaveBeenCalled();
+    await expect(pool.contextFor("default")).resolves.toBe(regular);
+    expect(launches.desktop).toHaveBeenCalledExactlyOnceWith(
+      "/test/profiles/desktop-chrome",
+      expect.objectContaining({
+        executablePath: "/opt/google/chrome/chrome",
+        chromiumSandbox: true,
+        env: expect.objectContaining({ DISPLAY: ":62" }),
+        headless: false,
+      }),
+    );
+    expect(launches.persistent).toHaveBeenCalledExactlyOnceWith(
+      "/test/profiles/default",
+      expect.objectContaining({ headless: true }),
+    );
+    await pool.close();
+  });
+
+  it("reports a missing display when opening Desktop Chrome instead of falling back", async () => {
+    const pool = new ServerBrowserContexts({
+      ...options(),
+      desktopExecutable: "/opt/google/chrome/chrome",
+    });
+    await expect(pool.contextFor("desktop-chrome")).rejects.toThrow("DISPLAY");
+    expect(launches.desktop).not.toHaveBeenCalled();
+    expect(launches.persistent).not.toHaveBeenCalled();
+    await pool.close();
   });
 
   it("diagnoses a launcher failure against the real executable", async () => {
