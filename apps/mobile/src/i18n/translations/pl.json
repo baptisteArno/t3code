@@ -15301,5 +15301,13 @@
     ["minutes"],
     " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."
   ],
+  "a7e9f12c736d0afd": "Uśpij do dokończenia wątku",
+  "588c9b03bdfaf84b": "Brak otwartych wątków do oczekiwania",
+  "85a17cde72001fb2": "Spróbuj innego tytułu.",
+  "245d2b7349957a97": "Tylko wątki wciąż otwarte na tej maszynie lub na maszynie z nią połączonej mogą obudzić ten wątek.",
+  "71c7e356f0d4f683": ["Uśpione do dokończenia „", ["title"], "”"],
+  "3b267581d137f675": "Do dokończenia wątku…",
+  "ba400c7c3881af91": "wątek",
+  "71cda472ec78c885": "Uśpione do dokończenia innego wątku",
   "1cb25be99bf1762f": "Wyślij i przejdź do następnego wątku"
 }

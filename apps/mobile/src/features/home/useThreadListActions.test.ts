@@ -3,6 +3,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import {
   AuthOrchestrationOperateScope,
   EnvironmentId,
+  INDEFINITE_SNOOZE_UNTIL,
   ProjectId,
   ProviderInstanceId,
   RunId,
@@ -30,7 +31,13 @@ const state = vi.hoisted(() => ({
   requests: [] as {
     action: string;
     environmentId: string;
-    input: { threadId: string; orderKey?: string; snoozedUntil?: string; reason?: string };
+    input: {
+      threadId: string;
+      orderKey?: string;
+      snoozedUntil?: string;
+      snoozedUntilThreadId?: string;
+      reason?: string;
+    };
   }[],
   dialogs: [] as { onConfirm: () => void; onCancel?: () => void }[],
   alerts: [] as {
@@ -401,6 +408,31 @@ describe("thread action undo", () => {
       snoozedUntil: thread.snoozedUntil,
     });
     expect(readThreadUndoNotice()).toBeNull();
+  });
+
+  it("sends the thread a snooze lasts until, and restores it when a settle is undone", async () => {
+    const target = ThreadId.make("target");
+    const thread = makeThread();
+    await useThreadListActions().snoozeThread(thread, INDEFINITE_SNOOZE_UNTIL, {
+      snoozedUntilThreadId: target,
+    });
+    expect(state.requests.at(-1)?.input).toEqual({
+      threadId: thread.id,
+      snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+      snoozedUntilThreadId: target,
+    });
+
+    const waiting = makeThread({
+      snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+      snoozedUntilThreadId: target,
+    });
+    expect(await useThreadListActions().settleThread(waiting)).toBe(true);
+    await readThreadUndoNotice()!.undo();
+    expect(state.requests.at(-1)?.input).toEqual({
+      threadId: waiting.id,
+      snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+      snoozedUntilThreadId: target,
+    });
   });
 
   // regression: #21401 restore archive and thread action undo

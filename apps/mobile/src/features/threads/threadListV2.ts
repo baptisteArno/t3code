@@ -564,10 +564,14 @@ export function buildThreadListV2ListItems(input: {
   const resolve = input.resolve ?? m;
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
   const threadItems = input.items.map((item): ThreadListV2ListItem => {
+    const { snoozedUntil, snoozedUntilThreadId } = item.thread;
     const snoozeWakeLabelText =
-      item.snoozed && item.thread.snoozedUntil != null && input.snoozeLabelNow !== undefined
-        ? snoozeWakeLabel(item.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
-        : undefined;
+      !item.snoozed || snoozedUntil == null || input.snoozeLabelNow === undefined
+        ? undefined
+        : snoozedUntilThreadId != null
+          ? // The row swaps in the thread's title, which it reads apart from this list.
+            resolve(msg`a thread`)
+          : snoozeWakeLabel(snoozedUntil, { now: input.snoozeLabelNow }, resolve);
     // Put the clock on items so recycler equality limits ticks to rows displaying snooze preset times.
     const snoozePresetMinute =
       !item.snoozed &&

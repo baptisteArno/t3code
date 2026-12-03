@@ -14051,5 +14051,13 @@
     ["minutes"],
     " min efter ditt meddelande (snabbsvarsfönster). Längre körningar, fel och gästförfrågningar förblir tysta."
   ],
+  "a7e9f12c736d0afd": "Snooza tills en tråd är klar",
+  "588c9b03bdfaf84b": "Inga öppna trådar att vänta på",
+  "85a17cde72001fb2": "Prova en annan titel.",
+  "245d2b7349957a97": "Bara trådar som fortfarande är öppna på den här maskinen, eller på en maskin den är länkad till, kan väcka den här.",
+  "71c7e356f0d4f683": ["Snoozad tills ”", ["title"], "” är klar"],
+  "3b267581d137f675": "Tills en tråd är klar…",
+  "ba400c7c3881af91": "en tråd",
+  "71cda472ec78c885": "Snoozad tills en annan tråd är klar",
   "1cb25be99bf1762f": "Skicka och gå till nästa tråd"
 }

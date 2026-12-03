@@ -29,6 +29,7 @@ import {
   type RuntimeRequestId,
   type ThreadGroup,
   type ThreadId,
+  type EnvironmentId,
   type ThreadToolOverrides,
   type ThreadEnvMode,
   type UploadChatAttachment,
@@ -137,7 +138,39 @@ export interface ReorderActiveThreadInput extends ThreadCommandInput {
   readonly orderKey: string;
 }
 
-export interface SnoozeThreadInput extends ThreadCommandInput {
+/** The thread a snooze waits on; `snoozedUntil` is then the indefinite wake time. */
+export interface SnoozeTarget {
+  readonly snoozedUntilThreadId?: ThreadId;
+  /** The linked environment that thread lives in; omitted for the snoozed thread's own. */
+  readonly snoozedUntilEnvironmentId?: EnvironmentId;
+}
+
+/** A snooze's target fields, without the keys it does not set. */
+export const snoozeTargetFields = (target: {
+  readonly snoozedUntilThreadId?: ThreadId | null | undefined;
+  readonly snoozedUntilEnvironmentId?: EnvironmentId | null | undefined;
+}): SnoozeTarget =>
+  target.snoozedUntilThreadId == null
+    ? {}
+    : {
+        snoozedUntilThreadId: target.snoozedUntilThreadId,
+        ...(target.snoozedUntilEnvironmentId == null
+          ? {}
+          : { snoozedUntilEnvironmentId: target.snoozedUntilEnvironmentId }),
+      };
+
+/** How a snooze names `target`: by its environment only when that is not `waiting`'s own. */
+export const snoozeTargetOf = (
+  waiting: { readonly environmentId: EnvironmentId },
+  target: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
+): SnoozeTarget => ({
+  snoozedUntilThreadId: target.threadId,
+  ...(target.environmentId === waiting.environmentId
+    ? {}
+    : { snoozedUntilEnvironmentId: target.environmentId }),
+});
+
+export interface SnoozeThreadInput extends ThreadCommandInput, SnoozeTarget {
   readonly snoozedUntil: string;
 }
 
@@ -737,6 +770,7 @@ export const snoozeThread = Effect.fn("EnvironmentCommands.snoozeThread")(functi
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     snoozedUntil: input.snoozedUntil,
+    ...snoozeTargetFields(input),
   });
 });
 
