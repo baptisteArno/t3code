@@ -55,6 +55,7 @@ import {
   setThreadAutoSettle,
   settleThread,
   snoozeThread,
+  snoozeTargetFields,
   startThreadTurn,
   stopThreadSession,
   unarchiveThread,
@@ -416,6 +417,7 @@ export function createThreadEnvironmentAtoms<R, E>(
       optimistic.queueWhenOffline(commands.snooze, (input) => ({
         type: "snooze" as const,
         snoozedUntil: input.snoozedUntil,
+        ...snoozeTargetFields(input),
       })),
       ThreadShellUpdates.snooze,
     ),

@@ -1,3 +1,4 @@
+import { snoozeTargetRef } from "@t3tools/client-runtime/state/thread-settled";
 import { type M, msg, useGT, useMessages } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
@@ -63,7 +64,12 @@ import { composerDraftHasUserContent, useComposerDraftStore } from "../../compos
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
-import { useChildThreadInputs, readThreadShell, waitForThreadShell } from "../../state/entities";
+import {
+  useChildThreadInputs,
+  readThreadShell,
+  useThreadShell,
+  waitForThreadShell,
+} from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import {
@@ -672,12 +678,23 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       )
     : null;
   const snoozedUntil = activeThreadShell?.snoozedUntil ?? null;
+  const snoozeTargetThreadId = activeThreadShell?.snoozedUntilThreadId ?? null;
+  const snoozeTarget = useThreadShell(
+    activeThreadShell ? snoozeTargetRef(activeThreadShell) : null,
+  );
   const settledAt = activeThreadShell?.settledAt ?? null;
   const threadStatusLine = activeThreadSnoozed ? (
     limitRecoveryHoldsSnooze ? null : (
       <SnoozedThreadStatusLine
         snoozedUntil={snoozedUntil}
         isUnsnoozing={isUnsnoozing}
+        targetLabel={
+          snoozeTargetThreadId
+            ? snoozeTarget?.title
+              ? gt`Snoozed until “${{ title: snoozeTarget.title }}” settles`
+              : gt`Snoozed until another thread settles`
+            : null
+        }
         actionDisabled={!canTriageThread || isUnsnoozing}
         onAction={() => void handleUnsnoozeActiveThreadStable()}
       />
