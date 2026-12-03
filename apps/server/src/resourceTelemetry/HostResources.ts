@@ -204,6 +204,7 @@ export interface PressureSample {
   readonly darwinMemoryLevel: number | null;
   /** Linux PSI avg60 percentages; a minute, so a build's burst is not an overload. */
   readonly cpuSome: number | null;
+  readonly agentsCpuSome: number | null;
   readonly ioFull: number | null;
   /** One-minute load average per CPU, where PSI is missing. */
   readonly loadPerCpu: number | null;
@@ -272,9 +273,10 @@ function diskLevel(previous: HostPressureLevel, free: number, total: number): Ho
 }
 
 /**
- * `full` means every task waited. The agents slice is throttled first, so it gets looser
+ * `full` means every task waited. The agents slice is throttled first, so its memory gets looser
  * thresholds. Host PSI also rises for a cgroup outside T3 stalled at its own limit, so it counts
- * only while memory is short. An unreadable kind keeps its level.
+ * only while memory is short. Host CPU PSI includes other cgroups throttled on purpose,
+ * so prefer the agents slice's CPU PSI when available. An unreadable kind keeps its level.
  */
 export function nextPressureLevels(
   previous: PressureLevels,
@@ -305,17 +307,19 @@ export function nextPressureLevels(
       ])
     : previous.memory;
   const cpu =
-    sample.cpuSome !== null
-      ? sample.cpuIdle === null
-        ? cpuPsiLevel(previous.cpu, sample.cpuSome)
-        : whileCpusBusy(previous.cpu, cpuPsiLevel(previous.cpu, sample.cpuSome), sample.cpuIdle)
-      : sample.loadPerCpu !== null && sample.cpuIdle !== null
-        ? whileCpusBusy(
-            previous.cpu,
-            grade(previous.cpu, sample.loadPerCpu, 1.5, 3),
-            sample.cpuIdle,
-          )
-        : previous.cpu;
+    sample.agentsCpuSome !== null
+      ? cpuPsiLevel(previous.cpu, sample.agentsCpuSome)
+      : sample.cpuSome !== null
+        ? sample.cpuIdle === null
+          ? cpuPsiLevel(previous.cpu, sample.cpuSome)
+          : whileCpusBusy(previous.cpu, cpuPsiLevel(previous.cpu, sample.cpuSome), sample.cpuIdle)
+        : sample.loadPerCpu !== null && sample.cpuIdle !== null
+          ? whileCpusBusy(
+              previous.cpu,
+              grade(previous.cpu, sample.loadPerCpu, 1.5, 3),
+              sample.cpuIdle,
+            )
+          : previous.cpu;
   const io = sample.ioFull === null ? previous.io : grade(previous.io, sample.ioFull, 10, 30);
   const disk =
     sample.diskFreeBytes === null || sample.diskTotalBytes === null
@@ -1097,6 +1101,8 @@ const make = Effect.fn("makeHostResources")(function* () {
       : "";
     const agentsPsi =
       agents === undefined ? "" : yield* readFile(`${root}${agents.slice}/memory.pressure`);
+    const agentsCpuPsi =
+      agents === undefined ? "" : yield* readFile(`${root}${agents.slice}/cpu.pressure`);
     const cgroupMemory =
       serverCgroupPath !== null
         ? yield* cgroupMemoryAvailableShare(serverCgroupPath, root)
@@ -1120,6 +1126,7 @@ const make = Effect.fn("makeHostResources")(function* () {
         ? yield* nativeTelemetry.memoryPressureLevel.pipe(Effect.orElseSucceed(() => null))
         : null;
     const cpuSome = psiAverage(cpuPsi, "some", "avg60");
+    const agentsCpuSome = psiAverage(agentsCpuPsi, "some", "avg60");
     // Windows reports a zero load average, which would read as calm.
     const loadPerCpu =
       cpuSome === null && platform !== "win32"
@@ -1129,7 +1136,7 @@ const make = Effect.fn("makeHostResources")(function* () {
     // Host PSI also counts tasks a cgroup outside T3 holds back at its own cpu.max, so a level it
     // would raise is checked against the CPUs and the quotas the server itself has.
     const cgroup =
-      cpuSome !== null && cpuPsiLevel(previous.cpu, cpuSome) !== "none"
+      agentsCpuSome === null && cpuSome !== null && cpuPsiLevel(previous.cpu, cpuSome) !== "none"
         ? yield* serverCgroup
         : undefined;
     // Load can far exceed busy CPUs (Linux counts disk waits; a swapping Mac read 9.6 on 8 cores
@@ -1163,6 +1170,7 @@ const make = Effect.fn("makeHostResources")(function* () {
       memoryAvailableShare,
       darwinMemoryLevel,
       cpuSome,
+      agentsCpuSome,
       ioFull: psiAverage(ioPsi, "full", "avg60"),
       loadPerCpu,
       cpuIdle,
@@ -1177,7 +1185,10 @@ const make = Effect.fn("makeHostResources")(function* () {
         darwinMemoryLevel === null
           ? counts.memory + 1
           : 0,
-      cpu: cpuSome === null && (loadPerCpu === null || cpuIdle === null) ? counts.cpu + 1 : 0,
+      cpu:
+        agentsCpuSome === null && cpuSome === null && (loadPerCpu === null || cpuIdle === null)
+          ? counts.cpu + 1
+          : 0,
       io: sample.ioFull === null ? counts.io + 1 : 0,
       disk: disk === null ? counts.disk + 1 : 0,
     }));
