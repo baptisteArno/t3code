@@ -500,6 +500,7 @@ const quiet: HostResources.PressureSample = {
   memoryAvailableShare: 0.6,
   darwinMemoryLevel: null,
   cpuSome: 0,
+  agentsCpuSome: null,
   ioFull: 0,
   loadPerCpu: null,
   cpuIdle: null,
@@ -513,6 +514,7 @@ const unread: HostResources.PressureSample = {
   memoryAvailableShare: null,
   darwinMemoryLevel: null,
   cpuSome: null,
+  agentsCpuSome: null,
   ioFull: null,
   loadPerCpu: null,
   cpuIdle: null,
@@ -549,6 +551,18 @@ describe("pressure levels", () => {
       name: "work waiting for a CPU most of the last minute",
       previous: {},
       sample: { ...quiet, cpuSome: 70 },
+      expected: { cpu: "severe" },
+    },
+    {
+      name: "the host waiting for a CPU while the agents mostly run",
+      previous: {},
+      sample: { ...quiet, cpuSome: 61, agentsCpuSome: 32, cpuIdle: 0.02 },
+      expected: { cpu: "elevated" },
+    },
+    {
+      name: "the agents waiting for a CPU most of the last minute",
+      previous: {},
+      sample: { ...quiet, cpuSome: 10, agentsCpuSome: 70, cpuIdle: 0.8 },
       expected: { cpu: "severe" },
     },
     {
@@ -740,6 +754,21 @@ describe("HostResources pressure on Linux", () => {
           "/proc/pressure/io": ["some avg10=60.00 avg60=55.00\nfull avg10=60.00 avg60=55.00\n"],
           "/sys/fs/cgroup/io.pressure": [
             "some avg10=5.00 avg60=4.50\nfull avg10=4.00 avg60=4.50\n",
+          ],
+        }),
+      ),
+    ),
+  );
+
+  it.effect("follows the agents slice's CPU pressure, not the host's", () =>
+    Effect.gen(function* () {
+      setup(0.98);
+      expect((yield* readPressure).cpu).toBe("elevated");
+    }).pipe(
+      Effect.provide(
+        pressured({
+          "/sys/fs/cgroup/agents/cpu.pressure": [
+            "some avg10=30.00 avg60=32.00\nfull avg10=10.00 avg60=12.00\n",
           ],
         }),
       ),
