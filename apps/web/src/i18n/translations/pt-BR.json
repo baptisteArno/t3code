@@ -23362,5 +23362,14 @@
   "f238d91a88839ac7": "Redefinir “Só quando uma thread precisar de você” para o padrão",
   "bc343dee852a15e5": "Uma thread que responde até esses minutos depois da sua mensagem precisa de você agora, como uma que aguarda sua resposta ou aprovação. “Mais antigas primeiro” a sobe; “Só quando uma thread precisar de você” avisa. 0 desativa.",
   "9b4f4c60756ba95f": "notificação filtro silêncio resposta rápida entrada aprovação precisa de você agora",
-  "ad21fe61f8994151": ["esperou ", ["duration"]]
+  "ad21fe61f8994151": ["esperou ", ["duration"]],
+  "ba400c7c3881af91": "uma thread",
+  "35a5b63121bdd540": "Adiar até qual thread ser concluída?",
+  "db44f0170dad60e5": "Nenhuma thread aberta para aguardar.",
+  "0a4c5962ccbaeecf": "Adiar até uma thread ser concluída",
+  "3b267581d137f675": "Até uma thread ser concluída…",
+  "c81509f352a9c95d": "Até uma thread ser concluída…",
+  "71c7e356f0d4f683": ["Adiada até “", ["title"], "” ser concluída"],
+  "ae1659611f4e4f74": "Adiar até ser concluída",
+  "71cda472ec78c885": "Adiada até outra thread ser concluída"
 }

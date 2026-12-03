@@ -14146,5 +14146,13 @@
     ["minutes"],
     " min depois da sua mensagem (janela de resposta rápida). Execuções longas, falhas e pedidos de convidados ficam em silêncio."
   ],
+  "a7e9f12c736d0afd": "Adiar até uma thread ser concluída",
+  "588c9b03bdfaf84b": "Nenhuma thread aberta para aguardar",
+  "85a17cde72001fb2": "Tente outro título.",
+  "245d2b7349957a97": "Só threads ainda abertas nesta máquina, ou em uma vinculada a ela, podem despertar esta.",
+  "71c7e356f0d4f683": ["Adiada até “", ["title"], "” ser concluída"],
+  "3b267581d137f675": "Até uma thread ser concluída…",
+  "ba400c7c3881af91": "uma thread",
+  "71cda472ec78c885": "Adiada até outra thread ser concluída",
   "1cb25be99bf1762f": "Enviar e ir para a próxima thread"
 }

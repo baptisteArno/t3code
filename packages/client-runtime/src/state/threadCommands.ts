@@ -62,6 +62,7 @@ import {
   setThreadAutoSettle,
   settleThread,
   snoozeThread,
+  snoozeTargetFields,
   startThreadTurn,
   stopThreadSession,
   unarchiveThread,
@@ -113,12 +114,22 @@ function applySettle(
         pinOrderKey: null,
         snoozedAt: null,
         snoozedUntil: null,
+        snoozedUntilThreadId: null,
+        snoozedUntilEnvironmentId: null,
       };
 }
 
 function applySnooze(
   thread: OrchestrationV2ThreadShell,
-  snoozedUntil: string,
+  {
+    snoozedUntil,
+    snoozedUntilThreadId,
+    snoozedUntilEnvironmentId,
+  }: {
+    readonly snoozedUntil: string;
+    readonly snoozedUntilThreadId?: ThreadId | undefined;
+    readonly snoozedUntilEnvironmentId?: EnvironmentId | undefined;
+  },
   now: DateTime.Utc,
   accepted: boolean,
 ): OrchestrationV2ThreadShell {
@@ -131,6 +142,8 @@ function applySnooze(
     : {
         ...thread,
         snoozedUntil: DateTime.makeUnsafe(snoozedUntil),
+        snoozedUntilThreadId: snoozedUntilThreadId ?? null,
+        snoozedUntilEnvironmentId: snoozedUntilEnvironmentId ?? null,
         snoozedAt: now,
       };
 }
@@ -605,13 +618,18 @@ export function createThreadEnvironmentAtoms<R, E>(
     apply: (thread, action, queuedAt) =>
       action.type === "settle"
         ? applySettle(thread, queuedAt, false)
-        : applySnooze(thread, action.snoozedUntil, queuedAt, false),
+        : applySnooze(thread, action, queuedAt, false),
     send: (registry, { environmentId, threadId, commandId, action }) =>
       action.type === "settle"
         ? settle.run(registry, { environmentId, input: { threadId, commandId } })
         : snooze.run(registry, {
             environmentId,
-            input: { threadId, commandId, snoozedUntil: action.snoozedUntil },
+            input: {
+              threadId,
+              commandId,
+              snoozedUntil: action.snoozedUntil,
+              ...snoozeTargetFields(action),
+            },
           }),
     readFamily: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:commands:thread:read-family",
@@ -623,7 +641,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     applySettle(thread, now, accepted),
   );
   const snooze = optimistic.wrap(commands.snooze, (thread, input, now, accepted) =>
-    applySnooze(thread, input.snoozedUntil, now, accepted),
+    applySnooze(thread, input, now, accepted),
   );
   const disconnectedAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
@@ -692,14 +710,17 @@ export function createThreadEnvironmentAtoms<R, E>(
       triage.queueWhenOffline(commands.snooze, (input) => ({
         type: "snooze" as const,
         snoozedUntil: input.snoozedUntil,
+        ...snoozeTargetFields(input),
       })),
-      (thread, input, now, accepted) => applySnooze(thread, input.snoozedUntil, now, accepted),
+      (thread, input, now, accepted) => applySnooze(thread, input, now, accepted),
     ),
     unsnooze: triage.cancelQueued(
       optimistic.wrap(commands.unsnooze, (thread) => ({
         ...thread,
         snoozedUntil: null,
         snoozedAt: null,
+        snoozedUntilThreadId: null,
+        snoozedUntilEnvironmentId: null,
       })),
       "snooze",
     ),
@@ -720,6 +741,8 @@ export function createThreadEnvironmentAtoms<R, E>(
         : {}),
       snoozedUntil: null,
       snoozedAt: null,
+      snoozedUntilThreadId: null,
+      snoozedUntilEnvironmentId: null,
     })),
     unpin: optimistic.wrap(commands.unpin, (thread) => ({
       ...thread,

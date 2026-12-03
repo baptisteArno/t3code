@@ -791,6 +791,15 @@ export interface ProjectionStoreV2Shape {
     threadId: ThreadId,
     providerThreadId: ProviderThreadId,
   ) => Effect.Effect<boolean, ProjectionStoreV2Error>;
+  /** Threads snoozed until another thread settles. Scans thread rows; only startup uses it. */
+  readonly listSnoozedUntilThreads: Effect.Effect<
+    ReadonlyArray<{
+      readonly threadId: ThreadId;
+      readonly targetThreadId: ThreadId;
+      readonly snoozedAt: string | null;
+    }>,
+    ProjectionStoreV2Error
+  >;
   /** The thread whose current guest share has this id. Scans thread rows; only redeem uses it. */
   readonly findGuestShareThreadId: (
     shareId: GuestShareId,
@@ -2253,6 +2262,8 @@ export function threadShellFromProjection(
     unsettledAt: projection.thread.unsettledAt ?? null,
     snoozedUntil: projection.thread.snoozedUntil ?? null,
     snoozedAt: projection.thread.snoozedAt ?? null,
+    snoozedUntilThreadId: projection.thread.snoozedUntilThreadId ?? null,
+    snoozedUntilEnvironmentId: projection.thread.snoozedUntilEnvironmentId ?? null,
     pinnedAt: projection.thread.pinnedAt ?? null,
 
     autoSettleDisabledAt: projection.thread.autoSettleDisabledAt ?? null,
@@ -2572,6 +2583,8 @@ function shellFromState(input: {
     unsettledAt: input.state.thread.unsettledAt ?? null,
     snoozedUntil: input.state.thread.snoozedUntil ?? null,
     snoozedAt: input.state.thread.snoozedAt ?? null,
+    snoozedUntilThreadId: input.state.thread.snoozedUntilThreadId ?? null,
+    snoozedUntilEnvironmentId: input.state.thread.snoozedUntilEnvironmentId ?? null,
     pinnedAt: input.state.thread.pinnedAt ?? null,
 
     autoSettleDisabledAt: input.state.thread.autoSettleDisabledAt ?? null,
@@ -12091,6 +12104,30 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       return rows[0] === undefined ? null : ThreadId.make(rows[0].thread_id);
     }, Effect.mapError(shellSnapshotReadError));
 
+    const listSnoozedUntilThreads = Effect.gen(function* () {
+      const rows = yield* sql<{
+        readonly thread_id: string;
+        readonly target_thread_id: string;
+        readonly snoozed_at: string | null;
+      }>`
+        SELECT thread_id,
+          json_extract(payload_json, '$.snoozedUntilThreadId') AS target_thread_id,
+          json_extract(payload_json, '$.snoozedAt') AS snoozed_at
+        FROM orchestration_v2_projection_threads
+        WHERE deleted_at IS NULL
+          AND json_valid(payload_json)
+          AND json_extract(payload_json, '$.snoozedUntilThreadId') IS NOT NULL
+      `;
+      return rows.map((row) => ({
+        threadId: ThreadId.make(row.thread_id),
+        targetThreadId: ThreadId.make(row.target_thread_id),
+        snoozedAt: row.snoozed_at,
+      }));
+    }).pipe(
+      Effect.mapError(shellSnapshotReadError),
+      Effect.withSpan("ProjectionStore.listSnoozedUntilThreads"),
+    );
+
     const listOlderSettledThreads: ProjectionStoreV2Shape["listOlderSettledThreads"] = Effect.fn(
       "ProjectionStore.listOlderSettledThreads",
     )(function* ({ before, projectIds, limit }) {
@@ -12247,6 +12284,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getThreadShell: readOnReader(getThreadShell),
       hasProviderThread: readOnReader(hasProviderThread),
       findGuestShareThreadId: readOnReader(findGuestShareThreadId),
+      listSnoozedUntilThreads: listSnoozedUntilThreads.pipe(NodeSqliteClient.readOnly),
       getThread: readOnReader(getThread),
       findThread: readOnReader(findThread),
       getSettlementCandidates: readOnReader(getSettlementCandidates),

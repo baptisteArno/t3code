@@ -14207,5 +14207,13 @@
     ["minutes"],
     " min suivant votre message (fenêtre de réponse rapide). Les exécutions longues, les échecs et les demandes d'invités restent silencieux."
   ],
+  "a7e9f12c736d0afd": "Reporter jusqu’à la clôture d’un fil",
+  "588c9b03bdfaf84b": "Aucun fil ouvert à attendre",
+  "85a17cde72001fb2": "Essayez un autre titre.",
+  "245d2b7349957a97": "Seuls les fils encore ouverts sur cette machine, ou sur une machine qui lui est liée, peuvent réveiller celui-ci.",
+  "71c7e356f0d4f683": ["Reporté jusqu’à la clôture de « ", ["title"], " »"],
+  "3b267581d137f675": "Jusqu’à la clôture d’un fil…",
+  "ba400c7c3881af91": "un fil",
+  "71cda472ec78c885": "Reporté jusqu’à la clôture d’un autre fil",
   "1cb25be99bf1762f": "Envoyer et passer au fil suivant"
 }

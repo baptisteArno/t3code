@@ -23461,5 +23461,14 @@
   "f238d91a88839ac7": "Réinitialiser « Seulement quand un fil a besoin de vous »",
   "bc343dee852a15e5": "Un fil qui répond dans ce nombre de minutes après votre message a besoin de vous maintenant, comme un fil qui attend votre réponse ou votre approbation. « Plus anciens d'abord » le remonte ; « Seulement quand un fil a besoin de vous » alerte. 0 désactive cela.",
   "9b4f4c60756ba95f": "notification filtre silencieux réponse rapide saisie approbation besoin de vous maintenant",
-  "ad21fe61f8994151": ["a attendu ", ["duration"]]
+  "ad21fe61f8994151": ["a attendu ", ["duration"]],
+  "ba400c7c3881af91": "un fil",
+  "35a5b63121bdd540": "Reporter jusqu’à la clôture de quel fil ?",
+  "db44f0170dad60e5": "Aucun fil ouvert à attendre.",
+  "0a4c5962ccbaeecf": "Reporter jusqu’à la clôture d’un fil",
+  "3b267581d137f675": "Jusqu’à la clôture d’un fil…",
+  "c81509f352a9c95d": "Jusqu’à la clôture d’un fil…",
+  "71c7e356f0d4f683": ["Reporté jusqu’à la clôture de « ", ["title"], " »"],
+  "ae1659611f4e4f74": "Reporter jusqu’à sa clôture",
+  "71cda472ec78c885": "Reporté jusqu’à la clôture d’un autre fil"
 }

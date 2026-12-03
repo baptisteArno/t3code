@@ -119,6 +119,8 @@ Enable **Settings → Labs → Boring sidebar (group by project)** on web, deskt
 
 Customize presets in **Settings → Threads → Snooze options** (durations like `3 hours` or times like `9:00 PM tomorrow`), or pick **Snooze → Custom…** for an exact date/time or duration. **Snooze → Indefinitely** keeps a thread snoozed until you wake it (it still wakes early on approvals, questions, errors, or new messages). Choose **Wake thread** to bring a thread back early.
 
+To snooze a thread until another one is done, pick **Snooze → Until a thread settles…** and search for that thread. On web/desktop you can also drag a row's snooze icon onto the other thread. The snoozed thread wakes when the other one is settled, archived, or deleted. You can wait on an open thread on the same machine, or on a machine it is [linked](remote-access.md#link-another-environment) to. A thread on a linked machine is checked about once a minute, so the wake can lag by that much, and it waits while that machine is unreachable. If the link is removed, the snoozed thread wakes.
+
 ## Link a pull request
 
 The server automatically links open PRs matching an unsettled thread's branch. On web/desktop, right-click any PR link in a thread and choose **Link to thread** or **Unlink from thread** to override it. Linked PRs participate in auto-settlement.
