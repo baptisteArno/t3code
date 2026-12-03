@@ -1,11 +1,14 @@
 // oxlint-disable effecttsgo/global-date -- UI snooze presets use local calendar boundaries and Intl labels.
 import * as DateTime from "effect/DateTime";
 import {
-  DEFAULT_SNOOZE_PRESETS,
   INDEFINITE_SNOOZE_UNTIL,
-  type SnoozePresetSetting,
-} from "@t3tools/contracts/settings";
+  type ExecutionEnvironmentCapabilities,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { DEFAULT_SNOOZE_PRESETS, type SnoozePresetSetting } from "@t3tools/contracts/settings";
 
+import { scopeThreadRef } from "../environment/scoped.ts";
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -212,6 +215,35 @@ const WEEKDAY_INDEX = {
   friday: 5,
   saturday: 6,
 } as const;
+
+/**
+ * The environments whose open threads a thread in `environmentId` may snooze until: its own, and
+ * `linked` (those it links to) once its server can watch a thread there. Empty when it cannot.
+ */
+export function snoozeTargetEnvironmentIds(
+  environmentId: EnvironmentId,
+  capabilities: ExecutionEnvironmentCapabilities | undefined,
+  linked: Iterable<EnvironmentId>,
+): ReadonlySet<EnvironmentId> {
+  if (capabilities?.threadSnoozeUntilThread !== true) return new Set();
+  return new Set([
+    environmentId,
+    ...(capabilities.threadSnoozeUntilLinkedThread === true ? linked : []),
+  ]);
+}
+
+/** The thread a snoozed thread waits on, in the environment it lives in. */
+export const snoozeTargetRef = (thread: {
+  readonly environmentId: EnvironmentId;
+  readonly snoozedUntilThreadId?: ThreadId | null | undefined;
+  readonly snoozedUntilEnvironmentId?: EnvironmentId | null | undefined;
+}) =>
+  thread.snoozedUntilThreadId == null
+    ? null
+    : scopeThreadRef(
+        thread.snoozedUntilEnvironmentId ?? thread.environmentId,
+        thread.snoozedUntilThreadId,
+      );
 
 export function isIndefiniteSnooze(snoozedUntil: string): boolean {
   return Date.parse(snoozedUntil) >= Date.parse(INDEFINITE_SNOOZE_UNTIL);

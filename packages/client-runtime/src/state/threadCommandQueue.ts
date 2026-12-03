@@ -21,7 +21,12 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import * as EnvironmentRegistry from "../connection/registry.ts";
-import { settleThread, snoozeThread, withCommandDispatch } from "../operations/commands.ts";
+import {
+  settleThread,
+  snoozeTargetFields,
+  snoozeThread,
+  withCommandDispatch,
+} from "../operations/commands.ts";
 import type {
   PendingThreadTriage,
   PendingThreadTriages,
@@ -271,7 +276,12 @@ const make = Effect.gen(function* () {
           ? [ThreadShellUpdates.settle, settleThread({ threadId, commandId })]
           : [
               ThreadShellUpdates.snooze(action),
-              snoozeThread({ threadId, commandId, snoozedUntil: action.snoozedUntil }),
+              snoozeThread({
+                threadId,
+                commandId,
+                snoozedUntil: action.snoozedUntil,
+                ...snoozeTargetFields(action),
+              }),
             ];
       return optimistic(
         thread,
