@@ -22,6 +22,7 @@ import {
   type ScopedThreadRef,
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   PREVIEW_ZOOM_LEVELS,
+  SERVER_DESKTOP_BROWSER_PROFILE,
   type PreviewAdjustInput,
 } from "@t3tools/contracts";
 import {
@@ -138,6 +139,7 @@ function previewProfileName(
   profileId: string,
   resolve: MessageResolver,
 ): string {
+  if (profileId === SERVER_DESKTOP_BROWSER_PROFILE.id) return SERVER_DESKTOP_BROWSER_PROFILE.name;
   return (
     profiles.find((profile) => profile.id === profileId)?.name ?? resolve(msg("Removed profile"))
   );

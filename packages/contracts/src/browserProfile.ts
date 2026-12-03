@@ -27,6 +27,11 @@ export type BrowserProfile = typeof BrowserProfile.Type;
 
 export const DEFAULT_BROWSER_PROFILE_ID: BrowserProfileId = "default";
 export const INCOGNITO_BROWSER_PROFILE_ID: BrowserProfileId = "incognito";
+export const SERVER_DESKTOP_BROWSER_PROFILE: BrowserProfile = {
+  id: "desktop-chrome",
+  name: "Desktop Chrome",
+  kind: "persistent",
+};
 
 export const BUILT_IN_BROWSER_PROFILES: ReadonlyArray<BrowserProfile> = [
   { id: DEFAULT_BROWSER_PROFILE_ID, name: "Default", kind: "persistent" },

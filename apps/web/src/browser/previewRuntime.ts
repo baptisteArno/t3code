@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   allowsPreviewTunnel,
+  SERVER_DESKTOP_BROWSER_PROFILE,
   type EnvironmentId,
   type PreviewRuntime,
   type PreviewSessionSnapshot,
@@ -48,10 +49,15 @@ export function alternatePreviewRuntime(
   primaryEnvironmentId: EnvironmentId | null,
   serverBrowser: boolean,
   desktopLoadsLoopback: boolean,
-  snapshot: Pick<PreviewSessionSnapshot, "runtime"> | null | undefined,
+  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "profileId"> | null | undefined,
 ): PreviewRuntime | null {
   if (!snapshot || !serverBrowser || !isPreviewSupportedInRuntime()) return null;
-  if (environmentId === primaryEnvironmentId) return null;
+  if (
+    environmentId === primaryEnvironmentId ||
+    snapshot.profileId === SERVER_DESKTOP_BROWSER_PROFILE.id
+  ) {
+    return null;
+  }
   if (snapshot.runtime === "server") return desktopLoadsLoopback ? "desktop" : null;
   return "server";
 }
@@ -72,12 +78,13 @@ export function usePreviewAvailable(environmentId: EnvironmentId | null): boolea
 export function rendersServerTabNatively(
   environmentId: EnvironmentId,
   primaryEnvironmentId: EnvironmentId | null,
-  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless"> | null | undefined,
+  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless" | "profileId"> | null | undefined,
 ): boolean {
   return (
     isElectron &&
     snapshot?.runtime === "server" &&
     !snapshot.headless &&
+    snapshot.profileId !== SERVER_DESKTOP_BROWSER_PROFILE.id &&
     primaryEnvironmentId !== null &&
     environmentId === primaryEnvironmentId
   );
@@ -85,7 +92,7 @@ export function rendersServerTabNatively(
 
 export function useRendersServerTabNatively(
   environmentId: EnvironmentId,
-  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless"> | null | undefined,
+  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless" | "profileId"> | null | undefined,
 ): boolean {
   return rendersServerTabNatively(environmentId, useAtomValue(primaryEnvironmentIdAtom), snapshot);
 }
