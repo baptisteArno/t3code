@@ -548,6 +548,18 @@ export function sidebarThreadKeyAtY(list: HTMLElement, y: number): string | null
   return key;
 }
 
+/** The visible thread row under the point, or null anywhere else. */
+export function sidebarThreadKeyAt(list: HTMLElement, point: { x: number; y: number }) {
+  const contains = (rect: DOMRect) =>
+    point.x >= rect.left && point.x < rect.right && point.y >= rect.top && point.y < rect.bottom;
+  const viewport = list.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+  if (viewport && !contains(viewport)) return null;
+  for (const row of list.querySelectorAll<HTMLElement>("li[data-thread-item]")) {
+    if (contains(row.getBoundingClientRect())) return row.dataset.threadItem ?? null;
+  }
+  return null;
+}
+
 export function resolveSidebarReorderableThreadKeys(input: {
   readonly threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId" | "id">>;
   readonly serverConfigs: ReadonlyMap<EnvironmentId, Pick<EnvironmentServerConfig, "environment">>;

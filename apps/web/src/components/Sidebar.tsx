@@ -1,9 +1,15 @@
+import { snoozeTargetOf } from "@t3tools/client-runtime/operations";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
+import {
+  canSnoozeUntilThread,
+  INDEFINITE_SNOOZE_UNTIL,
+  type EnvironmentId,
+  type ScopedProjectRef,
+} from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
   dropThreadContext,
@@ -169,6 +175,7 @@ import {
   usePrimaryEnvironmentId,
 } from "../state/environments";
 import {
+  readEnvironmentSupportsSnoozeUntilThread,
   readThreadShell,
   useAllEnvironmentProjectSnapshotsReady,
   useDelegatedUnderParent,
@@ -177,6 +184,8 @@ import {
   useQuietThreadShells,
   readEnvironmentThreadGroupsEnabled,
 } from "../state/entities";
+import { environmentIdsKey } from "../state/environmentAtomList";
+import { snoozeTargetEnvironmentListAtom } from "../state/snoozeTargets";
 import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects } from "../state/projects";
@@ -238,6 +247,7 @@ import {
   resolveScopedNewThreadProjectRef,
   shouldNavigateAfterThreadPark,
   sidebarListItemId,
+  sidebarThreadKeyAt,
   sidebarThreadKeyAtY,
   useSnoozeWakeClock,
   threadShortcutContext,
@@ -257,9 +267,10 @@ import { createSidebarListMotion } from "./Sidebar.motion";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
 import {
   pickSnoozePreset,
+  requestSnoozeUntilThread,
   resolveSnoozePresets,
   snoozeWakeLabel,
-  type SnoozePreset,
+  type SnoozeChoice,
 } from "./Sidebar.snooze";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
@@ -869,6 +880,10 @@ function useSidebarLookups() {
   const projects = useProjects();
   const environments = useEnvironmentIdentities();
   const serverConfigs = useServerConfigs();
+  const snoozeTargetSourceIds = [...serverConfigs.keys()];
+  const snoozeTargetLists = useAtomValue(
+    snoozeTargetEnvironmentListAtom(environmentIdsKey(snoozeTargetSourceIds)),
+  );
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const projectGroups = useSidebarProjectGroups();
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
@@ -915,9 +930,13 @@ function useSidebarLookups() {
       label: project.displayName,
     })),
   ];
+  const snoozeTargetsByEnvironment = new Map(
+    snoozeTargetSourceIds.map((id, index) => [id, snoozeTargetLists[index]] as const),
+  );
   return {
     projects,
     serverConfigs,
+    snoozeTargetsByEnvironment,
     projectGroups,
     environmentLabelById,
     providerEntriesByEnvironment,
@@ -992,6 +1011,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const {
     projects,
     serverConfigs,
+    snoozeTargetsByEnvironment,
     projectGroups,
     environmentLabelById,
     providerEntriesByEnvironment,
@@ -1161,6 +1181,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [actionSweep, setActionSweep] = useState<{
     action: SidebarSweepAction;
     keys: ReadonlySet<string>;
+  } | null>(null);
+  const [snoozeDrag, setSnoozeDrag] = useState<{
+    readonly originKey: string;
+    readonly targetKey: string | null;
   } | null>(null);
   const snoozingThreadKeysRef = useRef(new Set<string>());
   const removeFromSelection = useThreadSelectionStore((s) => s.removeFromSelection);
@@ -2734,7 +2758,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const performSnooze = async (
     threadRef: ScopedThreadRef,
-    preset: Pick<SnoozePreset, "snoozedUntil">,
+    preset: SnoozeChoice,
     opts: { coSnoozingKeys?: ReadonlySet<string> } = {},
   ) => {
     const threadKey = scopedThreadKey(threadRef);
@@ -2744,7 +2768,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     snoozingThreadKeysRef.current.add(threadKey);
     const navigateAfterSnooze = planForwardNavigation(threadRef, opts.coSnoozingKeys);
     if (navigateAfterSnooze) departRouteThread(threadKey);
-    const result = await snoozeThread(threadRef, preset.snoozedUntil);
+    const result = await snoozeThread(threadRef, preset);
     snoozingThreadKeysRef.current.delete(threadKey);
     if (result._tag === "Failure") {
       stayOnRouteThread(threadKey);
@@ -2770,7 +2794,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const attemptSnooze = useStableCallback(
     (
       threadRef: ScopedThreadRef,
-      preset: Pick<SnoozePreset, "snoozedUntil">,
+      preset: SnoozeChoice,
       opts: { coSnoozingKeys?: ReadonlySet<string> } = {},
     ) => {
       void (async () => {
@@ -2788,10 +2812,59 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       })();
     },
   );
+  const startSnoozeDrag = useStableCallback((threadRef: ScopedThreadRef, event: PointerEvent) => {
+    const originKey = scopedThreadKey(threadRef);
+    const targetAt = (point: { x: number; y: number }) => {
+      const key = threadListRef.current && sidebarThreadKeyAt(threadListRef.current, point);
+      const target = key === null ? undefined : threadByKeyRef.current.get(key);
+      return target !== undefined &&
+        snoozeTargetsByEnvironment.get(threadRef.environmentId)?.has(target.environmentId) ===
+          true &&
+        canSnoozeUntilThread({ id: threadRef.threadId }, target)
+        ? target
+        : null;
+    };
+    let targetKey: string | null = null;
+    dragSensorRef.current = new SidebarPointerSensor({
+      active: originKey,
+      event,
+      options: {
+        distance: SIDEBAR_DRAG_DISTANCE,
+        onAttach: () => {},
+        onFinish: () => {
+          dragSensorRef.current = null;
+          setSnoozeDrag(null);
+        },
+        // The release point decides, since the list can scroll under a still pointer.
+        onDrop: (point) => {
+          const target = targetAt(point);
+          if (target !== null) {
+            attemptSnooze(threadRef, {
+              snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+              ...snoozeTargetOf(threadRef, scopeThreadRef(target.environmentId, target.id)),
+            });
+          }
+          return true;
+        },
+      },
+      onPending: () => {},
+      onStart: () => setSnoozeDrag({ originKey, targetKey: null }),
+      onMove: (point) => {
+        const target = targetAt(point);
+        const next = target === null ? null : threadShellKey(target);
+        if (next === targetKey) return;
+        targetKey = next;
+        setSnoozeDrag({ originKey, targetKey: next });
+      },
+      onEnd: () => {},
+      onCancel: () => {},
+      onAbort: () => {},
+    });
+  });
 
   const snoozeThreads = async (
     selectedThreads: readonly EnvironmentThreadShell[],
-    preset: Pick<SnoozePreset, "snoozedUntil">,
+    preset: SnoozeChoice,
   ) => {
     if (!checkThreadOperations(selectedThreads, true)) return;
     const coSnoozingKeys = new Set(selectedThreads.map(threadShellKey));
@@ -3180,7 +3253,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           null;
         const configLoaded = serverConfigs.has(thread.environmentId);
         const supportsAutoSettleOptOut =
-          serverConfigs.get(thread.environmentId)?.environment.capabilities
+          serverConfigs.get(thread.environmentId)?.environment?.capabilities
             .threadAutoSettleOptOut === true;
         const isRegeneratingTitle = thread.titleRegeneration != null;
         const isSettled = settledThreadKeysRef.current.has(threadKey);
@@ -3242,6 +3315,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,
                 snooze: configLoaded,
+                snoozeUntilThread: readEnvironmentSupportsSnoozeUntilThread(thread.environmentId),
                 pinning: configLoaded,
                 titleRegeneration: configLoaded,
               },
@@ -3261,12 +3335,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           const preset =
             clicked.value === "snooze:custom"
               ? await requestCustomSnooze()
-              : pickSnoozePreset(
-                  snoozePresets,
-                  clicked.value.slice("snooze:".length),
-                  timestampFormat,
-                  thread.environmentId,
-                );
+              : clicked.value === "snooze:thread"
+                ? await requestSnoozeUntilThread(threadRef)
+                : pickSnoozePreset(
+                    snoozePresets,
+                    clicked.value.slice("snooze:".length),
+                    timestampFormat,
+                    thread.environmentId,
+                  );
           if (preset) attemptSnooze(threadRef, preset);
           return;
         }
@@ -4028,7 +4104,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   className={cn(
                     "relative flex flex-col gap-px",
                     sidebarListItems.length > 0 && "flex-1",
-                    actionSweep !== null && "**:pointer-events-none",
+                    (actionSweep !== null || snoozeDrag !== null) && "**:pointer-events-none",
                     // Projected rows (two boundary labels, two hints) extend the scroll range; a range that
                     // shrinks as the target changes clamps scrollTop and flips the target under a still pointer.
                     dragState !== null &&
@@ -4112,16 +4188,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             dragState?.activeKey === threadKey && dragTargetSection === "pinned"
                           }
                           sweepAction={actionSweep?.keys.has(threadKey) ? actionSweep.action : null}
+                          snoozeDragRole={
+                            snoozeDrag?.originKey === threadKey
+                              ? "source"
+                              : snoozeDrag?.targetKey === threadKey
+                                ? "target"
+                                : null
+                          }
                           snoozeWakeLabelText={
                             section === "snoozed" &&
                             !outline?.sharedWakeAt &&
-                            thread.snoozedUntil != null
-                              ? snoozeWakeLabel(
-                                  thread.snoozedUntil,
-                                  { now: new Date().toISOString() },
-                                  messages,
-                                )
-                              : null
+                            thread.snoozedUntilThreadId != null
+                              ? gt`a thread`
+                              : section === "snoozed" &&
+                                  !outline?.sharedWakeAt &&
+                                  thread.snoozedUntil != null
+                                ? snoozeWakeLabel(
+                                    thread.snoozedUntil,
+                                    { now: new Date().toISOString() },
+                                    messages,
+                                  )
+                                : null
                           }
                           wokeAt={threadWokeAt(thread, { now: snoozeNow })}
                           isActive={routeRowThreadKey === threadKey}
@@ -4160,6 +4247,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           onContextMenu={handleThreadContextMenu}
                           onSettle={attemptSettleStable}
                           onActionSweepStart={startActionSweep}
+                          snoozeUntilThreadSupported={
+                            serverConfigs.get(thread.environmentId)?.environment?.capabilities
+                              .threadSnoozeUntilThread === true
+                          }
+                          onSnoozeDragStart={startSnoozeDrag}
                           onUnsettle={attemptUnsettle}
                           onSnooze={attemptSnooze}
                           onUnsnooze={attemptUnsnooze}
