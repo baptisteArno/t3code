@@ -102,7 +102,7 @@ export type PreviewStreamInput =
       readonly text?: string;
       readonly modifiers: number;
     }
-  | { readonly type: "text"; readonly text: string }
+  | { readonly type: "text" | "paste"; readonly text: string }
   | { readonly type: "resize"; readonly width: number; readonly height: number }
   | { readonly type: "navigate"; readonly url: string }
   | { readonly type: "history"; readonly delta: -1 | 1 }
