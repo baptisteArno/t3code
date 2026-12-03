@@ -23216,5 +23216,14 @@
   "f238d91a88839ac7": "„Nur wenn ein Thread dich braucht“ auf Standard zurücksetzen",
   "bc343dee852a15e5": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, braucht dich jetzt, wie einer, der auf deine Antwort oder Freigabe wartet. „Älteste zuerst“ hebt ihn nach oben; „Nur wenn ein Thread dich braucht“ benachrichtigt. 0 schaltet das ab.",
   "9b4f4c60756ba95f": "Benachrichtigung Filter leise Schnellantwort Eingabe Freigabe braucht dich jetzt stumm",
-  "ad21fe61f8994151": [["duration"], " gewartet"]
+  "ad21fe61f8994151": [["duration"], " gewartet"],
+  "ba400c7c3881af91": "einen Thread",
+  "35a5b63121bdd540": "Zurückstellen, bis welcher Thread erledigt ist?",
+  "db44f0170dad60e5": "Keine offenen Threads zum Warten.",
+  "0a4c5962ccbaeecf": "Zurückstellen, bis ein Thread erledigt ist",
+  "3b267581d137f675": "Bis ein Thread erledigt ist…",
+  "c81509f352a9c95d": "Bis ein Thread erledigt ist…",
+  "71c7e356f0d4f683": ["Zurückgestellt, bis „", ["title"], "“ erledigt ist"],
+  "ae1659611f4e4f74": "Zurückstellen, bis erledigt",
+  "71cda472ec78c885": "Zurückgestellt, bis ein anderer Thread erledigt ist"
 }

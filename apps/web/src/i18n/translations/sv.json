@@ -22990,5 +22990,14 @@
   "f238d91a88839ac7": "Återställ ”Bara när en tråd behöver dig” till standard",
   "bc343dee852a15e5": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. ”Äldst först” lyfter den; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det.",
   "9b4f4c60756ba95f": "avisering filter tyst snabbsvar inmatning godkännande behöver dig nu",
-  "ad21fe61f8994151": ["väntade i ", ["duration"]]
+  "ad21fe61f8994151": ["väntade i ", ["duration"]],
+  "ba400c7c3881af91": "en tråd",
+  "35a5b63121bdd540": "Snooza tills vilken tråd är klar?",
+  "db44f0170dad60e5": "Inga öppna trådar att vänta på.",
+  "0a4c5962ccbaeecf": "Snooza tills en tråd är klar",
+  "3b267581d137f675": "Tills en tråd är klar…",
+  "c81509f352a9c95d": "Tills en tråd är klar…",
+  "71c7e356f0d4f683": ["Snoozad tills ”", ["title"], "” är klar"],
+  "ae1659611f4e4f74": "Snooza tills klar",
+  "71cda472ec78c885": "Snoozad tills en annan tråd är klar"
 }

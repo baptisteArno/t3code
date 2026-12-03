@@ -22855,5 +22855,14 @@
   "f238d91a88839ac7": "Reset only when a thread needs you to default",
   "bc343dee852a15e5": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. Oldest first lifts it; Only when a thread needs you alerts. 0 turns this off.",
   "9b4f4c60756ba95f": "notification filter quiet quick reply input approval needs you now silent",
-  "ad21fe61f8994151": ["waited ", ["duration"]]
+  "ad21fe61f8994151": ["waited ", ["duration"]],
+  "ba400c7c3881af91": "a thread",
+  "35a5b63121bdd540": "Snooze until which thread settles?",
+  "db44f0170dad60e5": "No open threads to wait on.",
+  "0a4c5962ccbaeecf": "Snooze until a thread settles",
+  "3b267581d137f675": "Until a thread settles…",
+  "c81509f352a9c95d": "Until a thread settles…",
+  "71c7e356f0d4f683": ["Snoozed until “", ["title"], "” settles"],
+  "ae1659611f4e4f74": "Snooze until settled",
+  "71cda472ec78c885": "Snoozed until another thread settles"
 }

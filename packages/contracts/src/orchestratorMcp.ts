@@ -420,6 +420,10 @@ export const OrchestratorMcpThreadListItem = Schema.Struct({
   settledAt: Schema.NullOr(IsoDateTime),
   snoozed: Schema.Boolean,
   snoozedUntil: Schema.NullOr(IsoDateTime),
+  /** Set while snoozed until this thread settles, is archived or is deleted; `snoozedUntil` is then null. */
+  snoozedUntilThreadId: Schema.optional(ThreadId),
+  /** The linked environment `snoozedUntilThreadId` lives in; absent when it is this one. */
+  snoozedUntilEnvironmentId: Schema.optional(EnvironmentId),
   /** Absent from linked environments that predate it. */
   pinned: Schema.optional(Schema.Boolean),
   group: Schema.optional(ThreadGroup),
@@ -498,6 +502,10 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   settledAt: Schema.NullOr(IsoDateTime),
   snoozed: Schema.Boolean,
   snoozedUntil: Schema.NullOr(IsoDateTime),
+  /** Set while snoozed until this thread settles, is archived or is deleted; `snoozedUntil` is then null. */
+  snoozedUntilThreadId: Schema.optional(ThreadId),
+  /** The linked environment `snoozedUntilThreadId` lives in; absent when it is this one. */
+  snoozedUntilEnvironmentId: Schema.optional(EnvironmentId),
   /** Absent from linked environments that predate it. */
   pinned: Schema.optional(Schema.Boolean),
   group: Schema.optional(ThreadGroup),
