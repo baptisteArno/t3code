@@ -26,6 +26,7 @@ import { resolveServerSelfUpdateCapability } from "../cloud/selfUpdate.ts";
 import { resolveServiceLauncherMode } from "../cloud/serviceLauncherClient.ts";
 import * as ServerConfig from "../config.ts";
 import { databaseMigrationHead } from "../persistence/databaseMigrationHead.ts";
+import { sharedBrowserViewerUrl } from "../preview/PreviewBrowserHost.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { isSpeechPlatformSupported } from "../speech/platform.ts";
@@ -191,6 +192,7 @@ export const make = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const identity = yield* ServerEnvironmentIdentity;
   const hostPlatform = yield* HostProcess.Platform;
+  const hostEnv = yield* HostProcess.Environment;
   const hostArchitecture = yield* HostProcess.Architecture;
   const hostLibc = hostPlatform === "linux" ? yield* HostProcess.LinuxLibc : undefined;
   const environmentId = yield* identity.getEnvironmentId;
@@ -309,6 +311,7 @@ export const make = Effect.gen(function* () {
         ? { desktopAppUpdate: true, desktopAppChannelSwitch: true, desktopAppUpdateOffer: true }
         : {}),
       serverBrowser: true,
+      ...(sharedBrowserViewerUrl(hostEnv) ? { serverSharedBrowser: true } : {}),
       peerLinks: true,
       threadGroups: true,
       mcpModeLimitHeader: true,
