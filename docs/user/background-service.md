@@ -77,3 +77,5 @@ t3 doctor --fix    # Non-interactive recommended repairs
 
 - Needs free disk space of ~2× active data size (in `TMPDIR`/`/var/tmp` and beside the database). Large databases can take over an hour.
 - `t3 doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and threads exist in the current database (`--fix` never deletes it automatically).
+
+On Linux, **Machine overloaded** measures how long agents wait for CPU time when the host reports that separately. Other work on the host can keep the CPU busy without triggering a warning.
