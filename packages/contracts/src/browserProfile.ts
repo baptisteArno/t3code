@@ -27,6 +27,15 @@ export type BrowserProfile = typeof BrowserProfile.Type;
 
 export const DEFAULT_BROWSER_PROFILE_ID: BrowserProfileId = "default";
 export const INCOGNITO_BROWSER_PROFILE_ID: BrowserProfileId = "incognito";
+export const SERVER_SHARED_BROWSER_PROFILE: BrowserProfile = {
+  id: "shared-chrome",
+  name: "Shared Chrome",
+  kind: "persistent",
+};
+
+export function isServerHostedBrowserProfile(id: string | undefined): boolean {
+  return id === SERVER_SHARED_BROWSER_PROFILE.id;
+}
 
 export const BUILT_IN_BROWSER_PROFILES: ReadonlyArray<BrowserProfile> = [
   { id: DEFAULT_BROWSER_PROFILE_ID, name: "Default", kind: "persistent" },
