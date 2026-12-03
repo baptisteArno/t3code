@@ -12857,5 +12857,13 @@
     "Avisar só de uma thread que aguarda sua resposta, aprovação ou plano, ou de uma que respondeu até ",
     ["minutes"],
     " min depois da sua mensagem (janela de resposta rápida). Execuções longas, falhas e pedidos de convidados ficam em silêncio."
-  ]
+  ],
+  "a7e9f12c736d0afd": "Adiar até uma thread ser concluída",
+  "588c9b03bdfaf84b": "Nenhuma thread aberta para aguardar",
+  "85a17cde72001fb2": "Tente outro título.",
+  "fac6577c07ab6ad1": "Só threads ainda abertas nesta máquina podem despertar esta.",
+  "71c7e356f0d4f683": ["Adiada até “", ["title"], "” ser concluída"],
+  "3b267581d137f675": "Até uma thread ser concluída…",
+  "ba400c7c3881af91": "uma thread",
+  "71cda472ec78c885": "Adiada até outra thread ser concluída"
 }

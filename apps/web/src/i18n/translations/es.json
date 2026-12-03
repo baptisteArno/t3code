@@ -22339,5 +22339,14 @@
   "f238d91a88839ac7": "Restablecer «Solo cuando un hilo te necesita»",
   "bc343dee852a15e5": "Un hilo que responde en estos minutos tras tu mensaje te necesita ahora, como uno que espera tu respuesta o aprobación. «Más antiguos primero» lo sube; «Solo cuando un hilo te necesita» avisa. 0 lo desactiva.",
   "9b4f4c60756ba95f": "notificación filtro silencio respuesta rápida entrada aprobación te necesita ahora",
-  "ad21fe61f8994151": ["esperó ", ["duration"]]
+  "ad21fe61f8994151": ["esperó ", ["duration"]],
+  "ba400c7c3881af91": "un hilo",
+  "35a5b63121bdd540": "¿Posponer hasta que se resuelva qué hilo?",
+  "db44f0170dad60e5": "No hay hilos abiertos que esperar.",
+  "0a4c5962ccbaeecf": "Posponer hasta que se resuelva un hilo",
+  "3b267581d137f675": "Hasta que se resuelva un hilo…",
+  "c81509f352a9c95d": "Hasta que se resuelva un hilo…",
+  "71c7e356f0d4f683": ["Pospuesto hasta que se resuelva «", ["title"], "»"],
+  "ae1659611f4e4f74": "Posponer hasta que se resuelva",
+  "71cda472ec78c885": "Pospuesto hasta que se resuelva otro hilo"
 }

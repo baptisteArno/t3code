@@ -121,6 +121,8 @@ export interface ThreadActionMenuState {
     readonly settlement: boolean;
     readonly autoSettleOptOut: boolean;
     readonly snooze: boolean;
+    /** The environment wakes a snooze when another thread settles. */
+    readonly snoozeUntilThread: boolean;
     readonly pinning: boolean;
     readonly titleRegeneration: boolean;
   };
@@ -220,10 +222,20 @@ export function buildThreadActionMenuItems(
                     label: preset.label,
                     detail: preset.whenLabel,
                   })),
+                  ...(state.supports.snoozeUntilThread
+                    ? [
+                        {
+                          id: "snooze:thread" as const,
+                          label: resolve(msg("Until a thread settles…")),
+                          separatorBefore: state.snoozePresets.length > 0,
+                        },
+                      ]
+                    : []),
                   {
                     id: "snooze:custom" as const,
                     label: resolve(msg("Custom…")),
-                    separatorBefore: state.snoozePresets.length > 0,
+                    separatorBefore:
+                      state.snoozePresets.length > 0 && !state.supports.snoozeUntilThread,
                   },
                 ],
               },
