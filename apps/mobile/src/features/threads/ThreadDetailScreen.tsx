@@ -1,4 +1,5 @@
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { snoozeTargetRef } from "@t3tools/client-runtime/state/thread-settled";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import {
@@ -33,6 +34,7 @@ import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-v
 import {
   useChildThreadInputs,
   useEnvironmentServerConfig,
+  useQuietThreadShell,
   useThreadReportedModelSelection,
 } from "../../state/entities";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
@@ -940,6 +942,8 @@ function ThreadDetailBody(
   const configLoaded = props.serverConfig !== null;
   const snoozed = configLoaded && effectiveSnoozed(props.selectedThread, { now: lifecycleNow });
   const snoozedUntil = props.selectedThread.snoozedUntil;
+  const snoozeTargetId = props.selectedThread.snoozedUntilThreadId ?? null;
+  const snoozeTarget = useQuietThreadShell(snoozeTargetRef(props.selectedThread));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- arms a timer that refreshes the lifecycle clock when the thread's snooze expires
   useEffect(() => {
     if (!snoozed || snoozedUntil === null) return;
@@ -1083,8 +1087,12 @@ function ThreadDetailBody(
       key: "lifecycle",
       icon: settled && !lifecycleSnoozed ? "checkmark.circle" : "alarm",
       label: lifecycleSnoozed
-        ? (snoozeRemainingLabel(snoozedUntil, { now: lifecycleNow }, messages) ??
-          gt({ context: "thread state" })`Snoozed`)
+        ? snoozeTargetId !== null
+          ? snoozeTarget?.title
+            ? gt`Snoozed until “${{ title: snoozeTarget.title }}” settles`
+            : gt`Snoozed until another thread settles`
+          : (snoozeRemainingLabel(snoozedUntil, { now: lifecycleNow }, messages) ??
+            gt({ context: "thread state" })`Snoozed`)
         : settled
           ? gt({ context: "thread state" })`Settled`
           : gt`Woke from snooze`,

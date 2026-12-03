@@ -25,6 +25,7 @@ import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachine
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
+import { SnoozeUntilThreadDialogHost } from "../components/SnoozeUntilThreadDialog";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
 import { CaptainLinkDialogHost } from "../components/CaptainLinkDialog";
 import { ThreadWorkspaceDialogHost } from "../components/chat/ThreadWorkspaceDialog";
@@ -219,6 +220,7 @@ function RootRouteBranch() {
       <WorktreeLayoutApprovalDialogHost />
       <CustomSnoozeDialogHost />
       <ThreadGroupDialogHost />
+      <SnoozeUntilThreadDialogHost />
       <GuestShareDialogHost />
       <ThreadHandoffDialogHost />
       <ThreadWorkspaceDialogHost />

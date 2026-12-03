@@ -5,12 +5,12 @@ import {
   IsoDateTime,
   ThreadId,
   NodeId,
+  EnvironmentId,
   RunId,
   RunAttemptId,
   NonNegativeInt,
   PositiveInt,
   ProjectId,
-  EnvironmentId,
 } from "@t3tools/contracts/baseSchemas";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -56,7 +56,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
   description:
-    "Pin, snooze, settle, archive, or mark a thread unread. Omit `threadId` for this thread, `snoozedUntil` to never wake. This thread settles or archives at turn end; a failed turn or queued message cancels it.",
+    "Pin, snooze, settle, archive, or mark a thread unread. Omit `threadId` for this thread. Snooze indefinitely by default, until `snoozedUntil`, or use `snoozedUntilThreadId` to wake when that thread settles, is archived or is deleted, with `snoozedUntilEnvironmentId` when it is on a linked environment. This thread settles or archives at turn end; a failed turn or queued message cancels it.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -72,6 +72,8 @@ const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
       "mark_unread",
     ]),
     snoozedUntil: Schema.optional(IsoDateTime),
+    snoozedUntilThreadId: Schema.optional(ThreadId),
+    snoozedUntilEnvironmentId: Schema.optional(EnvironmentId),
   }),
   success: Schema.Union([
     OrchestrationV2DispatchCommandResult,

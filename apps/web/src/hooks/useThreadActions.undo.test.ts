@@ -283,7 +283,7 @@ describe("settle and snooze Undo", () => {
   it("wakes the thread from the snooze notice", async () => {
     const add = vi.spyOn(toastManager, "add").mockReturnValue("toast");
     const actions = useThreadActions();
-    await actions.snoozeThread(target, "2100-01-01T00:00:00.000Z");
+    await actions.snoozeThread(target, { snoozedUntil: "2100-01-01T00:00:00.000Z" });
     expect(useThreadUndoNotice.getState().notice).toMatchObject({ action: "Snoozed", count: 1 });
     expect(add).not.toHaveBeenCalled();
     await currentUndo()();
@@ -302,9 +302,9 @@ describe("Undo of a snooze that replaced an earlier wake time", () => {
     const awake = { ...target, threadId: ThreadId.make("awake") };
     const { snoozeThread } = useThreadActions();
     threadShell.snoozedUntil = earlierWake;
-    await snoozeThread(target, newWake);
+    await snoozeThread(target, { snoozedUntil: newWake });
     threadShell.snoozedUntil = null;
-    await snoozeThread(awake, newWake);
+    await snoozeThread(awake, { snoozedUntil: newWake });
     expect(useThreadUndoNotice.getState().notice).toMatchObject({ action: "Snoozed", count: 2 });
 
     commands.snooze.mockClear();
@@ -322,7 +322,7 @@ describe("Undo of a snooze that replaced an earlier wake time", () => {
   it("wakes the thread when the server says the earlier time has passed", async () => {
     const add = vi.spyOn(toastManager, "add").mockReturnValue("toast");
     threadShell.snoozedUntil = earlierWake;
-    await useThreadActions().snoozeThread(target, newWake);
+    await useThreadActions().snoozeThread(target, { snoozedUntil: newWake });
     commands.snooze.mockResolvedValueOnce(
       AsyncResult.failure(
         Cause.fail(

@@ -23,6 +23,7 @@ const baseState: ThreadActionMenuState = {
     settlement: true,
     autoSettleOptOut: true,
     snooze: true,
+    snoozeUntilThread: false,
     pinning: true,
     titleRegeneration: true,
   },
@@ -68,6 +69,21 @@ describe("buildThreadActionMenuItems", () => {
         items.find((item) => item.id === "snooze")?.children?.every((child) => child.disabled) ??
           true,
       ).toBe(true);
+    },
+  );
+
+  it.each([false, true])(
+    "offers waiting on a thread only where the server supports it (%s)",
+    (supported) => {
+      const snooze = buildThreadActionMenuItems({
+        ...baseState,
+        supports: { ...baseState.supports, snoozeUntilThread: supported },
+      }).find((item) => item.id === "snooze");
+      expect(snooze?.children?.map((child) => child.id)).toEqual(
+        supported
+          ? ["snooze:hour", "snooze:thread", "snooze:custom"]
+          : ["snooze:hour", "snooze:custom"],
+      );
     },
   );
 

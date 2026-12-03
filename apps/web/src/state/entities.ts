@@ -649,6 +649,13 @@ export function readEnvironmentCaptainsEnabled(environmentId: EnvironmentId): bo
   );
 }
 
+export function readEnvironmentSupportsSnoozeUntilThread(environmentId: EnvironmentId): boolean {
+  return (
+    appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.environment.capabilities
+      .threadSnoozeUntilThread === true
+  );
+}
+
 export function readEnvironmentThreadRefs(
   environmentId: EnvironmentId,
 ): ReadonlyArray<ScopedThreadRef> {

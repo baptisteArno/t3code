@@ -4,6 +4,7 @@ import {
   type ThreadGroupDestination,
   type ThreadGroupRow,
 } from "@t3tools/client-runtime/state/thread-groups";
+import { snoozeTargetOf, type SnoozeTarget } from "@t3tools/client-runtime/operations";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -22,6 +23,8 @@ import {
 import { RowPressable } from "../../components/ui/RowPressable";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
+import { pickSnoozeTargetThread } from "./SnoozeUntilThreadSheet";
+import { useQuietThreadShell } from "../../state/entities";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
 import {
@@ -51,9 +54,13 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+import { INDEFINITE_SNOOZE_UNTIL, type SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
-import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  canSnooze,
+  snoozeTargetRef,
+  type SnoozePreset,
+} from "@t3tools/client-runtime/state/thread-settled";
 import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
@@ -1540,7 +1547,11 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly onRenameThread: (thread: EnvironmentThreadShell) => void;
   readonly onRegenerateThreadTitle: (thread: EnvironmentThreadShell) => void;
   readonly onSettleThread: (thread: EnvironmentThreadShell) => Promise<boolean>;
-  readonly onSnoozeThread: (thread: EnvironmentThreadShell, snoozedUntil: string) => void;
+  readonly onSnoozeThread: (
+    thread: EnvironmentThreadShell,
+    snoozedUntil: string,
+    target?: SnoozeTarget,
+  ) => void;
   readonly onUnsnoozeThread: (thread: EnvironmentThreadShell) => void;
   readonly onUnsettleThread: (thread: EnvironmentThreadShell) => void;
   readonly onArchiveThread: (thread: EnvironmentThreadShell) => void;
@@ -1550,6 +1561,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly settlementSupported: boolean;
   readonly snoozeSupported: boolean;
   readonly snoozePresets: ReadonlyArray<SnoozePresetSetting> | undefined;
+  readonly snoozeUntilThreadSupported: boolean;
   readonly pinningSupported: boolean;
   readonly autoSettleOptOutSupported: boolean;
   readonly titleRegenerationSupported: boolean;
@@ -1705,7 +1717,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const pendingLabel = gt({ context: "thread waiting to sync with its environment" })`Pending`;
   const timeLabel = pendingSync ? pendingLabel : props.timeLabel;
-  const { snoozeWakeLabelText } = props;
+  // Read apart from the list, which leaves out filtered and hidden threads.
+  const snoozeTarget = useQuietThreadShell(snoozeTargetRef(thread));
+  const snoozeWakeLabelText = snoozeTarget?.title || props.snoozeWakeLabelText;
   const liveHostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
   const hostPressure = props.preview ? null : liveHostPressure;
   const firstIssue = thread.issues?.[0];
@@ -1883,9 +1897,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         title: preset.label,
         subtitle: preset.whenLabel,
       })),
+      ...(props.snoozeUntilThreadSupported
+        ? [{ id: "snooze:thread", title: gt`Until a thread settles…`, subtitle: "" }]
+        : []),
       { id: "snooze:custom", title: gt({ context: "custom snooze time" })`Custom…`, subtitle: "" },
     ],
-    [gt],
+    [gt, props.snoozeUntilThreadSupported],
   );
   const snoozePresetActions = useMemo(
     () => snoozeMenuItems(snoozePresets),
@@ -2332,6 +2349,16 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         setCustomSnoozeOpen(true);
         return;
       }
+      if (nativeEvent.event === "snooze:thread") {
+        void pickSnoozeTargetThread(navigation, {
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+        }).then((target) => {
+          if (target !== null)
+            onSnoozeThread(thread, INDEFINITE_SNOOZE_UNTIL, snoozeTargetOf(thread, target));
+        });
+        return;
+      }
       const snoozeSelection = resolveThreadListSnoozeMenuSelection({
         event: nativeEvent.event,
         displayedPresets,
@@ -2353,6 +2380,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       m,
       onNewThreadOnBranch,
       onStartMultiSelect,
+      onSnoozeThread,
       thread,
       navigation,
       handleArchive,
@@ -2950,7 +2978,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               statusNode
             )
           ) : !pendingSync && snoozedRow && snoozeWakeLabelText !== undefined ? (
-            <View className="flex-row items-center gap-1">
+            <View className="shrink flex-row items-center gap-1">
               <SymbolView
                 name="alarm"
                 size={12}
@@ -2962,8 +2990,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                 type="monochrome"
               />
               <Text
+                numberOfLines={1}
                 className={cn(
-                  "font-mono text-sm tabular-nums",
+                  "shrink text-sm",
+                  thread.snoozedUntilThreadId != null ? "max-w-40" : "font-mono tabular-nums",
                   selected
                     ? selectedThreadRowColors.mutedForegroundClassName
                     : "text-adaptive-sky-600-400",

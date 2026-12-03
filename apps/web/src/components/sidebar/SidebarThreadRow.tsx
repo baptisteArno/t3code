@@ -1,4 +1,5 @@
 import { formatModelSlugName } from "@t3tools/shared/model";
+import { snoozeTargetRef } from "@t3tools/client-runtime/state/thread-settled";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -151,9 +152,10 @@ import {
 } from "../ThreadStatusIndicators";
 import {
   pickSnoozePreset,
+  requestSnoozeUntilThread,
   resolveSnoozePresets,
   snoozeWakeLabel,
-  type SnoozePreset,
+  type SnoozeChoice,
 } from "../Sidebar.snooze";
 import { useQuietThreadShell } from "../../state/entities";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
@@ -517,13 +519,17 @@ function SnoozeMenuButton(props: {
   prepare: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSnooze: (preset: Pick<SnoozePreset, "snoozedUntil">) => void;
+  onSnooze: (preset: SnoozeChoice) => void;
   timestampFormat: TimestampFormat;
-  environmentId: EnvironmentId;
+  threadRef: ScopedThreadRef;
+  /** Set where the environment can snooze until a thread settles, which also adds that menu entry. */
+  onDragStart?: ((event: PointerEvent) => void) | undefined;
   /** Set while the thread shows Woke: the button turns into the Woke alarm and the menu leads with Dismiss. */
   onDismissWoke: (() => void) | null;
 }) {
-  const { open, onOpenChange, onSnooze, timestampFormat, environmentId, onDismissWoke } = props;
+  const { open, onOpenChange, onSnooze, timestampFormat, threadRef, onDragStart, onDismissWoke } =
+    props;
+  const { environmentId } = threadRef;
   const gt = useGT();
   const messages = useMessages();
   // Keep a native tab stop in every row. A reverse Tab or direct focus can
@@ -596,7 +602,22 @@ function SnoozeMenuButton(props: {
     : [];
   return (
     <Menu open={open} onOpenChange={onOpenChange}>
-      {trigger}
+      {/* Claims the press before the row's sorting and the menu's mousedown open: a drag picks
+          the thread to wait on, and a plain click still opens the menu. */}
+      <span
+        className="contents"
+        onPointerDownCapture={
+          onDragStart &&
+          ((event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            event.stopPropagation();
+            event.preventDefault();
+            onDragStart(event.nativeEvent);
+          })
+        }
+      >
+        {trigger}
+      </span>
       <MenuPopup side="bottom" align="end">
         {onDismissWoke ? (
           <>
@@ -631,6 +652,17 @@ function SnoozeMenuButton(props: {
           </MenuItem>
         ))}
         {presets.length > 0 ? <MenuSeparator /> : null}
+        {onDragStart ? (
+          <MenuItem
+            onClick={async (event) => {
+              event.stopPropagation();
+              const choice = await requestSnoozeUntilThread(threadRef);
+              if (choice) onSnooze(choice);
+            }}
+          >
+            <T>Until a thread settles…</T>
+          </MenuItem>
+        ) : null}
         <MenuItem
           onClick={async (event) => {
             event.stopPropagation();
@@ -967,6 +999,8 @@ type SidebarThreadRowProps = {
   dropVerb: SidebarDropVerb | null;
   dragOverPinned: boolean;
   sweepAction: SidebarSweepAction | null;
+  /** While a snooze is dragged from one row onto another: which end of it this row is. */
+  snoozeDragRole: "source" | "target" | null;
   snoozedUntil: string | null;
   wokeAt: string | null;
   isActive: boolean;
@@ -1005,8 +1039,11 @@ type SidebarThreadRowProps = {
     action: SidebarSweepAction,
     event: PointerEvent,
   ) => void;
+  snoozeUntilThreadSupported: boolean;
+  /** Starts dragging the snooze button onto the thread the snooze lasts until. */
+  onSnoozeDragStart: (threadRef: ScopedThreadRef, event: PointerEvent) => void;
   onUnsettle: (threadRef: ScopedThreadRef) => void;
-  onSnooze: (threadRef: ScopedThreadRef, preset: Pick<SnoozePreset, "snoozedUntil">) => void;
+  onSnooze: (threadRef: ScopedThreadRef, preset: SnoozeChoice) => void;
   onUnsnooze: (threadRef: ScopedThreadRef) => void;
   onUnpin: (threadRef: ScopedThreadRef) => void;
   onAcknowledgeWoke: (threadRef: ScopedThreadRef, visitedAt: string) => void;
@@ -1139,6 +1176,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const layout = isCaptainCard ? CAPTAIN_CARD_LAYOUT : props.layout;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
+  // Read apart from the list, which leaves out filtered, collapsed and hidden threads.
+  const snoozeTarget = useQuietThreadShell(snoozeTargetRef(thread));
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
     thread.environmentId,
@@ -1369,6 +1408,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     event.stopPropagation();
     onSettle(threadRef);
   };
+  const handleSnoozeDragStart = props.snoozeUntilThreadSupported
+    ? (event: PointerEvent) => props.onSnoozeDragStart(threadRef, event)
+    : undefined;
   const handleActionPointerDown = (event: ReactPointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return;
     event.stopPropagation();
@@ -1389,7 +1431,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     event.stopPropagation();
     onUnpin(threadRef);
   };
-  const handleSnoozePreset = (preset: Pick<SnoozePreset, "snoozedUntil">) => {
+  const handleSnoozePreset = (preset: SnoozeChoice) => {
     onSnooze(threadRef, preset);
   };
   // Defer each menu root until the first interaction with its row. Keep it
@@ -1458,7 +1500,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
     props.isActive
       ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
-      : isSelected || props.sweepAction !== null
+      : isSelected || props.sweepAction !== null || props.snoozeDragRole !== null
         ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
         : hasUnsentDraft
           ? cn(draftSurfaceClassName, "text-sidebar-foreground")
@@ -1506,13 +1548,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     : props.sweepAction === "unsnooze"
       ? "wake"
       : props.sweepAction;
+  const showsDestination = props.sweepAction !== null || props.snoozeDragRole === "target";
   const dragDestination =
-    destinationVerb !== null ? (
+    destinationVerb !== null || props.snoozeDragRole === "target" ? (
       <span
         role="status"
         className="pointer-events-none ml-auto inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 text-2xs font-medium text-primary"
       >
-        {dropVerbBadge[destinationVerb]}
+        {destinationVerb !== null ? (
+          dropVerbBadge[destinationVerb]
+        ) : (
+          <>
+            <AlarmClockIcon aria-hidden className="size-3" />
+            <T>Snooze until settled</T>
+          </>
+        )}
       </span>
     ) : null;
 
@@ -2230,7 +2280,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 className={cn(
                   "relative flex h-6 shrink-0 items-center justify-end",
                   outline ? "-ml-2.5 *:not-empty:ml-2.5" : "ml-auto min-w-8",
-                  props.sweepAction !== null && "hidden",
+                  showsDestination && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
               >
@@ -2252,10 +2302,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       <PendingSyncLabel />
                     </span>
                   ) : variantAction === "unsnooze" && props.snoozedUntil !== null ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-info-foreground tabular-nums">
+                    <span className="inline-flex min-w-0 items-center gap-1 text-xs text-info-foreground tabular-nums">
                       {/* The clock tells a wake time from an age at a glance. */}
-                      <AlarmClockIcon aria-hidden className="size-3" />
-                      <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
+                      <AlarmClockIcon aria-hidden className="size-3 shrink-0" />
+                      <span className="max-w-20 truncate">
+                        {thread.snoozedUntilThreadId != null ? (
+                          snoozeTarget?.title || gt`a thread`
+                        ) : (
+                          <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
+                        )}
+                      </span>
                     </span>
                   ) : (inFolder || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
@@ -2334,7 +2390,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         onOpenChange={handleSnoozeOpenChange}
                         onSnooze={handleSnoozePreset}
                         timestampFormat={props.timestampFormat}
-                        environmentId={thread.environmentId}
+                        threadRef={threadRef}
+                        onDragStart={handleSnoozeDragStart}
                         onDismissWoke={handleDismissWoke}
                       />
                     ) : null}
@@ -2364,7 +2421,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
               </span>
             )}
-            {props.sweepAction !== null ? dragDestination : null}
+            {showsDestination ? dragDestination : null}
           </div>
           {multiline ? captainLineNode : null}
           {multiline ? metaLine : null}
@@ -2466,7 +2523,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               <span
                 className={cn(
                   "group/sidebar-status-slot relative ml-auto flex h-5 shrink-0 items-stretch justify-end text-xs",
-                  props.sweepAction !== null && "hidden",
+                  showsDestination && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
               >
@@ -2525,7 +2582,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         onOpenChange={handleSnoozeOpenChange}
                         onSnooze={handleSnoozePreset}
                         timestampFormat={props.timestampFormat}
-                        environmentId={thread.environmentId}
+                        threadRef={threadRef}
+                        onDragStart={handleSnoozeDragStart}
                         onDismissWoke={handleDismissWoke}
                       />
                     ) : null}
@@ -2556,7 +2614,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 {jumpHintLabel ? <JumpHintBadge label={jumpHintLabel} /> : null}
               </span>
             )}
-            {props.sweepAction !== null ? dragDestination : null}
+            {showsDestination ? dragDestination : null}
           </div>
           {captainLineNode}
           {middleFolds ? null : (
