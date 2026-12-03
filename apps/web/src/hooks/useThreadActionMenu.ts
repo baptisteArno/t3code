@@ -18,7 +18,11 @@ import {
 import { useRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
 
-import { pickSnoozePreset, resolveSnoozePresets } from "../components/Sidebar.snooze";
+import {
+  pickSnoozePreset,
+  requestSnoozeUntilThread,
+  resolveSnoozePresets,
+} from "../components/Sidebar.snooze";
 import {
   buildThreadActionMenuItems,
   canMarkLatestRunUnread,
@@ -40,6 +44,7 @@ import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
+  readEnvironmentSupportsSnoozeUntilThread,
   readThreadShell,
   useProjects,
 } from "../state/entities";
@@ -132,6 +137,7 @@ export function useThreadActionMenu(input: {
       settlement: configLoaded,
       autoSettleOptOut: readEnvironmentSupportsAutoSettleOptOut(threadRef.environmentId),
       snooze: configLoaded,
+      snoozeUntilThread: readEnvironmentSupportsSnoozeUntilThread(threadRef.environmentId),
       pinning: configLoaded,
       titleRegeneration: configLoaded,
     };
@@ -182,14 +188,16 @@ export function useThreadActionMenu(input: {
         const preset =
           action === "snooze:custom"
             ? await requestCustomSnooze()
-            : pickSnoozePreset(
-                snoozePresets,
-                action.slice("snooze:".length),
-                timestampFormat,
-                threadRef.environmentId,
-              );
+            : action === "snooze:thread"
+              ? await requestSnoozeUntilThread(threadRef)
+              : pickSnoozePreset(
+                  snoozePresets,
+                  action.slice("snooze:".length),
+                  timestampFormat,
+                  threadRef.environmentId,
+                );
         if (!preset) return;
-        const result = await snoozeThread(threadRef, preset.snoozedUntil);
+        const result = await snoozeThread(threadRef, preset);
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
           failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result));
         }

@@ -25,6 +25,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  INDEFINITE_SNOOZE_UNTIL,
 } from "@t3tools/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -1048,6 +1049,30 @@ describe("buildThreadListV2ListItems", () => {
     environmentId: null,
     searchQuery: "",
     now: NOW,
+  });
+
+  it("leaves a countdown out of a row snoozed until another thread", () => {
+    const waiting = makeThread({
+      id: ThreadId.make("waiting"),
+      title: "waiting",
+      snoozedAt: NOW,
+      snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+      snoozedUntilThreadId: ThreadId.make("target"),
+    });
+    const row = buildThreadListV2ListItems({
+      items: buildThreadListV2Items({
+        threads: [waiting],
+        environmentId: null,
+        searchQuery: "",
+        now: NOW,
+        snoozedShelfExpanded: true,
+      }).items,
+      pendingTasks: [],
+      snoozedShelfExpanded: true,
+      snoozeLabelNow: NOW,
+    }).find((item) => item.key === `v2-thread:${environmentId}:waiting`);
+    // The row swaps in the target's title; this is what shows until that shell loads.
+    expect(row?.type === "v2-thread" ? row.snoozeWakeLabelText : null).toBe("a thread");
   });
 
   it("leads the list with unsent drafts and queued tasks, preserving section dividers", () => {

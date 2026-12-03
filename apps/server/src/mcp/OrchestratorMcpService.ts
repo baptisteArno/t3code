@@ -990,10 +990,15 @@ function threadSettlement(
 }
 
 function threadSnooze(
-  thread: Parameters<typeof isSnoozed>[0],
+  thread: Parameters<typeof isSnoozed>[0] & {
+    readonly snoozedUntilThreadId?: ThreadId | null | undefined;
+  },
   nowMs: number,
-): Pick<OrchestratorMcpThreadListItem, "snoozed" | "snoozedUntil"> {
+): Pick<OrchestratorMcpThreadListItem, "snoozed" | "snoozedUntil" | "snoozedUntilThreadId"> {
   const snoozed = isSnoozed(thread, nowMs);
+  if (snoozed && thread.snoozedUntilThreadId != null) {
+    return { snoozed, snoozedUntil: null, snoozedUntilThreadId: thread.snoozedUntilThreadId };
+  }
   return {
     snoozed,
     snoozedUntil:

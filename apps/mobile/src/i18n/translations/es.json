@@ -12870,5 +12870,13 @@
     "Avisar solo de un hilo que espera tu respuesta, aprobación o plan, o de uno que respondió en los ",
     ["minutes"],
     " min siguientes a tu mensaje (ventana de respuesta rápida). Las ejecuciones largas, los fallos y las solicitudes de invitados no avisan."
-  ]
+  ],
+  "a7e9f12c736d0afd": "Posponer hasta que se resuelva un hilo",
+  "588c9b03bdfaf84b": "No hay hilos abiertos que esperar",
+  "85a17cde72001fb2": "Prueba con otro título.",
+  "fac6577c07ab6ad1": "Solo los hilos que siguen abiertos en esta máquina pueden reactivar este.",
+  "71c7e356f0d4f683": ["Pospuesto hasta que se resuelva «", ["title"], "»"],
+  "3b267581d137f675": "Hasta que se resuelva un hilo…",
+  "ba400c7c3881af91": "un hilo",
+  "71cda472ec78c885": "Pospuesto hasta que se resuelva otro hilo"
 }

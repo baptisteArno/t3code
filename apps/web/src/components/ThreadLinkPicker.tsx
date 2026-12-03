@@ -20,11 +20,18 @@ export function ThreadLinkPicker({
   pending,
   isLinked,
   onSelect,
+  include,
+  placeholder,
+  emptyLabel,
 }: {
   environmentId: EnvironmentId;
   pending: boolean;
   isLinked: (thread: ThreadShell) => boolean;
   onSelect: (threadId: ThreadId) => void;
+  /** Narrows the candidates further, for pickers that are not about linking. */
+  include?: (thread: ThreadShell) => boolean;
+  placeholder?: string;
+  emptyLabel?: string;
 }) {
   const gt = useGT();
   const threads = useVisibleThreadShells();
@@ -44,8 +51,12 @@ export function ThreadLinkPicker({
   const projectNameFor = (thread: ThreadShell) =>
     projectNames.get(scopedProjectKey(scopeProjectRef(thread.environmentId, thread.projectId)));
   const matches = threadLinkMatcher(query);
-  const { candidates, matchesElsewhere } = threadLinkCandidates(threads, environmentId, (thread) =>
-    matches(`${thread.title} ${projectNameFor(thread) ?? ""}`),
+  const { candidates, matchesElsewhere } = threadLinkCandidates(
+    threads,
+    environmentId,
+    (thread) =>
+      (include === undefined || include(thread)) &&
+      matches(`${thread.title} ${projectNameFor(thread) ?? ""}`),
   );
   // An older match elsewhere only reaches the shells once its environment's search answers.
   const searchStatus = localSearch.isPending
@@ -57,11 +68,15 @@ export function ThreadLinkPicker({
         : null;
   return (
     <Command mode="none" value={query} onValueChange={setQuery} aria-label={gt`Choose a thread`}>
-      <CommandInput placeholder={gt`Search threads or projects...`} disabled={pending} />
+      <CommandInput
+        placeholder={placeholder ?? gt`Search threads or projects...`}
+        disabled={pending}
+      />
       <CommandList className="max-h-80 overflow-y-auto">
         {candidates.length === 0 ? (
           <div role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">
             {searchStatus ??
+              emptyLabel ??
               (matchesElsewhere ? (
                 query.trim() === "" ? (
                   <T>

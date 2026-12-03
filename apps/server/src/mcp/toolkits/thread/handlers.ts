@@ -1,5 +1,6 @@
 import {
   type CommandId,
+  INDEFINITE_SNOOZE_UNTIL,
   type RuntimeRequestId,
   ThreadId,
   type OrchestrationV2ThreadProjection,
@@ -426,13 +427,21 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       let command: OrchestrationV2Command;
       switch (input.action) {
         case "snooze":
-          if (input.snoozedUntil === undefined) {
+          if (input.snoozedUntil !== undefined && input.snoozedUntilThreadId === undefined) {
+            command = { ...common, type: "thread.snooze", snoozedUntil: input.snoozedUntil };
+          } else if (input.snoozedUntilThreadId !== undefined && input.snoozedUntil === undefined) {
+            command = {
+              ...common,
+              type: "thread.snooze",
+              snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+              snoozedUntilThreadId: input.snoozedUntilThreadId,
+            };
+          } else {
             return yield* new OrchestratorMcpFailure({
               code: "invalid_request",
-              message: "snooze requires snoozedUntil.",
+              message: "snooze requires either snoozedUntil or snoozedUntilThreadId.",
             });
           }
-          command = { ...common, type: "thread.snooze", snoozedUntil: input.snoozedUntil };
           break;
         case "unsnooze":
         case "unsettle":

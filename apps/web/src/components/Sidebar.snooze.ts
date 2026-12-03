@@ -1,4 +1,9 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  INDEFINITE_SNOOZE_UNTIL,
+  type EnvironmentId,
+  type ScopedThreadRef,
+  type ThreadId,
+} from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { msg } from "gt-react";
 import {
@@ -13,9 +18,26 @@ import { getFormattingLocale } from "../i18n/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { serverEnvironment } from "../state/server";
 import { formatShortTimestamp } from "../timestampFormat";
+import { requestSnoozeTargetThread } from "./SnoozeUntilThreadDialog";
 import { toastManager } from "./ui/toast";
 
 export { snoozeWakeLabel, type SnoozePreset };
+
+/** What a snooze menu picked: a wake time, or a thread whose settling wakes it. */
+export interface SnoozeChoice {
+  readonly snoozedUntil: string;
+  readonly snoozedUntilThreadId?: ThreadId;
+}
+
+/** Asks which thread the snooze lasts until; null when the user backs out. */
+export async function requestSnoozeUntilThread(
+  threadRef: ScopedThreadRef,
+): Promise<SnoozeChoice | null> {
+  const snoozedUntilThreadId = await requestSnoozeTargetThread(threadRef);
+  return snoozedUntilThreadId === null
+    ? null
+    : { snoozedUntil: INDEFINITE_SNOOZE_UNTIL, snoozedUntilThreadId };
+}
 
 /** The snooze menu for a thread, from its environment's presets, read when the menu opens. */
 export function resolveSnoozePresets(

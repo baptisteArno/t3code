@@ -787,6 +787,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 dropVerb={null}
                 dragOverPinned={false}
                 sweepAction={null}
+                snoozeDragRole={null}
                 snoozeWakeLabelText={null}
                 wokeAt={sample.wokeAt}
                 isActive={sample.thread.id === selectedId}
@@ -818,6 +819,8 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 onContextMenu={noop}
                 onSettle={noop}
                 onActionSweepStart={noop}
+                snoozeUntilThreadSupported={false}
+                onSnoozeDragStart={noop}
                 onUnsettle={noop}
                 onSnooze={noop}
                 onUnsnooze={noop}
