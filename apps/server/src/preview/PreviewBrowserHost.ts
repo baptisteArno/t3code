@@ -14,6 +14,14 @@ const ROOT_SANDBOX_SIGNATURE = "Running as root without --no-sandbox";
 export const sandboxDisabled = (env: Readonly<Record<string, string | undefined>>) =>
   env.T3CODE_SERVER_BROWSER_SANDBOX === "0";
 
+export const desktopBrowserExecutable = (
+  platform: NodeJS.Platform,
+  env: Readonly<Record<string, string | undefined>>,
+) =>
+  platform === "linux"
+    ? env.T3CODE_SERVER_BROWSER_DESKTOP_EXECUTABLE?.trim() || undefined
+    : undefined;
+
 /** Set on Ubuntu 23.10+: unprivileged user namespaces need an AppArmor profile. */
 const USERNS_RESTRICTION = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
 export const APPARMOR_PROFILE_PATH = "/etc/apparmor.d/t3-chrome-headless-shell";

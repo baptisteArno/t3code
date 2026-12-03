@@ -45,6 +45,7 @@ import {
   type PreviewViewportSetting,
   ThreadId,
   SERVER_BROWSER_AUTOMATION_CLIENT_ID,
+  SERVER_DESKTOP_BROWSER_PROFILE,
   type PreviewAppearancePreference,
   PREVIEW_TITLE_MAX_LENGTH,
   truncatePreviewTitle,
@@ -739,6 +740,9 @@ const CLIPBOARD_SCRIPT = `(() => {
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const host = { platform: yield* HostProcess.Platform, arch: yield* HostProcess.Architecture };
+  const hostEnv = yield* HostProcess.Environment;
+  const desktopExecutable = PreviewBrowserHost.desktopBrowserExecutable(host.platform, hostEnv);
+  const desktopProfile = desktopExecutable ? SERVER_DESKTOP_BROWSER_PROFILE : undefined;
   const manager = yield* PreviewManager.PreviewManager;
   const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
   const environment = yield* ServerEnvironment.ServerEnvironment;
@@ -774,6 +778,8 @@ const make = Effect.gen(function* () {
     idleBrowserMs: 5 * 60_000,
     executable: () => runPromise(previewBrowser.executable),
     chrome: { version: PreviewBrowser.VERSION, platform: host.platform },
+    env: hostEnv,
+    ...(desktopExecutable ? { desktopExecutable } : {}),
     // An agent scope keeps Chrome out of the server's memory protection and OOM score.
     launcher: async (executable) => {
       const launch = await runPromise(
@@ -1281,7 +1287,9 @@ const make = Effect.gen(function* () {
   };
 
   const desktopRenders = (snapshot: PreviewSessionSnapshot) =>
-    desktopChannel.available && !snapshot.headless
+    desktopChannel.available &&
+    !snapshot.headless &&
+    (!desktopProfile || snapshot.profileId !== desktopProfile.id)
       ? runPromise(
           Effect.gen(function* () {
             const key = { threadId: snapshot.threadId, tabId: snapshot.tabId };
@@ -1370,7 +1378,7 @@ const make = Effect.gen(function* () {
     if (isolatedContext) opened.push(() => context.close());
     if (adopted?.page.isClosed()) throw new Error("The popup closed before it opened.");
     if (!desktop) await prepareContext(context);
-    const page = adopted?.page ?? desktop?.page ?? (await context.newPage());
+    const page = adopted?.page ?? desktop?.page ?? (await contexts.newPage(context));
     if (!desktop) opened.push(() => page.close());
     const cdp = await context.newCDPSession(page);
     page.setDefaultTimeout(NAVIGATION_TIMEOUT_MS);
@@ -1459,7 +1467,9 @@ const make = Effect.gen(function* () {
     await installPdfDocumentNavigation(cdp, { handleAuthRequests: !desktop });
     // The desktop's page is already a normal browser. A popup's first request
     // precedes this override, so its Sec-CH-UA brands still name HeadlessChrome.
-    if (!desktop) await presentAsChrome(cdp, host);
+    if (!desktop && !(desktopProfile && snapshot.profileId === desktopProfile.id)) {
+      await presentAsChrome(cdp, host);
+    }
     if (!desktop) await recordCopies(cdp);
     if (!desktop) {
       await page.setViewportSize(fixedViewportSize(tab.setting) ?? UNATTACHED_FILL_VIEWPORT);
@@ -2304,10 +2314,16 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const profileStatus = () => {
+  const availableProfiles = () => {
     const profiles = reportedProfiles?.profiles ?? BUILT_IN_BROWSER_PROFILES;
+    return desktopProfile
+      ? [...profiles.filter((profile) => profile.id !== desktopProfile.id), desktopProfile]
+      : profiles;
+  };
+
+  const profileStatus = () => {
     return {
-      profiles: profiles.map((profile) => ({
+      profiles: availableProfiles().map((profile) => ({
         id: profile.id,
         name: profile.name,
         ...(profile.kind === "incognito" ? { incognito: true } : {}),
@@ -2318,7 +2334,7 @@ const make = Effect.gen(function* () {
 
   const resolveOpenProfile = (requested: string | undefined): string | undefined => {
     if (requested === undefined) return reportedProfiles?.defaultProfileId;
-    const profiles = reportedProfiles?.profiles ?? BUILT_IN_BROWSER_PROFILES;
+    const profiles = availableProfiles();
     const wanted = requested.toLowerCase();
     const match =
       findBrowserProfile(profiles, requested) ??

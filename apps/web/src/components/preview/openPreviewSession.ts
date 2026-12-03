@@ -1,12 +1,13 @@
-import type {
-  EnvironmentId,
-  PreviewAppearancePreference,
-  PreviewOpenInput,
-  PreviewRuntime,
-  PreviewSessionSnapshot,
-  PreviewViewportSetting,
-  PreviewZoomFactor,
-  ScopedThreadRef,
+import {
+  SERVER_DESKTOP_BROWSER_PROFILE,
+  type EnvironmentId,
+  type PreviewAppearancePreference,
+  type PreviewOpenInput,
+  type PreviewRuntime,
+  type PreviewSessionSnapshot,
+  type PreviewViewportSetting,
+  type PreviewZoomFactor,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
@@ -41,14 +42,18 @@ export async function openPreviewSession<E>(
   if (isBrowserSettingsReadError(defaults)) {
     return AsyncResult.failure(Cause.fail(defaults));
   }
-  const runtime = input.runtime ?? previewRuntimeFor(input.threadRef.environmentId);
+  const profileId = input.profileId ?? defaults.profileId;
+  const runtime =
+    profileId === SERVER_DESKTOP_BROWSER_PROFILE.id
+      ? "server"
+      : (input.runtime ?? previewRuntimeFor(input.threadRef.environmentId));
   const result = await input.openPreview({
     environmentId: input.threadRef.environmentId,
     input: {
       threadId: input.threadRef.threadId,
       ...(input.url === undefined ? {} : { url: input.url }),
       viewport: input.viewport ?? defaults.viewport,
-      profileId: input.profileId ?? defaults.profileId,
+      profileId,
       ...(runtime === undefined || runtime === "desktop"
         ? {}
         : {

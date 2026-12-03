@@ -68,6 +68,9 @@ vi.mock("./ServerBrowserContexts.ts", () => ({
     async scratchPage() {
       return encoderPageOverride ?? (makeEncoderPage() as unknown as Page);
     }
+    newPage(context: BrowserContext) {
+      return context.newPage();
+    }
     async connectDesktopPage(endpoint: string) {
       const context = makeContext(undefined, desktopPageUrl);
       context.page.viewportSize.mockReturnValue(null);

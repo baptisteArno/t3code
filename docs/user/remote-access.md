@@ -69,6 +69,8 @@ sudo t3 browser setup
 
 This installs an AppArmor profile for Chrome's sandbox plus missing libraries and fonts. Never run the T3 server as root (Chrome's sandbox rejects root); if sandboxing is impossible on your host, set `T3CODE_SERVER_BROWSER_SANDBOX=0` in the server environment and restart.
 
+On a Linux host with Google Chrome and an X11 display, set `T3CODE_SERVER_BROWSER_DESKTOP_EXECUTABLE` to the absolute path of the Chrome executable and give the T3 service access to the display through `DISPLAY` and, if required, `XAUTHORITY`. Select **Desktop Chrome** from the Browser panel’s new-tab profile menu, or ask the agent to open the page in that profile. Use **Take control** and **Release control** to hand the same tab back and forth. This profile starts separately with its own sign-ins and uses Chrome's sandbox.
+
 ## Link another environment
 
 Link two T3 Code machines (beta) so agents on one can launch, message, delegate to, and manage threads on the other.

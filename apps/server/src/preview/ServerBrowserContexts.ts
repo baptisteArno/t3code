@@ -1,11 +1,11 @@
 // @effect-diagnostics nodeBuiltinImport:off globalTimers:off -- Owns Playwright resources and their idle timer outside the Effect runtime.
-import { INCOGNITO_BROWSER_PROFILE_ID } from "@t3tools/contracts";
+import { INCOGNITO_BROWSER_PROFILE_ID, SERVER_DESKTOP_BROWSER_PROFILE } from "@t3tools/contracts";
 import { constVoid } from "effect/Function";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import type { Browser, BrowserContext, CDPSession } from "playwright-core";
+import type { Browser, BrowserContext, CDPSession, Page } from "playwright-core";
 
 import { sandboxDisabled } from "./PreviewBrowserHost.ts";
 
@@ -64,6 +64,7 @@ interface Options {
   ) => Promise<{ readonly path: string; readonly release: () => Promise<void> } | undefined>;
   readonly diagnose?: (executable: string, cause: unknown) => Promise<unknown>;
   readonly env?: NodeJS.ProcessEnv;
+  readonly desktopExecutable?: string;
   /** Names Chrome in the browser's own user agent, which is all a service worker ever sends. */
   readonly chrome: { readonly version: string; readonly platform: NodeJS.Platform };
   /** Closes the shared browser once it has held no context for this long. */
@@ -138,6 +139,7 @@ export class ServerBrowserContexts {
   private readonly options: Options;
   private readonly contexts = new Map<string, Promise<BrowserContext>>();
   private readonly clearing = new Map<string, Promise<void>>();
+  private readonly startupPages = new WeakMap<BrowserContext, Page>();
   private browser: Promise<Browser> | undefined;
   private closing: Promise<void> | undefined;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -246,7 +248,17 @@ export class ServerBrowserContexts {
           if (this.contexts.get(key) === pending) this.contexts.delete(key);
           this.options.onContextClose?.(context);
         });
-        for (const page of context.pages()) await page.close().catch(constVoid);
+        const startupPage =
+          this.options.desktopExecutable &&
+          profileId === SERVER_DESKTOP_BROWSER_PROFILE.id &&
+          isolationKey === undefined
+            ? context.pages().find((page) => page.url() === "about:blank")
+            : undefined;
+        // Closing the last window exits headed Chrome, so its first preview takes the startup tab.
+        if (startupPage) this.startupPages.set(context, startupPage);
+        for (const page of context.pages()) {
+          if (page !== startupPage) await page.close().catch(constVoid);
+        }
         if (this.closing) {
           await context.close().catch(constVoid);
           throw new Error("The preview browser is closed.");
@@ -260,6 +272,14 @@ export class ServerBrowserContexts {
     return pending;
   }
 
+  newPage(context: BrowserContext): Promise<Page> {
+    const startupPage = this.startupPages.get(context);
+    this.startupPages.delete(context);
+    return startupPage && !startupPage.isClosed()
+      ? Promise.resolve(startupPage)
+      : context.newPage();
+  }
+
   private async createContext(profileId: string, isolationKey?: string) {
     const contextOptions = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 };
     if (isolationKey !== undefined || profileId === INCOGNITO_BROWSER_PROFILE_ID) {
@@ -267,6 +287,10 @@ export class ServerBrowserContexts {
     }
     const directory = this.profileDirectory(profileId);
     await NodeFSP.mkdir(directory, { recursive: true });
+    const desktopExecutable = this.options.desktopExecutable;
+    if (desktopExecutable && profileId === SERVER_DESKTOP_BROWSER_PROFILE.id) {
+      return this.launchDesktopContext(directory, desktopExecutable, contextOptions);
+    }
     const { executable, ...options } = await this.launchOptions();
     const { chromium } = loadPlaywright();
     const context = await this.launch(executable, (executablePath) =>
@@ -278,6 +302,32 @@ export class ServerBrowserContexts {
     );
     stubWorkerBadges(context);
     return context;
+  }
+
+  private launchDesktopContext(
+    directory: string,
+    executable: string,
+    contextOptions: {
+      readonly viewport: { width: number; height: number };
+      deviceScaleFactor: number;
+    },
+  ) {
+    const env = this.options.env ?? process.env;
+    if (!NodePath.isAbsolute(executable) || !env.DISPLAY) {
+      throw new Error(
+        "The Desktop browser profile needs an absolute Chrome executable path and DISPLAY on the server.",
+      );
+    }
+    const { chromium } = requirePlaywright("playwright-core") as typeof import("playwright-core");
+    return this.launch(executable, (executablePath) =>
+      chromium.launchPersistentContext(directory, {
+        ...contextOptions,
+        executablePath,
+        env,
+        headless: false,
+        chromiumSandbox: true,
+      }),
+    );
   }
 
   private profileDirectory(profileId: string) {
