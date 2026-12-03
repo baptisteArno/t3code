@@ -8,6 +8,24 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 export const SETUP_SUBCOMMAND = "browser setup";
 
 export const NO_SANDBOX_SIGNATURE = "No usable sandbox";
+/** The configured origin serves noVNC. Browser authentication stays with that origin. */
+export function sharedBrowserViewerUrl(env: Readonly<Record<string, string | undefined>>) {
+  const origin = URL.parse(env.T3CODE_SERVER_BROWSER_SHARED_ORIGIN?.trim() ?? "");
+  if (
+    !origin ||
+    (origin.protocol !== "https:" &&
+      !(origin.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(origin.hostname))) ||
+    origin.username ||
+    origin.password ||
+    origin.pathname !== "/" ||
+    origin.search ||
+    origin.hash
+  ) {
+    return undefined;
+  }
+  return new URL("/vnc.html?autoconnect=1&resize=scale", origin).href;
+}
+
 /** What chrome-headless-shell prints itself when started sandboxed as root. */
 const ROOT_SANDBOX_SIGNATURE = "Running as root without --no-sandbox";
 

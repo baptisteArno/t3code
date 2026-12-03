@@ -1,7 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { type PreviewEvent, ThreadId } from "@t3tools/contracts";
+import { type PreviewEvent, SERVER_SHARED_BROWSER_PROFILE, ThreadId } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -57,6 +58,44 @@ it.layer(layer)("PreviewManager", (it) => {
         expect(events[0].tabId).toBe(snapshot.tabId);
       }
     }),
+  );
+
+  it.effect("reuses the one Shared Chrome tab for concurrent opens in the same thread", () =>
+    Effect.gen(function* () {
+      const threadId = freshThreadId();
+      const manager = yield* PreviewManager.PreviewManager;
+      const collector = yield* collectEvents;
+      const open = manager.open({
+        threadId,
+        url: "https://example.com/",
+        profileId: SERVER_SHARED_BROWSER_PROFILE.id,
+      });
+
+      const [first, second] = yield* Effect.all([open, open], { concurrency: "unbounded" });
+      expect(first).toMatchObject({
+        runtime: "server",
+        navStatus: {
+          _tag: "Loading",
+          url: "https://shared-browser.test/vnc.html?autoconnect=1&resize=scale",
+        },
+      });
+      expect(second.tabId).toBe(first.tabId);
+      expect(yield* collector.drain).toHaveLength(1);
+
+      yield* manager.close({ threadId, tabId: first.tabId });
+      const reopened = yield* open;
+      expect(reopened.tabId).not.toBe(first.tabId);
+    }).pipe(
+      Effect.provide(
+        Layer.fresh(layer).pipe(
+          Layer.provide(
+            Layer.succeed(HostProcess.Environment, {
+              T3CODE_SERVER_BROWSER_SHARED_ORIGIN: "https://shared-browser.test",
+            }),
+          ),
+        ),
+      ),
+    ),
   );
 
   it.effect("reissues presentation requests without replaying them on navigation", () =>
