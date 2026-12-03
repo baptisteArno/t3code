@@ -8,6 +8,8 @@ import {
   BrowserProfileId,
   BUILT_IN_BROWSER_PROFILES,
   DEFAULT_BROWSER_PROFILE_ID,
+  SERVER_SHARED_BROWSER_PROFILE,
+  isServerHostedBrowserProfile,
   findBrowserProfile,
   INCOGNITO_BROWSER_PROFILE_ID,
   isBuiltInBrowserProfileId,
@@ -102,6 +104,7 @@ import { BrowserControlInterrupted, SessionControl } from "./SessionControl.ts";
 import { installPdfDocumentNavigation, isPdfAssetUrl } from "./PdfDocumentNavigation.ts";
 import { rawAsset } from "../rawAsset.ts";
 import { installPageConsole, type PageConsole } from "./PageConsole.ts";
+import { pasteIntoSharedBrowser } from "./SharedBrowserViewer.ts";
 
 type ServerBrowserContextsLike = Pick<
   ServerBrowserContexts,
@@ -630,6 +633,9 @@ const CLIPBOARD_SCRIPT = rawAsset("preview/previewClipboard.raw.js");
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const host = { platform: yield* HostProcess.Platform, arch: yield* HostProcess.Architecture };
+  const hostEnv = yield* HostProcess.Environment;
+  const sharedViewer = PreviewBrowserHost.sharedBrowserViewerUrl(hostEnv);
+  const serverProfiles = sharedViewer ? [SERVER_SHARED_BROWSER_PROFILE] : [];
   const manager = yield* PreviewManager.PreviewManager;
   const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
   const environment = yield* ServerEnvironment.ServerEnvironment;
@@ -1224,7 +1230,9 @@ const make = Effect.gen(function* () {
   };
 
   const desktopRenders = (snapshot: PreviewSessionSnapshot) =>
-    desktopChannel.available && !snapshot.headless
+    desktopChannel.available &&
+    !snapshot.headless &&
+    !isServerHostedBrowserProfile(snapshot.profileId)
       ? runPromise(
           Effect.gen(function* () {
             const key = { threadId: snapshot.threadId, tabId: snapshot.tabId };
@@ -1302,7 +1310,8 @@ const make = Effect.gen(function* () {
       adopted === undefined &&
       desktop === null &&
       ((snapshot.automationOwner !== undefined && snapshot.profileId === undefined) ||
-        snapshot.profileId === INCOGNITO_BROWSER_PROFILE_ID);
+        snapshot.profileId === INCOGNITO_BROWSER_PROFILE_ID ||
+        snapshot.profileId === SERVER_SHARED_BROWSER_PROFILE.id);
     const context =
       adopted?.page.context() ??
       desktop?.page.context() ??
@@ -2321,10 +2330,17 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const profileStatus = () => {
+  const availableProfiles = () => {
     const profiles = reportedProfiles?.profiles ?? BUILT_IN_BROWSER_PROFILES;
+    return [
+      ...profiles.filter((profile) => !isServerHostedBrowserProfile(profile.id)),
+      ...serverProfiles,
+    ];
+  };
+
+  const profileStatus = () => {
     return {
-      profiles: profiles.map((profile) => ({
+      profiles: availableProfiles().map((profile) => ({
         id: profile.id,
         name: profile.name,
         ...(profile.kind === "incognito" ? { incognito: true } : {}),
@@ -2335,7 +2351,7 @@ const make = Effect.gen(function* () {
 
   const resolveOpenProfile = (requested: string | undefined): string | undefined => {
     if (requested === undefined) return reportedProfiles?.defaultProfileId;
-    const profiles = reportedProfiles?.profiles ?? BUILT_IN_BROWSER_PROFILES;
+    const profiles = availableProfiles();
     const wanted = requested.toLowerCase();
     const match =
       findBrowserProfile(profiles, requested) ??
@@ -2488,6 +2504,17 @@ const make = Effect.gen(function* () {
     timeout: number,
     startedAt = performance.now(),
   ) => {
+    if (
+      sharedViewer &&
+      tab.profileId === SERVER_SHARED_BROWSER_PROFILE.id &&
+      url !== sharedViewer
+    ) {
+      throw new ServerBrowserPage.ServerBrowserOperationError({
+        tag: "PreviewAutomationExecutionError",
+        message:
+          "Shared Chrome uses its own address bar. Focus it with Control+L, then enter the address in the remote window.",
+      });
+    }
     tab.pendingInitialRequestUrl = null;
     const remaining = () => Math.max(1, timeout - (performance.now() - startedAt));
     await leaveBusyPage(tab, tab.cdp, remaining() / 2);
@@ -3403,10 +3430,38 @@ const make = Effect.gen(function* () {
         return recordAction(tab, "upload", () =>
           uploadFiles(tab, input as PreviewAutomationUploadInput),
         );
-      case "type":
-        return recordAction(tab, "type", () =>
-          ServerBrowserPage.type(tab.page, input as ServerBrowserPage.TypeInput),
-        );
+      case "type": {
+        const typeInput = input as ServerBrowserPage.TypeInput;
+        if (sharedViewer && tab.profileId === SERVER_SHARED_BROWSER_PROFILE.id) {
+          return recordAction(tab, "type", async () => {
+            if (
+              typeInput.secret !== undefined ||
+              typeInput.locator ||
+              typeInput.selector ||
+              typeInput.clear
+            ) {
+              throw new ServerBrowserPage.ServerBrowserOperationError({
+                tag: "PreviewAutomationExecutionError",
+                message:
+                  "Shared Chrome takes plain text in the focused field. Click the field by coordinates. For a password, ask the person in control to paste it.",
+              });
+            }
+            if (
+              !(await pasteIntoSharedBrowser(
+                tab.cdp,
+                sharedViewer,
+                graphemePrefix(typeInput.text, 10_000),
+              ))
+            ) {
+              throw new ServerBrowserPage.ServerBrowserOperationError({
+                tag: "PreviewAutomationExecutionError",
+                message: "Click inside the Shared Chrome window before typing.",
+              });
+            }
+          });
+        }
+        return recordAction(tab, "type", () => ServerBrowserPage.type(tab.page, typeInput));
+      }
       case "press":
         return recordAction(tab, "press", () =>
           ServerBrowserPage.press(tab.page, input as PreviewAutomationPressInput, timeoutMs),
@@ -3689,9 +3744,19 @@ const make = Effect.gen(function* () {
         tab.copyReads = read;
         return () => read;
       }
+      case "paste":
       case "text":
         if (typeof message.text === "string" && message.text.length > 0) {
-          await session.send("Input.insertText", { text: graphemePrefix(message.text, 10_000) });
+          const text = graphemePrefix(message.text, 10_000);
+          if (
+            message.type === "paste" &&
+            sharedViewer &&
+            tab.profileId === SERVER_SHARED_BROWSER_PROFILE.id
+          ) {
+            await pasteIntoSharedBrowser(tab.cdp, sharedViewer, text);
+          } else {
+            await session.send("Input.insertText", { text });
+          }
         }
         return;
       case "resize": {
@@ -3722,6 +3787,7 @@ const make = Effect.gen(function* () {
       // A stalled navigation must not block a corrected URL or further viewer input; only the
       // bounded wait for a page script that never yields comes first.
       case "navigate":
+        if (sharedViewer && tab.profileId === SERVER_SHARED_BROWSER_PROFILE.id) return;
         if (typeof message.url === "string") {
           const url = normalizePreviewUrl(message.url);
           tab.pendingInitialRequestUrl = null;
@@ -3733,6 +3799,7 @@ const make = Effect.gen(function* () {
         }
         return;
       case "history":
+        if (sharedViewer && tab.profileId === SERVER_SHARED_BROWSER_PROFILE.id) return;
         if (
           num(message.delta) < 0 &&
           !canGoBack(await tab.cdp.send("Page.getNavigationHistory").catch(() => null))

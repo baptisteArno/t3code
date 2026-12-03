@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { isServerHostedBrowserProfile } from "@t3tools/contracts/browserProfile";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { allowsPreviewTunnel } from "@t3tools/contracts/managedPolicy";
 import type { PreviewRuntime, PreviewSessionSnapshot } from "@t3tools/contracts/preview";
@@ -45,10 +46,12 @@ export function alternatePreviewRuntime(
   primaryEnvironmentId: EnvironmentId | null,
   serverBrowser: boolean,
   desktopLoadsLoopback: boolean,
-  snapshot: Pick<PreviewSessionSnapshot, "runtime"> | null | undefined,
+  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "profileId"> | null | undefined,
 ): PreviewRuntime | null {
   if (!snapshot || !serverBrowser || !isPreviewSupportedInRuntime()) return null;
-  if (environmentId === primaryEnvironmentId) return null;
+  if (environmentId === primaryEnvironmentId || isServerHostedBrowserProfile(snapshot.profileId)) {
+    return null;
+  }
   if (snapshot.runtime === "server") return desktopLoadsLoopback ? "desktop" : null;
   return "server";
 }
@@ -69,12 +72,13 @@ export function usePreviewAvailable(environmentId: EnvironmentId | null): boolea
 export function rendersServerTabNatively(
   environmentId: EnvironmentId,
   primaryEnvironmentId: EnvironmentId | null,
-  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless"> | null | undefined,
+  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless" | "profileId"> | null | undefined,
 ): boolean {
   return (
     isElectron &&
     snapshot?.runtime === "server" &&
     !snapshot.headless &&
+    !isServerHostedBrowserProfile(snapshot.profileId) &&
     primaryEnvironmentId !== null &&
     environmentId === primaryEnvironmentId
   );
@@ -82,7 +86,7 @@ export function rendersServerTabNatively(
 
 export function useRendersServerTabNatively(
   environmentId: EnvironmentId,
-  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless"> | null | undefined,
+  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless" | "profileId"> | null | undefined,
 ): boolean {
   return rendersServerTabNatively(environmentId, useAtomValue(primaryEnvironmentIdAtom), snapshot);
 }

@@ -6,6 +6,7 @@ import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
   DEFAULT_BROWSER_PROFILE_ID,
+  SERVER_SHARED_BROWSER_PROFILE,
   INCOGNITO_BROWSER_PROFILE_ID,
 } from "@t3tools/contracts/browserProfile";
 import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
@@ -155,6 +156,7 @@ function previewProfileName(
   profileId: string,
   resolve: MessageResolver,
 ): string {
+  if (profileId === SERVER_SHARED_BROWSER_PROFILE.id) return SERVER_SHARED_BROWSER_PROFILE.name;
   return (
     profiles.find((profile) => profile.id === profileId)?.name ?? resolve(msg("Removed profile"))
   );
@@ -302,6 +304,7 @@ export function PreviewView({
   const browserDefaults = useBrowserDefaults();
   // IPC interprets undefined profile ids as all profiles.
   const activeProfileId = snapshot?.profileId ?? DEFAULT_BROWSER_PROFILE_ID;
+  const sharedBrowser = activeProfileId === SERVER_SHARED_BROWSER_PROFILE.id;
   const activeProfileName = previewProfileName(browserDefaults.profiles, activeProfileId, messages);
   // Desktop and server browsers keep separate cookies under the same profile name.
   // Only the desktop app can show both.
@@ -1061,19 +1064,20 @@ export function PreviewView({
         />
       ) : null}
       <PreviewChromeRow
-        url={url}
+        url={sharedBrowser ? "" : url}
+        addressHint={sharedBrowser ? gt`Use the address bar inside Chrome` : undefined}
         loading={loading || serverStreamPending}
         canGoBack={canGoBack && !serverInputDisabled}
         canGoForward={canGoForward && !serverInputDisabled}
         refreshDisabled={refreshDisabled || serverInputDisabled}
-        inputDisabled={serverInputDisabled}
+        inputDisabled={sharedBrowser || serverInputDisabled}
         urlInputRef={urlInputRef}
         onBack={handleBack}
         onForward={handleForward}
         onRefresh={handleRefresh}
         onStopLoading={handleStopLoading}
         onSubmit={(next) => void handleSubmitUrl(next)}
-        onOpenInBrowser={tabId ? handleOpenInBrowser : undefined}
+        onOpenInBrowser={tabId && !sharedBrowser ? handleOpenInBrowser : undefined}
         onCapture={previewBridge && tabId && !isServerTab ? handleCapture : undefined}
         captureDisabled={!desktopOverlay || isUnreachable}
         recording={recordingRuntimeTabId !== null}
@@ -1173,6 +1177,7 @@ export function PreviewView({
                 environmentId={threadRef.environmentId}
                 threadId={threadRef.threadId}
                 tabId={snapshot.tabId}
+                sharedBrowser={sharedBrowser}
                 pdfUrl={
                   navStatus._tag === "Success"
                     ? previewPdfAssetUrl(url, environmentHttpBaseUrl)

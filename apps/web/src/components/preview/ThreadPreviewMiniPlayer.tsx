@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { SERVER_SHARED_BROWSER_PROFILE } from "@t3tools/contracts/browserProfile";
 import { previewPdfAssetUrl } from "@t3tools/shared/preview";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
 import { PanelRightIcon, PictureInPicture2, XIcon } from "lucide-react";
@@ -224,6 +225,7 @@ function BrowserMiniPlayer({
               threadId={threadRef.threadId}
               tabId={tabId}
               pdfUrl={pdfUrl}
+              sharedBrowser={snapshot?.profileId === SERVER_SHARED_BROWSER_PROFILE.id}
               visible
               followSize={false}
               controlPosition="bottom"
