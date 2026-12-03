@@ -695,7 +695,10 @@ export function layoutThreadGroupSection(input: {
           dot: collapsed ? resolveProjectFolderDot(members) : null,
           pullRequestCount: threadGroupPullRequestCount(members),
           sharedWakeAt:
-            section === "snoozed" && members.every((member) => member.snoozedUntil === wake)
+            section === "snoozed" &&
+            members.every(
+              (member) => member.snoozedUntilThreadId == null && member.snoozedUntil === wake,
+            )
               ? wake
               : null,
           environmentIds: [...new Set(members.map((member) => member.environmentId))].sort(),

@@ -17,6 +17,8 @@ import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import { assertNotLinked } from "../../linkOrigin.ts";
+import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import {
   dispatchFailure,
   newCommandId,
@@ -504,7 +506,8 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   ),
   t3_thread_organize: writesThread((input) =>
     Effect.gen(function* () {
-      const { threads, projection, caller } = yield* readThread(input.threadId);
+      const context = yield* readThread(input.threadId);
+      const { threads, projection, caller } = context;
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       if (input.action === "settle") {
         return yield* threads
@@ -514,11 +517,40 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       let command: OrchestrationV2Command;
       switch (input.action) {
         case "snooze":
-          command = {
-            ...common,
-            type: "thread.snooze",
-            snoozedUntil: input.snoozedUntil ?? INDEFINITE_SNOOZE_UNTIL,
-          };
+          if (
+            input.snoozedUntilThreadId === undefined &&
+            input.snoozedUntilEnvironmentId === undefined
+          ) {
+            command = {
+              ...common,
+              type: "thread.snooze",
+              snoozedUntil: input.snoozedUntil ?? INDEFINITE_SNOOZE_UNTIL,
+            };
+          } else if (input.snoozedUntilThreadId !== undefined && input.snoozedUntil === undefined) {
+            const snoozedUntilEnvironmentId = PeerForwarding.remoteTarget(
+              context.scope,
+              input.snoozedUntilEnvironmentId,
+            );
+            if (snoozedUntilEnvironmentId !== undefined) {
+              // Waiting on it reads it through this environment's links, as forwarding does.
+              if (context.scope.linkedEnvironments === false)
+                return yield* PeerForwarding.linkedEnvironmentsOff;
+              yield* assertNotLinked(context, "use this environment's links");
+            }
+            command = {
+              ...common,
+              type: "thread.snooze",
+              snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+              snoozedUntilThreadId: input.snoozedUntilThreadId,
+              ...(snoozedUntilEnvironmentId === undefined ? {} : { snoozedUntilEnvironmentId }),
+            };
+          } else {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message:
+                "Choose a wake time or a thread to wait for. A target environment requires a thread.",
+            });
+          }
           break;
         case "unsnooze":
         case "unsettle":

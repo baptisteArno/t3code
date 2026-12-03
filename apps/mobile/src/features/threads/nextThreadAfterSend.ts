@@ -1,3 +1,4 @@
+import type { SnoozeTarget } from "@t3tools/client-runtime/operations";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { threadAsksUserBesides } from "@t3tools/client-runtime/state/thread-requests";
@@ -118,7 +119,11 @@ type ParkedThread = Pick<EnvironmentThreadShell, "environmentId" | "id" | "proje
  */
 export function useAdvancingParkActions<Thread extends ParkedThread>(actions: {
   readonly settleThread: (thread: Thread) => Promise<boolean>;
-  readonly snoozeThread: (thread: Thread, snoozedUntil: string) => Promise<boolean>;
+  readonly snoozeThread: (
+    thread: Thread,
+    snoozedUntil: string,
+    target?: SnoozeTarget,
+  ) => Promise<boolean>;
 }) {
   const advanceAfterSend = useAdvanceAfterSend();
   const park = async (thread: Thread, run: () => Promise<boolean>) => {
@@ -141,8 +146,8 @@ export function useAdvancingParkActions<Thread extends ParkedThread>(actions: {
   };
   return {
     settleThread: (thread: Thread) => park(thread, () => actions.settleThread(thread)),
-    snoozeThread: (thread: Thread, snoozedUntil: string) =>
-      park(thread, () => actions.snoozeThread(thread, snoozedUntil)),
+    snoozeThread: (thread: Thread, snoozedUntil: string, target?: SnoozeTarget) =>
+      park(thread, () => actions.snoozeThread(thread, snoozedUntil, target)),
   };
 }
 
