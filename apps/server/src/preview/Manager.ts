@@ -10,6 +10,7 @@ import {
   type PreviewResizeInput,
   type PreviewAdjustInput,
   FILL_PREVIEW_VIEWPORT,
+  SERVER_SHARED_BROWSER_PROFILE,
   PreviewSessionLookupError,
   type PreviewSessionSnapshot,
 } from "@t3tools/contracts";
@@ -18,6 +19,7 @@ import {
   newPreviewTabId,
   normalizePreviewUrl,
 } from "@t3tools/shared/preview";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -28,6 +30,8 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import { PreviewControlRequiredError } from "@t3tools/contracts";
+
+import { sharedBrowserViewerUrl } from "./PreviewBrowserHost.ts";
 
 export class PreviewManager extends Context.Service<
   PreviewManager,
@@ -129,6 +133,7 @@ const currentIsoTimestamp = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 /** @public */
 export const make = Effect.gen(function* PreviewManagerMake() {
   const random = yield* SecureRandom.SecureRandom;
+  const sharedViewer = sharedBrowserViewerUrl(yield* HostProcess.Environment);
   const serverEpoch = yield* random.uuidV4();
   const stateRef = yield* SynchronizedRef.make<ManagerState>(initialState);
   const eventsPubSub = yield* PubSub.unbounded<PreviewEvent>();
@@ -191,15 +196,17 @@ export const make = Effect.gen(function* PreviewManagerMake() {
 
   const open: PreviewManager["Service"]["open"] = Effect.fn("PreviewManager.open")(
     function* (input) {
-      const runtime = input.runtime;
+      const shared = sharedViewer && input.profileId === SERVER_SHARED_BROWSER_PROFILE.id;
+      const runtime = shared ? "server" : input.runtime;
+      const url = shared ? sharedViewer : input.url;
       // Persisted client surfaces must not bind to a different tab after a server restart.
       const tabId = `${newPreviewTabId()}${runtime === "server" ? `_${serverEpoch}` : ""}`;
       const updatedAt = yield* currentIsoTimestamp;
       const snapshot: PreviewSessionSnapshot = {
         threadId: input.threadId,
         tabId,
-        navStatus: input.url
-          ? { _tag: "Loading", url: yield* normalizeUrl(input.url), title: "" }
+        navStatus: url
+          ? { _tag: "Loading", url: yield* normalizeUrl(url), title: "" }
           : { _tag: "Idle" },
         canGoBack: false,
         canGoForward: false,
@@ -215,8 +222,14 @@ export const make = Effect.gen(function* PreviewManagerMake() {
         ...(input.openerTabId === undefined ? {} : { openerTabId: input.openerTabId }),
         updatedAt,
       };
-      yield* SynchronizedRef.modifyEffect(stateRef, (state) =>
+      return yield* SynchronizedRef.modifyEffect(stateRef, (state) =>
         Effect.gen(function* () {
+          if (shared) {
+            const existing = sessionsForThread(state, input.threadId).find(
+              ({ snapshot }) => snapshot.profileId === SERVER_SHARED_BROWSER_PROFILE.id,
+            );
+            if (existing) return [existing.snapshot, state] as const;
+          }
           const revision = state.revision + 1;
           const sessions = new Map(state.sessions);
           sessions.set(compositeKey(input.threadId, tabId), {
@@ -237,7 +250,6 @@ export const make = Effect.gen(function* PreviewManagerMake() {
           return [snapshot, { sessions, revision }] as const;
         }),
       );
-      return snapshot;
     },
   );
 

@@ -18,7 +18,10 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadShell,
+  type PreviewCloseInput,
+  PreviewSessionSnapshot,
   type PullRequestSummary,
+  SERVER_SHARED_BROWSER_PROFILE,
   type ServerSettings as ContractServerSettings,
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
@@ -33,6 +36,7 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
+import * as Schema from "effect/Schema";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -42,6 +46,7 @@ import { TestClock } from "effect/testing";
 
 import * as GitManager from "../git/GitManager.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as PreviewManager from "../preview/Manager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -481,6 +486,7 @@ interface HarnessOptions {
   readonly onCloseIdle?: () => Effect.Effect<void>;
   readonly hasActiveSubprocess?: (input: { readonly threadId: string }) => Effect.Effect<boolean>;
   readonly currentThreads?: ReadonlyArray<OrchestrationV2AppThread>;
+  readonly previewSessions?: ReadonlyArray<PreviewSessionSnapshot>;
   readonly projections?: ProjectionStore.ProjectionStoreV2Shape;
 }
 
@@ -511,6 +517,7 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
   const domainEvents = yield* PubSub.unbounded<OrchestrationV2DomainEvent>();
   const observedEvents = yield* Queue.unbounded<EventId>();
   const closedIdle = yield* Queue.unbounded<{ readonly threadId: string }>();
+  const closedPreviews = yield* Queue.unbounded<PreviewCloseInput>();
   const scriptRuns =
     yield* Queue.unbounded<ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput>();
 
@@ -633,6 +640,17 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
         Queue.offer(closedIdle, input).pipe(Effect.andThen(options.onCloseIdle?.() ?? Effect.void)),
       hasActiveSubprocess: (input) => options.hasActiveSubprocess?.(input) ?? Effect.succeed(false),
     }),
+    Layer.mock(PreviewManager.PreviewManager)({
+      list: ({ threadId }) =>
+        Effect.succeed({
+          sessions: (options.previewSessions ?? []).filter(
+            (session) => session.threadId === threadId,
+          ),
+          serverEpoch: "test-epoch",
+          revision: 0,
+        }),
+      close: (input) => Queue.offer(closedPreviews, input),
+    }),
     Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
       runForThread: (input) =>
         Queue.offer(scriptRuns, input).pipe(
@@ -703,6 +721,7 @@ const makeHarness = Effect.fn("makeThreadSettlementHarness")(function* (options:
     summaryRecovery,
     invalidatedCwds,
     closedIdle,
+    closedPreviews,
     scriptRuns,
     observedEvents,
     publishEvent: (event: OrchestrationV2DomainEvent) => PubSub.publish(domainEvents, event),
@@ -731,6 +750,8 @@ const startHarness = Effect.fn("startThreadSettlementHarness")(function* (
   yield* Queue.take(snapshotReads);
   yield* reactor.drain;
 });
+
+const decodePreviewSession = Schema.decodeSync(PreviewSessionSnapshot);
 
 const projectionStoreSql = ProjectionStore.layer.pipe(
   Layer.provide(NodeCrypto.layerDigest),
@@ -1775,6 +1796,39 @@ describe("ThreadSettlementServiceV2 terminals", () => {
         yield* TestClock.adjust("2 minutes");
         assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, second.id);
         yield* Deferred.succeed(firstFinished, undefined);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("closes the settled thread's Shared Chrome tab and keeps its other tabs", () =>
+    Effect.gen(function* () {
+      const thread = appThread("browsing-thread", "settled");
+      const tab = (tabId: string, profileId?: string) =>
+        decodePreviewSession({
+          threadId: thread.id,
+          tabId,
+          navStatus: { _tag: "Idle" },
+          canGoBack: false,
+          canGoForward: false,
+          ...(profileId === undefined ? {} : { profileId }),
+          updatedAt: NOW,
+        });
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([]),
+        currentThreads: [thread],
+        previewSessions: [tab("app-tab"), tab("shared-tab", SERVER_SHARED_BROWSER_PROFILE.id)],
+      });
+
+      yield* Effect.gen(function* () {
+        const service = yield* ThreadSettlementService.ThreadSettlementServiceV2;
+        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+        yield* fixture.publishEvent(settledEvent(thread));
+        // The other tab is listed first, so closing it too would surface here.
+        assert.deepStrictEqual(yield* Queue.take(fixture.closedPreviews), {
+          threadId: thread.id,
+          tabId: "shared-tab",
+        });
+        assert.strictEqual(yield* Queue.size(fixture.closedPreviews), 0);
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

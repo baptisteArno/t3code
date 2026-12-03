@@ -2,7 +2,7 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, SERVER_SHARED_BROWSER_PROFILE, ThreadId } from "@t3tools/contracts";
 import { normalizePreviewUrl, previewPdfAssetUrl } from "@t3tools/shared/preview";
 import * as Option from "effect/Option";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -205,6 +205,7 @@ function BrowserPreviewScreen({
                 threadId={threadId}
                 tabId={tab.tabId}
                 pdfUri={pdfUri}
+                sharedBrowser={tab.profileId === SERVER_SHARED_BROWSER_PROFILE.id}
                 ref={streamRef}
                 interactive
                 background={themeVariables["--color-sheet-solid"]}

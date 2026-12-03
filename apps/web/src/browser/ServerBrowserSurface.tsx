@@ -207,6 +207,7 @@ export function ServerBrowserSurface(props: {
   readonly onPopup?: (tabId: string) => void;
   readonly className?: string;
   readonly pdfUrl?: string | null;
+  readonly sharedBrowser?: boolean;
   readonly ref?: Ref<ServerBrowserHandle>;
 }) {
   const {
@@ -1036,7 +1037,7 @@ export function ServerBrowserSurface(props: {
           onPaste={(event) => {
             event.preventDefault();
             const text = event.clipboardData.getData("text/plain");
-            if (text) send({ type: "text", text });
+            if (text) send({ type: props.sharedBrowser ? "paste" : "text", text });
           }}
         />
         {selectMenu && control?.controller === "you" ? (
