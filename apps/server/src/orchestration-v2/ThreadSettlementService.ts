@@ -11,6 +11,7 @@ import {
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
   type RunId,
+  isServerHostedBrowserProfile,
   type ThreadId,
   type ThreadPullRequestSnapshot,
   type OrchestrationV2DomainEvent,
@@ -33,6 +34,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import * as GitManager from "../git/GitManager.ts";
+import * as PreviewManager from "../preview/Manager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -380,6 +382,7 @@ export const make = Effect.gen(function* () {
     quietOpenReadAt.clear();
   });
   const terminals = yield* TerminalManager.TerminalManager;
+  const previews = yield* PreviewManager.PreviewManager;
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Repeated thread.settled retains settledAt; run the action only once per settlement.
   const settleActionRunAt = new Map<ThreadId, number>();
@@ -1000,6 +1003,13 @@ export const make = Effect.gen(function* () {
           ? settled.settledAt
           : null;
       yield* terminals.closeOnSettle({ threadId });
+      // Shared Chrome is one remote desktop; a settled thread stops holding its viewer.
+      const { sessions } = yield* previews.list({ threadId });
+      yield* Effect.forEach(
+        sessions.filter(({ profileId }) => isServerHostedBrowserProfile(profileId)),
+        ({ tabId }) => previews.close({ threadId, tabId }).pipe(Effect.ignore),
+        { discard: true },
+      );
       if (settledAt === null) return;
       yield* runSettleScript(threadId, settledAt).pipe(FiberSet.run(settleScriptRuns));
     },
