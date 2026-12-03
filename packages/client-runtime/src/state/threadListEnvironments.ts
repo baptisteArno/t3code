@@ -30,6 +30,7 @@ interface ListEnvironment {
   readonly providers: ReadonlyArray<ThreadListProvider>;
   readonly machineKind: EnvironmentMachineKind;
   readonly threadAutoSettleOptOut: boolean;
+  readonly threadSnoozeUntilThread: boolean;
   readonly snoozePresets: ServerConfig["settings"]["snoozePresets"];
 }
 
@@ -108,6 +109,7 @@ function selectEnvironment(
       : selectedProviders;
   const machineKind = resolveEnvironmentMachineKind(config);
   const threadAutoSettleOptOut = config.environment.capabilities.threadAutoSettleOptOut === true;
+  const threadSnoozeUntilThread = config.environment.capabilities.threadSnoozeUntilThread === true;
   const snoozePresets =
     prior !== undefined && sameSnoozePresets(prior.snoozePresets, config.settings.snoozePresets)
       ? prior.snoozePresets
@@ -118,6 +120,7 @@ function selectEnvironment(
     providers,
     machineKind,
     threadAutoSettleOptOut,
+    threadSnoozeUntilThread,
     snoozePresets,
   };
 }
@@ -127,6 +130,7 @@ interface ThreadListEnvironments {
   readonly machineByEnvironmentId: Map<EnvironmentId, EnvironmentMachineKind>;
   readonly settlementEnvironmentIds: Set<EnvironmentId>;
   readonly snoozeEnvironmentIds: Set<EnvironmentId>;
+  readonly snoozeUntilThreadEnvironmentIds: Set<EnvironmentId>;
   readonly pinningEnvironmentIds: Set<EnvironmentId>;
   readonly autoSettleOptOutEnvironmentIds: Set<EnvironmentId>;
   readonly pinReorderEnvironmentIds: Set<EnvironmentId>;
@@ -144,6 +148,7 @@ function collectEnvironments(
   // Every protocol-2 server supports these thread actions; they only wait for its config.
   const nextLoadedEnvironmentIds = new Set<EnvironmentId>();
   const nextAutoSettleOptOutEnvironmentIds = new Set<EnvironmentId>();
+  const nextSnoozeUntilThreadEnvironmentIds = new Set<EnvironmentId>();
   const nextReorderableEnvironmentIds = new Set<EnvironmentId>();
   const nextSnoozePresetsByEnvironmentId = new Map<
     EnvironmentId,
@@ -151,13 +156,21 @@ function collectEnvironments(
   >();
   for (const [
     id,
-    { providers, machineKind, threadAutoSettleOptOut, isConnected, snoozePresets },
+    {
+      providers,
+      machineKind,
+      threadAutoSettleOptOut,
+      threadSnoozeUntilThread,
+      isConnected,
+      snoozePresets,
+    },
   ] of environments) {
     nextProvidersByEnvironmentId.set(id, providers);
     nextSnoozePresetsByEnvironmentId.set(id, snoozePresets);
     nextMachineByEnvironmentId.set(id, machineKind);
     nextLoadedEnvironmentIds.add(id);
     if (threadAutoSettleOptOut) nextAutoSettleOptOutEnvironmentIds.add(id);
+    if (threadSnoozeUntilThread) nextSnoozeUntilThreadEnvironmentIds.add(id);
     if (isConnected) nextReorderableEnvironmentIds.add(id);
   }
   const providersByEnvironmentId =
@@ -178,6 +191,11 @@ function collectEnvironments(
     sameSet(previous.autoSettleOptOutEnvironmentIds, nextAutoSettleOptOutEnvironmentIds)
       ? previous.autoSettleOptOutEnvironmentIds
       : nextAutoSettleOptOutEnvironmentIds;
+  const snoozeUntilThreadEnvironmentIds =
+    previous !== undefined &&
+    sameSet(previous.snoozeUntilThreadEnvironmentIds, nextSnoozeUntilThreadEnvironmentIds)
+      ? previous.snoozeUntilThreadEnvironmentIds
+      : nextSnoozeUntilThreadEnvironmentIds;
   const reorderableEnvironmentIds =
     previous !== undefined &&
     sameSet(previous.pinReorderEnvironmentIds, nextReorderableEnvironmentIds)
@@ -194,6 +212,7 @@ function collectEnvironments(
     machineByEnvironmentId === previous.machineByEnvironmentId &&
     loadedEnvironmentIds === previous.settlementEnvironmentIds &&
     autoSettleOptOutEnvironmentIds === previous.autoSettleOptOutEnvironmentIds &&
+    snoozeUntilThreadEnvironmentIds === previous.snoozeUntilThreadEnvironmentIds &&
     reorderableEnvironmentIds === previous.pinReorderEnvironmentIds &&
     snoozePresetsByEnvironmentId === previous.snoozePresetsByEnvironmentId
   ) {
@@ -204,6 +223,7 @@ function collectEnvironments(
     machineByEnvironmentId,
     settlementEnvironmentIds: loadedEnvironmentIds,
     snoozeEnvironmentIds: loadedEnvironmentIds,
+    snoozeUntilThreadEnvironmentIds,
     pinningEnvironmentIds: loadedEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
     pinReorderEnvironmentIds: reorderableEnvironmentIds,
@@ -233,7 +253,8 @@ export function createThreadListEnvironmentsAtom(
         prior.machineKind === selected.machineKind &&
         prior.isConnected === selected.isConnected &&
         prior.snoozePresets === selected.snoozePresets &&
-        prior.threadAutoSettleOptOut === selected.threadAutoSettleOptOut;
+        prior.threadAutoSettleOptOut === selected.threadAutoSettleOptOut &&
+        prior.threadSnoozeUntilThread === selected.threadSnoozeUntilThread;
       next.set(id, selected);
       if (!unchanged) changed = true;
     }

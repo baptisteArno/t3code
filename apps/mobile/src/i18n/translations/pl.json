@@ -8924,5 +8924,13 @@
   "523d2191e2413dec": "Po przesunięciu palcem w dół na przycisku wysyłania, odpowiedzi na prośbę o zatwierdzenie, sekret lub połączenie albo zamknięciu lub odłożeniu otwartego wątku otwórz pierwszy wątek w skrzynce. Jeśli jest pusta, rozpocznij nowy wątek. Stuknięcie przycisku wysyłania pozostawia bieżący wątek otwarty.",
   "1cb25be99bf1762f": "Wyślij i przejdź do następnego wątku",
   "ad21fe61f8994151": ["waited ", ["duration"]],
-  "979ddb0cd28f7aec": ["Alert only for a thread waiting on your answer, approval or plan, or one that answered within ", ["minutes"], " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."]
+  "979ddb0cd28f7aec": ["Alert only for a thread waiting on your answer, approval or plan, or one that answered within ", ["minutes"], " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."],
+  "a7e9f12c736d0afd": "Uśpij do dokończenia wątku",
+  "85a17cde72001fb2": "Spróbuj innego tytułu.",
+  "245d2b7349957a97": "Tylko wątki wciąż otwarte na tej maszynie lub na maszynie z nią połączonej mogą obudzić ten wątek.",
+  "588c9b03bdfaf84b": "Brak otwartych wątków do oczekiwania",
+  "ba400c7c3881af91": "wątek",
+  "3b267581d137f675": "Do dokończenia wątku…",
+  "71cda472ec78c885": "Uśpione do dokończenia innego wątku",
+  "71c7e356f0d4f683": ["Uśpione do dokończenia „", ["title"], "”"]
 }

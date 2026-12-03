@@ -2,6 +2,7 @@ import { graphemePrefix } from "@t3tools/shared/graphemes";
 
 import {
   CommandId,
+  type EnvironmentId,
   MessageId,
   NodeId,
   TurnItemId,
@@ -1091,10 +1092,26 @@ function threadSettlement(
 }
 
 function threadSnooze(
-  thread: Parameters<typeof isSnoozed>[0],
+  thread: Parameters<typeof isSnoozed>[0] & {
+    readonly snoozedUntilThreadId?: ThreadId | null | undefined;
+    readonly snoozedUntilEnvironmentId?: EnvironmentId | null | undefined;
+  },
   nowMs: number,
-): Pick<OrchestratorMcpThreadListItem, "snoozed" | "snoozedUntil"> {
+): Pick<
+  OrchestratorMcpThreadListItem,
+  "snoozed" | "snoozedUntil" | "snoozedUntilThreadId" | "snoozedUntilEnvironmentId"
+> {
   const snoozed = isSnoozed(thread, nowMs);
+  if (snoozed && thread.snoozedUntilThreadId != null) {
+    return {
+      snoozed,
+      snoozedUntil: null,
+      snoozedUntilThreadId: thread.snoozedUntilThreadId,
+      ...(thread.snoozedUntilEnvironmentId == null
+        ? {}
+        : { snoozedUntilEnvironmentId: thread.snoozedUntilEnvironmentId }),
+    };
+  }
   return {
     snoozed,
     snoozedUntil:

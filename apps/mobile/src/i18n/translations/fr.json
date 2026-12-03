@@ -8315,5 +8315,13 @@
   "523d2191e2413dec": "Après un glissement vers le bas sur le bouton d’envoi, la réponse à une demande d’approbation, de secret ou de connexion, ou la clôture ou le report du fil ouvert, ouvre le premier fil de la boîte de réception. Si la boîte de réception est vide, commence un nouveau fil. Un appui sur envoyer vous garde sur le fil.",
   "1cb25be99bf1762f": "Envoyer et passer au fil suivant",
   "ad21fe61f8994151": ["a attendu ", ["duration"]],
-  "979ddb0cd28f7aec": ["Alerter seulement pour un fil qui attend votre réponse, votre approbation ou votre plan, ou qui a répondu dans les ", ["minutes"], " min suivant votre message (fenêtre de réponse rapide). Les exécutions longues, les échecs et les demandes d'invités restent silencieux."]
+  "979ddb0cd28f7aec": ["Alerter seulement pour un fil qui attend votre réponse, votre approbation ou votre plan, ou qui a répondu dans les ", ["minutes"], " min suivant votre message (fenêtre de réponse rapide). Les exécutions longues, les échecs et les demandes d'invités restent silencieux."],
+  "a7e9f12c736d0afd": "Reporter jusqu’à la clôture d’un fil",
+  "85a17cde72001fb2": "Essayez un autre titre.",
+  "245d2b7349957a97": "Seuls les fils encore ouverts sur cette machine, ou sur une machine qui lui est liée, peuvent réveiller celui-ci.",
+  "588c9b03bdfaf84b": "Aucun fil ouvert à attendre",
+  "ba400c7c3881af91": "un fil",
+  "3b267581d137f675": "Jusqu’à la clôture d’un fil…",
+  "71cda472ec78c885": "Reporté jusqu’à la clôture d’un autre fil",
+  "71c7e356f0d4f683": ["Reporté jusqu’à la clôture de « ", ["title"], " »"]
 }

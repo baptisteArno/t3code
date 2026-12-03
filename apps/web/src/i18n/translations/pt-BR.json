@@ -13125,5 +13125,14 @@
   "9b4f4c60756ba95f": "notificação filtro silêncio resposta rápida entrada aprovação precisa de você agora",
   "979ddb0cd28f7aec": ["Avisar só de uma thread que aguarda sua resposta, aprovação ou plano, ou de uma que respondeu até ", ["minutes"], " min depois da sua mensagem (janela de resposta rápida). Execuções longas, falhas e pedidos de convidados ficam em silêncio."],
   "f238d91a88839ac7": "Redefinir “Só quando uma thread precisar de você” para o padrão",
-  "ad21fe61f8994151": ["esperou ", ["duration"]]
+  "ad21fe61f8994151": ["esperou ", ["duration"]],
+  "71cda472ec78c885": "Adiada até outra thread ser concluída",
+  "0a4c5962ccbaeecf": "Adiar até uma thread ser concluída",
+  "71c7e356f0d4f683": ["Adiada até “", ["title"], "” ser concluída"],
+  "35a5b63121bdd540": "Adiar até qual thread ser concluída?",
+  "db44f0170dad60e5": "Nenhuma thread aberta para aguardar.",
+  "ba400c7c3881af91": "uma thread",
+  "3b267581d137f675": "Até uma thread ser concluída…",
+  "c81509f352a9c95d": "Até uma thread ser concluída…",
+  "ae1659611f4e4f74": "Adiar até ser concluída"
 }

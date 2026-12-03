@@ -771,7 +771,10 @@ function layoutThreadGroupSection(input: {
           dot: collapsed ? resolveProjectFolderDot(members) : null,
           pullRequestCount: threadGroupPullRequestCount(members),
           sharedWakeAt:
-            section === "snoozed" && members.every((member) => member.snoozedUntil === wake)
+            section === "snoozed" &&
+            members.every(
+              (member) => member.snoozedUntilThreadId == null && member.snoozedUntil === wake,
+            )
               ? wake
               : null,
           environmentIds: [...new Set(members.map((member) => member.environmentId))].sort(),
@@ -1135,13 +1138,17 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   );
   const timeLabel = createThreadListTimeLabelResolver(resolve);
   const threadItems = input.items.map((item): ThreadListRowItem<P> => {
+    const { snoozedUntil, snoozedUntilThreadId } = item.thread;
     const snoozeWakeLabelText =
-      item.snoozed &&
-      item.thread.snoozedUntil != null &&
-      input.snoozeLabelNow !== undefined &&
-      !(item.thread.group && sharedWakeGroups.has(item.thread.group.id))
-        ? snoozeWakeLabel(item.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
-        : undefined;
+      !item.snoozed ||
+      snoozedUntil == null ||
+      input.snoozeLabelNow === undefined ||
+      (item.thread.group && sharedWakeGroups.has(item.thread.group.id))
+        ? undefined
+        : snoozedUntilThreadId != null
+          ? // The row swaps in the thread's title, which it reads apart from this list.
+            resolve(msg`a thread`)
+          : snoozeWakeLabel(snoozedUntil, { now: input.snoozeLabelNow }, resolve);
     const move =
       item.variant === "card"
         ? input.moveAvailability?.get(`${item.thread.environmentId}:${item.thread.id}`)

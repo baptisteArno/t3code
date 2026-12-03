@@ -49,6 +49,8 @@ export const settle: ThreadShellUpdate = (thread, now, accepted) =>
         pinOrderKey: null,
         snoozedAt: null,
         snoozedUntil: null,
+        snoozedUntilThreadId: null,
+        snoozedUntilEnvironmentId: null,
       };
 
 export const unsettle =
@@ -68,7 +70,12 @@ export const unsettle =
   });
 
 export const snooze =
-  (input: Pick<SnoozeThreadInput, "snoozedUntil">): ThreadShellUpdate =>
+  (
+    input: Pick<SnoozeThreadInput, "snoozedUntil"> & {
+      readonly snoozedUntilThreadId?: SnoozeThreadInput["snoozedUntilThreadId"];
+      readonly snoozedUntilEnvironmentId?: SnoozeThreadInput["snoozedUntilEnvironmentId"];
+    },
+  ): ThreadShellUpdate =>
   (thread, now, accepted) =>
     (!accepted &&
       ((thread.pendingRuntimeRequest !== null &&
@@ -80,11 +87,15 @@ export const snooze =
           ...thread,
           snoozedUntil: DateTime.makeUnsafe(input.snoozedUntil),
           snoozedAt: now,
+          snoozedUntilThreadId: input.snoozedUntilThreadId ?? null,
+          snoozedUntilEnvironmentId: input.snoozedUntilEnvironmentId ?? null,
         };
 
 export const unsnooze: ThreadShellUpdate = (thread) => ({
   ...thread,
   snoozedUntil: null,
+  snoozedUntilThreadId: null,
+  snoozedUntilEnvironmentId: null,
   snoozedAt: null,
 });
 
@@ -105,6 +116,8 @@ export const pin =
       ? { settledOverride: "active" as const, settledAt: null, unsettledAt: now }
       : {}),
     snoozedUntil: null,
+    snoozedUntilThreadId: null,
+    snoozedUntilEnvironmentId: null,
     snoozedAt: null,
   });
 

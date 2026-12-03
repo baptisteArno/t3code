@@ -1,3 +1,5 @@
+import { snoozeTargetOf } from "@t3tools/client-runtime/operations";
+import { pickSnoozeTargetThread } from "./SnoozeUntilThreadSheet";
 import { useNavigation } from "@react-navigation/native";
 import { useAdvancingParkActions } from "./nextThreadAfterSend";
 import { useGT, useMessages } from "gt-react-native";
@@ -13,6 +15,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -117,6 +120,26 @@ export function ThreadHeader(props: {
               );
           },
         })),
+        ...(serverConfig.environment.capabilities.threadSnoozeUntilThread === true
+          ? [
+              {
+                id: "snooze:thread",
+                title: gt`Until a thread settles…`,
+                onPress: () =>
+                  void pickSnoozeTargetThread(navigation, {
+                    environmentId: thread.environmentId,
+                    threadId: thread.id,
+                  }).then((target) => {
+                    if (target !== null)
+                      void triage.snoozeThread(
+                        thread,
+                        INDEFINITE_SNOOZE_UNTIL,
+                        snoozeTargetOf(thread, target),
+                      );
+                  }),
+              },
+            ]
+          : []),
         {
           id: "custom",
           title: gt({ context: "custom snooze time" })`Custom…`,

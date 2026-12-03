@@ -12627,5 +12627,14 @@
   "9b4f4c60756ba95f": "notification filter quiet quick reply input approval needs you now silent",
   "979ddb0cd28f7aec": ["Alert only for a thread waiting on your answer, approval or plan, or one that answered within ", ["minutes"], " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."],
   "f238d91a88839ac7": "Reset only when a thread needs you to default",
-  "ad21fe61f8994151": ["waited ", ["duration"]]
+  "ad21fe61f8994151": ["waited ", ["duration"]],
+  "71cda472ec78c885": "Snoozed until another thread settles",
+  "0a4c5962ccbaeecf": "Snooze until a thread settles",
+  "71c7e356f0d4f683": ["Snoozed until “", ["title"], "” settles"],
+  "35a5b63121bdd540": "Snooze until which thread settles?",
+  "db44f0170dad60e5": "No open threads to wait on.",
+  "ba400c7c3881af91": "a thread",
+  "3b267581d137f675": "Until a thread settles…",
+  "c81509f352a9c95d": "Until a thread settles…",
+  "ae1659611f4e4f74": "Snooze until settled"
 }
