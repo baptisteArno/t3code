@@ -1,5 +1,5 @@
 import {
-  SERVER_DESKTOP_BROWSER_PROFILE,
+  isServerHostedBrowserProfile,
   type EnvironmentId,
   type PreviewAppearancePreference,
   type PreviewOpenInput,
@@ -43,10 +43,9 @@ export async function openPreviewSession<E>(
     return AsyncResult.failure(Cause.fail(defaults));
   }
   const profileId = input.profileId ?? defaults.profileId;
-  const runtime =
-    profileId === SERVER_DESKTOP_BROWSER_PROFILE.id
-      ? "server"
-      : (input.runtime ?? previewRuntimeFor(input.threadRef.environmentId));
+  const runtime = isServerHostedBrowserProfile(profileId)
+    ? "server"
+    : (input.runtime ?? previewRuntimeFor(input.threadRef.environmentId));
   const result = await input.openPreview({
     environmentId: input.threadRef.environmentId,
     input: {

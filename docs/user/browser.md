@@ -17,6 +17,10 @@ Configure defaults in **Settings → Browser**:
 - **Viewport, zoom & appearance**: Set **Default browser viewport** (fill, freeform, or phone/tablet presets with portrait/landscape rotation), **Default browser zoom**, and **Default browser appearance** (system/light/dark).
 - **Links & search**: Configure **Open links in** and **Search engine**.
 
+On a server configured with a shared Chrome desktop, choose **Browser → Shared Chrome**. Use the address bar inside the Chrome window. The Chrome session stays open on the server when you close the tab. Open it in only one thread or remote viewer at a time.
+
+Take control to complete sign-in yourself. Click the field in Chrome, then paste from your own device. After signing in, use **Release control** to let the agent resume with screenshots and clicks. The agent sees the desktop image and uses screen coordinates for controls inside Chrome.
+
 ## Pick elements, annotate, and record
 
 - **Element picker & annotations**: Pick elements or annotate regions on the page to attach them directly into the composer as inline context chips. What is typed in a password field, or in a field the page shows as dots, reaches the chip as dots.

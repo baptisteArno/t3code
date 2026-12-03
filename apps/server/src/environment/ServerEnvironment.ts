@@ -23,7 +23,7 @@ import { resolveServerSelfUpdateCapability } from "../cloud/selfUpdate.ts";
 import { resolveServiceLauncherMode } from "../cloud/serviceLauncherClient.ts";
 import * as ServerConfig from "../config.ts";
 import { databaseMigrationHead } from "../persistence/databaseMigrationHead.ts";
-import { desktopBrowserExecutable } from "../preview/PreviewBrowserHost.ts";
+import { desktopBrowserExecutable, sharedBrowserViewerUrl } from "../preview/PreviewBrowserHost.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { isSpeechPlatformSupported } from "../speech/platform.ts";
 import { resolveServerEnvironmentLabel } from "./ServerEnvironmentLabel.ts";
@@ -305,6 +305,7 @@ export const make = Effect.gen(function* () {
         : {}),
       serverBrowser: true,
       ...(desktopBrowserExecutable(hostPlatform, hostEnv) ? { serverDesktopBrowser: true } : {}),
+      ...(sharedBrowserViewerUrl(hostEnv) ? { serverSharedBrowser: true } : {}),
       peerLinks: true,
       mcpModeLimitHeader: true,
       linkFence: true,

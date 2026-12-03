@@ -16,7 +16,11 @@ import {
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
 } from "@t3tools/client-runtime/thread-pull-requests";
-import { SERVER_DESKTOP_BROWSER_PROFILE } from "@t3tools/contracts";
+import {
+  isServerHostedBrowserProfile,
+  SERVER_DESKTOP_BROWSER_PROFILE,
+  SERVER_SHARED_BROWSER_PROFILE,
+} from "@t3tools/contracts";
 import type {
   ContextMenuItem,
   EnvironmentId,
@@ -652,6 +656,8 @@ function surfaceTitle(
       return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
+      if (snapshot?.profileId === SERVER_SHARED_BROWSER_PROFILE.id)
+        return SERVER_SHARED_BROWSER_PROFILE.name;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return resolve(msg("Browser"));
       if (snapshot.navStatus.title.trim().length > 0) return snapshot.navStatus.title;
       try {
@@ -1210,15 +1216,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
   const defaultProfiles = useBrowserDefaults().profiles;
   const serverConfigs = useServerConfigs();
-  const desktopBrowser =
-    props.environmentId !== null &&
-    serverConfigs.get(props.environmentId)?.environment.capabilities.serverDesktopBrowser === true;
-  const browserProfiles = desktopBrowser
-    ? [
-        ...defaultProfiles.filter((profile) => profile.id !== SERVER_DESKTOP_BROWSER_PROFILE.id),
-        SERVER_DESKTOP_BROWSER_PROFILE,
-      ]
-    : defaultProfiles;
+  const capabilities =
+    props.environmentId === null
+      ? undefined
+      : serverConfigs.get(props.environmentId)?.environment.capabilities;
+  const browserProfiles = [
+    ...defaultProfiles.filter((profile) => !isServerHostedBrowserProfile(profile.id)),
+    ...(capabilities?.serverDesktopBrowser ? [SERVER_DESKTOP_BROWSER_PROFILE] : []),
+    ...(capabilities?.serverSharedBrowser ? [SERVER_SHARED_BROWSER_PROFILE] : []),
+  ];
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
   const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);

@@ -33,6 +33,16 @@ export const SERVER_DESKTOP_BROWSER_PROFILE: BrowserProfile = {
   kind: "persistent",
 };
 
+export const SERVER_SHARED_BROWSER_PROFILE: BrowserProfile = {
+  id: "shared-chrome",
+  name: "Shared Chrome",
+  kind: "persistent",
+};
+
+export function isServerHostedBrowserProfile(id: string | undefined): boolean {
+  return id === SERVER_DESKTOP_BROWSER_PROFILE.id || id === SERVER_SHARED_BROWSER_PROFILE.id;
+}
+
 export const BUILT_IN_BROWSER_PROFILES: ReadonlyArray<BrowserProfile> = [
   { id: DEFAULT_BROWSER_PROFILE_ID, name: "Default", kind: "persistent" },
   { id: INCOGNITO_BROWSER_PROFILE_ID, name: "Incognito", kind: "incognito" },

@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   allowsPreviewTunnel,
-  SERVER_DESKTOP_BROWSER_PROFILE,
+  isServerHostedBrowserProfile,
   type EnvironmentId,
   type PreviewRuntime,
   type PreviewSessionSnapshot,
@@ -52,10 +52,7 @@ export function alternatePreviewRuntime(
   snapshot: Pick<PreviewSessionSnapshot, "runtime" | "profileId"> | null | undefined,
 ): PreviewRuntime | null {
   if (!snapshot || !serverBrowser || !isPreviewSupportedInRuntime()) return null;
-  if (
-    environmentId === primaryEnvironmentId ||
-    snapshot.profileId === SERVER_DESKTOP_BROWSER_PROFILE.id
-  ) {
+  if (environmentId === primaryEnvironmentId || isServerHostedBrowserProfile(snapshot.profileId)) {
     return null;
   }
   if (snapshot.runtime === "server") return desktopLoadsLoopback ? "desktop" : null;
@@ -84,7 +81,7 @@ export function rendersServerTabNatively(
     isElectron &&
     snapshot?.runtime === "server" &&
     !snapshot.headless &&
-    snapshot.profileId !== SERVER_DESKTOP_BROWSER_PROFILE.id &&
+    !isServerHostedBrowserProfile(snapshot.profileId) &&
     primaryEnvironmentId !== null &&
     environmentId === primaryEnvironmentId
   );

@@ -29,6 +29,7 @@ interface Props {
   canGoForward: boolean;
   refreshDisabled: boolean;
   inputDisabled?: boolean | undefined;
+  addressHint?: string | undefined;
   /** Owned by the caller so its shortcut handler can focus the address bar directly. */
   urlInputRef: RefObject<HTMLInputElement | null>;
   onBack: () => void;
@@ -60,6 +61,7 @@ export function PreviewChromeRow({
   canGoForward,
   refreshDisabled,
   inputDisabled,
+  addressHint,
   urlInputRef: inputRef,
   onBack,
   onForward,
@@ -186,8 +188,8 @@ export function PreviewChromeRow({
                       inputRef.current?.blur();
                     }
                   }}
-                  placeholder={gt`Search or enter URL`}
-                  aria-label={gt`Search or enter URL`}
+                  placeholder={addressHint ?? gt`Search or enter URL`}
+                  aria-label={addressHint ?? gt`Search or enter URL`}
                   data-workspace-focus-default
                   spellCheck={false}
                   disabled={inputDisabled}
