@@ -137,6 +137,8 @@ export interface ReorderActiveThreadInput extends ThreadCommandInput {
 
 export interface SnoozeThreadInput extends ThreadCommandInput {
   readonly snoozedUntil: string;
+  /** Wake when this thread settles; `snoozedUntil` is then the indefinite wake time. */
+  readonly snoozedUntilThreadId?: ThreadId;
 }
 
 export interface UnsnoozeThreadInput extends ThreadCommandInput {
@@ -712,6 +714,9 @@ export const snoozeThread = Effect.fn("EnvironmentCommands.snoozeThread")(functi
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     snoozedUntil: input.snoozedUntil,
+    ...(input.snoozedUntilThreadId === undefined
+      ? {}
+      : { snoozedUntilThreadId: input.snoozedUntilThreadId }),
   });
 });
 

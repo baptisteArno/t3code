@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { effectiveSnoozed, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -12,6 +13,7 @@ import { useNowMinuteMs } from "../../lib/clock";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
+import { pickSnoozeTargetThread } from "./SnoozeUntilThreadSheet";
 import { useAdvancingParkActions } from "./nextThreadAfterSend";
 import {
   resolveThreadListV2SnoozeMenuSelection,
@@ -40,7 +42,9 @@ export function useThreadStateButtons(thread: EnvironmentThreadShell | null, can
   const listActions = useThreadListActions();
   const { unsettleThread, unsnoozeThread } = listActions;
   const { settleThread, snoozeThread } = useAdvancingParkActions(listActions);
-  const { snoozePresetsByEnvironmentId } = useAtomValue(threadListEnvironmentsAtom);
+  const { snoozePresetsByEnvironmentId, snoozeUntilThreadEnvironmentIds } = useAtomValue(
+    threadListEnvironmentsAtom,
+  );
   const now = new Date(useNowMinuteMs()).toISOString();
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   if (!thread) return null;
@@ -104,6 +108,22 @@ export function useThreadStateButtons(thread: EnvironmentThreadShell | null, can
               subtitle: preset.whenLabel,
               onPress: () => snooze(preset.id),
             })),
+            ...(snoozeUntilThreadEnvironmentIds.has(thread.environmentId)
+              ? [
+                  {
+                    id: "snooze:thread",
+                    title: gt`Until a thread settles…`,
+                    onPress: () =>
+                      void pickSnoozeTargetThread(navigation, {
+                        environmentId: thread.environmentId,
+                        threadId: thread.id,
+                      }).then((targetId) => {
+                        if (targetId !== null)
+                          void snoozeThread(thread, INDEFINITE_SNOOZE_UNTIL, targetId);
+                      }),
+                  },
+                ]
+              : []),
             {
               id: "snooze:custom",
               title: gt({ context: "custom snooze time" })`Custom…`,

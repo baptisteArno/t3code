@@ -118,7 +118,11 @@ type ParkedThread = Pick<EnvironmentThreadShell, "environmentId" | "id" | "proje
  */
 export function useAdvancingParkActions<Thread extends ParkedThread>(actions: {
   readonly settleThread: (thread: Thread) => Promise<boolean>;
-  readonly snoozeThread: (thread: Thread, snoozedUntil: string) => Promise<boolean>;
+  readonly snoozeThread: (
+    thread: Thread,
+    snoozedUntil: string,
+    snoozedUntilThreadId?: ThreadId,
+  ) => Promise<boolean>;
 }) {
   const advanceAfterSend = useAdvanceAfterSend();
   const park = async (thread: Thread, run: () => Promise<boolean>) => {
@@ -141,8 +145,8 @@ export function useAdvancingParkActions<Thread extends ParkedThread>(actions: {
   };
   return {
     settleThread: (thread: Thread) => park(thread, () => actions.settleThread(thread)),
-    snoozeThread: (thread: Thread, snoozedUntil: string) =>
-      park(thread, () => actions.snoozeThread(thread, snoozedUntil)),
+    snoozeThread: (thread: Thread, snoozedUntil: string, snoozedUntilThreadId?: ThreadId) =>
+      park(thread, () => actions.snoozeThread(thread, snoozedUntil, snoozedUntilThreadId)),
   };
 }
 

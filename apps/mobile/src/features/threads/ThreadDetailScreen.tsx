@@ -14,9 +14,11 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-visits";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   useChildThreadInputs,
   useEnvironmentServerConfig,
+  useQuietThreadShell,
   useThreadReportedModelSelection,
 } from "../../state/entities";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
@@ -689,6 +691,12 @@ function ThreadDetailBody(
   const configLoaded = props.serverConfig !== null;
   const snoozed = configLoaded && effectiveSnoozed(props.selectedThread, { now: lifecycleNow });
   const snoozedUntil = props.selectedThread.snoozedUntil;
+  const snoozeTargetId = props.selectedThread.snoozedUntilThreadId ?? null;
+  const snoozeTarget = useQuietThreadShell(
+    snoozeTargetId === null
+      ? null
+      : scopeThreadRef(props.selectedThread.environmentId, snoozeTargetId),
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- arms a timer that refreshes the lifecycle clock when the thread's snooze expires
   useEffect(() => {
     if (!snoozed || snoozedUntil === null) return;
@@ -850,9 +858,13 @@ function ThreadDetailBody(
       key: "lifecycle",
       icon: settled && !lifecycleSnoozed ? "checkmark.circle" : "alarm",
       label: lifecycleSnoozed
-        ? wake === null
-          ? gt({ context: "thread state" })`Snoozed`
-          : gt`Snoozed, ${{ time: wake }} left`
+        ? snoozeTargetId !== null
+          ? snoozeTarget?.title
+            ? gt`Snoozed until “${{ title: snoozeTarget.title }}” settles`
+            : gt`Snoozed until another thread settles`
+          : wake === null
+            ? gt({ context: "thread state" })`Snoozed`
+            : gt`Snoozed, ${{ time: wake }} left`
         : settled
           ? gt({ context: "thread state" })`Settled`
           : gt`Woke from snooze`,

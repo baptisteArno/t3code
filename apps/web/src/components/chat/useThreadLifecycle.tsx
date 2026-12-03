@@ -62,7 +62,12 @@ import { composerDraftHasUserContent, useComposerDraftStore } from "../../compos
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
-import { useChildThreadInputs, readThreadShell, waitForThreadShell } from "../../state/entities";
+import {
+  useChildThreadInputs,
+  readThreadShell,
+  useThreadShell,
+  waitForThreadShell,
+} from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import { ThreadStatusLine } from "./ThreadStatusLine";
@@ -659,6 +664,12 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     : null;
   // The relative times read the clock; nowMinute re-renders them on the minute.
   const snoozedUntil = activeThreadShell?.snoozedUntil ?? null;
+  const snoozeTargetThreadId = activeThreadShell?.snoozedUntilThreadId ?? null;
+  const snoozeTarget = useThreadShell(
+    activeThreadShell && snoozeTargetThreadId
+      ? scopeThreadRef(activeThreadShell.environmentId, snoozeTargetThreadId)
+      : null,
+  );
   const settledAt = activeThreadShell?.settledAt ?? null;
   // Same rounding as the sidebar's snoozed shelf, so both read the same hour.
   const snoozeNow = `${nowMinute}:00.000Z`;
@@ -673,9 +684,13 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       <ThreadStatusLine
         icon={<AlarmClockIcon />}
         label={
-          snoozeWake
-            ? gt`Snoozed, ${{ remaining: snoozeWake }} left`
-            : gt({ context: "thread status" })`Snoozed`
+          snoozeTargetThreadId
+            ? snoozeTarget?.title
+              ? gt`Snoozed until “${{ title: snoozeTarget.title }}” settles`
+              : gt`Snoozed until another thread settles`
+            : snoozeWake
+              ? gt`Snoozed, ${{ remaining: snoozeWake }} left`
+              : gt({ context: "thread status" })`Snoozed`
         }
         clockMinute={nowMinute}
         actionLabel={isUnsnoozing ? gt`Waking...` : gt`Wake now`}

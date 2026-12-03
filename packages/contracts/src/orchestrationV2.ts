@@ -249,6 +249,28 @@ export const isListedThreadLineage = (lineage: OrchestrationV2AppThreadLineage):
   lineage.sideChat !== true &&
   lineage.workflowStep !== true;
 
+/** A thread another can snooze until: listed, not delegated, still open, and not itself. */
+export const canSnoozeUntilThread = (
+  snoozed: { readonly id: string },
+  target: {
+    readonly id: string;
+    readonly lineage: OrchestrationV2AppThreadLineage;
+    readonly delegatedFrom?: unknown;
+    readonly archivedAt: unknown;
+    readonly settledAt: unknown;
+    readonly deletedAt?: unknown;
+  },
+): boolean =>
+  target.id !== snoozed.id &&
+  isListedThreadLineage(target.lineage) &&
+  target.delegatedFrom == null &&
+  target.archivedAt == null &&
+  target.settledAt == null &&
+  target.deletedAt == null;
+
+/** The wake time of a snooze that only the user, or the thread it snoozes until, ends. */
+export const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
+
 export const OrchestrationV2ContextTransferType = Schema.Literals([
   "fork",
   "provider_handoff",
@@ -607,6 +629,11 @@ export const OrchestrationV2AppThread = Schema.Struct({
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  /**
+   * The thread this snooze lasts until: its settling, archiving or deletion wakes this thread.
+   * `snoozedUntil` holds `INDEFINITE_SNOOZE_UNTIL` meanwhile.
+   */
+  snoozedUntilThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
@@ -2598,6 +2625,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
+  snoozedUntilThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -2780,6 +2808,7 @@ export const OrchestrationV2AppThreadJson = OrchestrationV2AppThread.mapFields((
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
+  snoozedUntilThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
@@ -3249,6 +3278,7 @@ export const OrchestrationV2ThreadShellJson = OrchestrationV2ThreadShell.mapFiel
   unsettledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   snoozedUntil: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
+  snoozedUntilThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtcFromString)),
@@ -3562,6 +3592,8 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     snoozedUntil: IsoDateTime,
+    /** Wake when this thread settles, is archived or is deleted, sent with the indefinite wake time. */
+    snoozedUntilThreadId: Schema.optional(ThreadId),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.unsnooze"),
@@ -3999,6 +4031,14 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
 // Excluded from dispatchCommand so only the server can send these.
 const OrchestrationV2InternalCommand = Schema.Union([
+  /** The thread a snooze was until settled; `snoozedAt` names the snooze it ends. */
+  Schema.Struct({
+    type: Schema.Literal("thread.snooze.target-wake"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    snoozedUntilThreadId: ThreadId,
+    snoozedAt: Schema.String,
+  }),
   /** The thread's own agent asked to settle once this run ends. */
   Schema.Struct({
     type: Schema.Literal("thread.settle.request"),
