@@ -129,6 +129,8 @@ export interface ThreadActionMenuState {
     readonly settlement: boolean;
     readonly autoSettleOptOut: boolean;
     readonly snooze: boolean;
+    /** The environment wakes a snooze when another thread settles. */
+    readonly snoozeUntilThread: boolean;
     readonly pinning: boolean;
     readonly titleRegeneration: boolean;
   };
@@ -269,6 +271,7 @@ function withShortcutDetails(
 
 function snoozeChildren(
   presets: ReadonlyArray<SnoozePreset>,
+  untilThread: boolean,
   resolve: MessageResolver,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   return [
@@ -277,10 +280,19 @@ function snoozeChildren(
       label: preset.label,
       detail: preset.whenLabel,
     })),
+    ...(untilThread
+      ? [
+          {
+            id: "snooze:thread" as const,
+            label: resolve(msg("Until a thread settles…")),
+            separatorBefore: presets.length > 0,
+          },
+        ]
+      : []),
     {
       id: "snooze:custom" as const,
       label: resolve(msg("Custom…")),
-      separatorBefore: presets.length > 0,
+      separatorBefore: presets.length > 0 && !untilThread,
     },
   ];
 }
@@ -394,7 +406,11 @@ export function buildSidebarThreadMenuItems(
                 id: "snooze" as const,
                 label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
                 disabled: !state.canSnoozeNow,
-                children: snoozeChildren(state.snoozePresets, resolve),
+                children: snoozeChildren(
+                  state.snoozePresets,
+                  state.supports.snoozeUntilThread,
+                  resolve,
+                ),
               },
         ]
       : []),
@@ -594,7 +610,11 @@ export function buildThreadActionMenuItems(
                 label: resolve(msg({ context: "verb, snooze the thread" })`Snooze`),
                 icon: "clock",
                 disabled: !state.canSnoozeNow,
-                children: snoozeChildren(state.snoozePresets, resolve),
+                children: snoozeChildren(
+                  state.snoozePresets,
+                  state.supports.snoozeUntilThread,
+                  resolve,
+                ),
               },
         ]
       : []),
