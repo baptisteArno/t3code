@@ -810,9 +810,9 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
     [
       "xcodebuild",
       "-workspace",
-      path.join(app, "ios/T3CodeDev.xcworkspace"),
+      path.join(app, "ios/CadenceDev.xcworkspace"),
       "-scheme",
-      "T3CodeDev",
+      "CadenceDev",
       ...simulatorBuild,
       "-derivedDataPath",
       output,
@@ -823,7 +823,7 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
     true,
   );
   yield* command("ditto", [
-    path.join(output, "Build/Products/Debug-iphonesimulator", artifactNames.ios),
+    path.join(output, "Build/Products/Debug-iphonesimulator/CadenceDev.app"),
     path.join(staging, artifactNames.ios),
   ]);
 });
