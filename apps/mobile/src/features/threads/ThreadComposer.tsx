@@ -124,6 +124,7 @@ import {
   type ComposerSendPresentation,
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
+import { SwipeDownAction } from "./SwipeDownAction";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
@@ -205,12 +206,18 @@ export interface ThreadComposerProps {
   readonly onStopThread: () => void;
   /** Present while the thread's queue is held. */
   readonly onResumeQueue: (() => Promise<void>) | null;
-  /** `stillSendable` reports whether the draft is unchanged after any wait before sending. */
+  /**
+   * `stillSendable` reports whether the draft is unchanged after any wait before sending.
+   * `advance` opens the next thread after this message when Next thread after sending is on.
+   */
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
+    advance?: boolean,
   ) => Promise<MessageId | null>;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
+  /** Next thread after sending applies here, so a swipe down on send can advance. */
+  readonly offersAdvance: boolean;
   readonly canSwitchProvider: boolean;
   readonly onHeightChange?: (height: number) => void;
   readonly onEditorFocusChange?: (focused: boolean) => void;
@@ -227,6 +234,8 @@ const FOLLOW_UP_ACTION_LABEL = {
   restart: msg("Restart turn"),
 } as const;
 
+const SEND_AND_ADVANCE_LABEL = msg("Send and go to next thread");
+
 const FOLLOW_UP_ACTION_SUBTITLE = {
   queue: msg("Run after the current turn"),
   steer: msg("Interrupt what the agent is doing"),
@@ -238,11 +247,15 @@ function SendActionButton(props: {
   readonly accessibilityLabel: string;
   readonly presentation: ComposerSendPresentation;
   readonly disabled: boolean;
-  readonly onSend: (followUp?: ActiveTurnComposerAction) => void;
+  /** Next thread after sending is on, so a swipe down on the button sends and advances. */
+  readonly offersAdvance: boolean;
+  readonly onSend: (followUp?: ActiveTurnComposerAction, advance?: boolean) => void;
 }) {
   const { presentation } = props;
   const gt = useGT();
   const m = useMessages();
+  const offersAdvance = props.offersAdvance && !props.disabled;
+  const sendAndAdvance = () => props.onSend(undefined, true);
   const button = (
     <ComposerActionButton
       accessibilityLabel={props.accessibilityLabel}
@@ -251,15 +264,24 @@ function SendActionButton(props: {
       variant="primary"
       disabled={props.disabled}
       onPress={() => props.onSend()}
+      accessibilityActions={
+        offersAdvance ? [{ name: "sendAndAdvance", label: m(SEND_AND_ADVANCE_LABEL) }] : undefined
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "sendAndAdvance") sendAndAdvance();
+      }}
     />
   );
-  if (!presentation.offersFollowUpChoice || presentation.action === null || props.disabled) {
-    return button;
+  const swipeToAdvance = (child: ReactNode) =>
+    offersAdvance ? <SwipeDownAction onSwipe={sendAndAdvance}>{child}</SwipeDownAction> : child;
+  if (props.disabled) return button;
+  if (!presentation.offersFollowUpChoice || presentation.action === null) {
+    return swipeToAdvance(button);
   }
   const actions = [presentation.action, presentation.alternate].filter(
     (action): action is ActiveTurnComposerAction => action !== null,
   );
-  return (
+  return swipeToAdvance(
     <Menu
       accessibilityLabel={gt`Choose how to send this message`}
       shouldOpenOnLongPress
@@ -274,7 +296,7 @@ function SendActionButton(props: {
       }
     >
       {button}
-    </Menu>
+    </Menu>,
   );
 }
 
@@ -567,6 +589,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     isRecordingDictation ||
     voiceInput.state.phase === "transcribing" ||
     voiceInput.state.phase === "post-processing";
+  const offersAdvance = props.offersAdvance && queuedEdit === null && !isRecordingDictation;
   // The spoken message is the content, so Send takes the slot an empty draft gives to Stop or Resume.
   const dictationOwnsSend = isRecordingDictation || voiceInput.sendPending;
   const isExpanded = isFocused || settingsSheetPresentation.keepsComposerExpanded;
@@ -607,8 +630,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     readResetGeneration,
     blocked: voiceInput.blocksSubmission,
     onPasteImages: props.onNativePasteImages,
-    onSubmit: (followUp) => {
-      if (canSend) void handleSend(followUp);
+    onSubmit: (followUp, advance) => {
+      if (canSend) void handleSend(followUp, advance);
     },
   });
 
@@ -689,10 +712,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.onEditorFocusChange(false);
     onEditorFocusChange?.(false);
   };
-  const handleSend = async (followUp?: ActiveTurnComposerAction) => {
+  const handleSend = async (followUp?: ActiveTurnComposerAction, advance = false) => {
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Native can accept a paste before the render that disables Send.
-    if (nativePasteSubmit.deferSend(followUp)) return;
+    if (nativePasteSubmit.deferSend(followUp, advance)) return;
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
       if (openUsageLimits()) onChangeDraftMessage("");
       return;
@@ -704,7 +727,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     if (
       !flushed ||
       !ownsActiveDraft() ||
-      nativePasteSubmit.deferSend(followUp) ||
+      nativePasteSubmit.deferSend(followUp, advance) ||
       appAtomRegistry.get(composerContextImportsAtom)[composerDraftKey]
     ) {
       inFlightThreadIdsRef.current.delete(threadKey);
@@ -722,7 +745,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         )
       );
     };
-    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable));
+    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable, advance));
     inFlightThreadIdsRef.current.delete(threadKey);
     if (AsyncResult.isFailure(sent)) {
       console.error("[composer] send failed", squashAtomCommandFailure(sent));
@@ -1174,13 +1197,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       alternate && sendPresentation.alternate !== null
                         ? sendPresentation.alternate
                         : undefined,
+                      alternate && sendPresentation.alternate === null && offersAdvance,
                     )
                   }
                   submitTitle={sendPresentation.label}
                   alternateSubmitTitle={
-                    sendPresentation.alternate === null
-                      ? sendPresentation.label
-                      : messages(FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate])
+                    sendPresentation.alternate !== null
+                      ? messages(FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate])
+                      : offersAdvance
+                        ? messages(SEND_AND_ADVANCE_LABEL)
+                        : sendPresentation.label
                   }
                   {...compactEditor.editorProps}
                   textStyle={{
@@ -1260,6 +1286,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     accessibilityLabel={sendBlockedReason ?? sendLabel}
                     presentation={sendPresentation}
                     disabled={!canTapSend}
+                    offersAdvance={offersAdvance}
                     onSend={submitDraft}
                   />
                 )}
