@@ -138,7 +138,8 @@ export function shortcutForContext(
     context.composerRequiresModifier &&
     (binding.command === "composer.sendAlternate" ||
       binding.command === "composer.sendBackground" ||
-      binding.command === "composer.sendAndNextThread") &&
+      binding.command === "composer.sendAndNextThread" ||
+      binding.command === "composer.sendAndStay") &&
     shortcut.key === "enter" &&
     shortcut.modKey &&
     !shortcut.metaKey &&

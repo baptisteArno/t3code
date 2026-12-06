@@ -27,7 +27,18 @@ import {
 
 export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
 export type ComposerSlashCommand = "model" | "side" | "btw" | "clear";
-export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
+export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate" | "stay";
+
+/**
+ * Whether a send skips Next thread after sending. Mod+Enter does the opposite of Enter: with that
+ * setting on it stays, whether it queues, steers or sends; with it off it goes to the next thread.
+ */
+export function composerIntentStaysOnThread(
+  intent: ComposerSubmissionIntent,
+  nextThreadAfterSend: boolean,
+) {
+  return intent === "stay" || intent === "alternate" || (intent === "next" && nextThreadAfterSend);
+}
 
 export interface ComposerTrigger {
   kind: ComposerTriggerKind;
@@ -97,6 +108,7 @@ export function composerSubmissionIntentForKey(input: {
   if (command === "composer.sendBackground" && input.isDraftThread) return "background";
   if (command === "composer.sendAndNewThread" && !input.isDraftThread) return "background";
   if (command === "composer.sendAndNextThread" && !input.isDraftThread) return "next";
+  if (command === "composer.sendAndStay" && !input.isDraftThread && !input.isRunning) return "stay";
   if (command !== null || event.key !== "Enter" || event.shiftKey || event.altKey) return null;
   if (
     composerRequiresModifier(input.sendShortcut, input.prompt ?? "") &&

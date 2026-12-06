@@ -10,6 +10,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   clampCollapsedComposerCursor,
   collapseExpandedComposerCursor,
+  composerIntentStaysOnThread,
   composerSubmissionIntentForKey,
   composerStateAtPromptEnd,
   detectComposerTrigger,
@@ -176,6 +177,16 @@ describe("composerSubmissionIntentForKey", () => {
     { event: { ...enter, repeat: true } },
   ])("does not submit with %j", (override) => {
     expect(composerSubmissionIntentForKey({ ...input, event: enter, ...override })).toBeNull();
+  });
+});
+
+describe("composerIntentStaysOnThread", () => {
+  it("makes Mod+Enter do the opposite of Enter with Next thread after sending", () => {
+    expect(composerIntentStaysOnThread("next", true)).toBe(true);
+    expect(composerIntentStaysOnThread("next", false)).toBe(false);
+    expect(composerIntentStaysOnThread("foreground", true)).toBe(false);
+    expect(composerIntentStaysOnThread("alternate", true)).toBe(true);
+    expect(composerIntentStaysOnThread("stay", false)).toBe(true);
   });
 });
 

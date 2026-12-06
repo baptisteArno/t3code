@@ -63,6 +63,7 @@ import {
 import {
   type ComposerSubmissionIntent,
   collapseExpandedComposerCursor,
+  composerIntentStaysOnThread,
 } from "../../composer-logic";
 import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
 import { recordPromptSent } from "../GitHubStarPrompt";
@@ -1394,7 +1395,10 @@ export function useComposerSend(input: ComposerSendInput) {
           promptRef.current = "";
           clearComposerDraftContent(composerDraftTarget);
           composerRef.current?.resetCursorState();
-          if (advancesAfterSend) {
+          if (
+            advancesAfterSend &&
+            !composerIntentStaysOnThread(submissionIntent, nextThreadAfterSendEnabled())
+          ) {
             advanceAfterAnswer(
               scopeThreadRef(environmentId, threadIdForSend),
               approvalFeedbackTarget.requestId,
@@ -1582,7 +1586,7 @@ export function useComposerSend(input: ComposerSendInput) {
 
     // Snapshot the next thread now; starting a turn can move this thread in the list.
     const advanceToNextThread =
-      submissionIntent === "next" && !isLocalDraftThread
+      submissionIntent === "next" && !isLocalDraftThread && !nextThreadAfterSendEnabled()
         ? (planAdvanceToNextThread(scopeThreadRef(environmentId, threadIdForSend)) ??
           handleNewThreadInActiveProject)
         : null;
@@ -1736,6 +1740,7 @@ export function useComposerSend(input: ComposerSendInput) {
         const nextAfterSend =
           advancesAfterSend &&
           submissionIntent !== "background" &&
+          !composerIntentStaysOnThread(submissionIntent, nextThreadAfterSendEnabled()) &&
           currentRouteThreadKeyRef.current === routeThreadKey
             ? nextThreadAfterSend(scopeThreadRef(environmentId, threadIdForSend))
             : undefined;
