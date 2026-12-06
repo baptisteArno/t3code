@@ -282,7 +282,7 @@ export function WorkingSectionSettings() {
           <SettingsSwitchRow
             icon="arrow.right.circle"
             label={gt`Next thread after sending`}
-            subtitle={gt`After you send a message, answer a request, or settle or snooze the open thread, open the top thread of the inbox. With an empty inbox, start a new thread.`}
+            subtitle={gt`After you swipe down on the send button, answer a request, or settle or snooze the open thread, open the top thread of the inbox. With an empty inbox, start a new thread. A tap on send keeps you on the thread.`}
             value={advanceAfterSend}
             onValueChange={(value) => savePreferences({ advanceAfterSend: value })}
           />

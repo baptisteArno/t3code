@@ -15213,7 +15213,7 @@
   "8b02d3cdb4d6ac64": "Uruchom tam T3 Code, a następnie połącz się ponownie, aby połączyć bez kodu parowania.",
   "0ddfb7eca1084462": "The thread that has waited longest stays at the top.",
   "f3c43821748d8d06": "Next thread after sending",
-  "496bd59e46f560ef": "After you send a message, answer a request, or settle or snooze the open thread, open the top thread of the inbox. With an empty inbox, start a new thread.",
+  "30fa75159364aa9d": "After you swipe down on the send button, answer a request, or settle or snooze the open thread, open the top thread of the inbox. With an empty inbox, start a new thread. A tap on send keeps you on the thread.",
   "64a73feb37f5cf47": "Quick reply window",
   "37ce88460a94124e": "Quick reply window",
   "004cecbd690e8e8f": "Fold working and monitoring threads into a Working section. They return to the list when they need you. While this is on, active threads are ordered by time and cannot be moved. With Oldest first, a thread that answers within the quick reply window of your message, or waits on your answer or approval, goes to the top. Set the window to 0 to lift only those waiting on you.",
@@ -15246,5 +15246,6 @@
         "other": [["count"], " unmodified lines"]
       }
     ]
-  ]
+  ],
+  "1cb25be99bf1762f": "Wyślij i przejdź do następnego wątku"
 }

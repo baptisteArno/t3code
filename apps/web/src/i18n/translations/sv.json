@@ -23129,7 +23129,15 @@
   "78b633d3406ca2b2": "sortering ordning omvänd kö inkorg trådar sidofält nyaste",
   "f3c43821748d8d06": "Nästa tråd efter skickande",
   "ad1b6f9d0ff06751": "Återställ Nästa tråd efter skickande till standard",
-  "820c839cb80267e5": "När du har skickat ett meddelande, svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen, eller tråden du startade en ny från. Med tom inkorg startas en ny tråd.",
+  "830cc9a63793f028": [
+    "När du har skickat med ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen, eller tråden du startade en ny från. Med tom inkorg startas en ny tråd."
+  ],
+  "6d0d0a8627d0b47d": "När du har svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd. Tilldela ett kortkommando till ”Inmatningsfält: skicka och gå till nästa tråd” för att göra samma sak när du skickar.",
   "1b99e5d3cbb32563": "automatiskt vidare hoppa hoppa över kö inkorg trådar sidofält skicka",
   "5b0b2e00b2dee2be": "Förhandsgranska fil",
   "64a73feb37f5cf47": "Fönster för snabba svar",
