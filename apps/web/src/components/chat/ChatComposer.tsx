@@ -1561,6 +1561,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
 
   const isComposerApprovalState = activePendingApproval !== null;
+  // Feedback answers the approval rather than joining the waiting turn, so keys and the send
+  // button read as on an idle thread: the next-thread shortcut advances, a modifier click stays.
+  const submitsApprovalFeedback = activePendingApproval?.supportsFeedback === true;
   // A send declines the approvals shown here to redirect the agent, so it steers the waiting
   // turn instead of queueing behind it. Approvals the typing guard holds stay unseen and pending.
   const followUpBehavior = pendingApprovals.some(
@@ -3046,7 +3049,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         isSoftwareKeyboardOpen,
         hasSoftwareKeyboard,
         isDraftThread: routeKind === "draft",
-        isRunning: phase === "running" || phase === "connecting",
+        isRunning: (phase === "running" || phase === "connecting") && !submitsApprovalFeedback,
         sendShortcut: settings.sendShortcut,
         prompt: promptRef.current,
       });
@@ -3067,7 +3070,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
   const handleSubmitMessage = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
-    const running = phase === "running" || phase === "connecting";
+    const running = (phase === "running" || phase === "connecting") && !submitsApprovalFeedback;
     const alternateModifier = isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey;
     submitComposer(
       event,
@@ -3206,6 +3209,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerRichTextEnabled: settings.composerRichTextEnabled,
       routeKind,
       phase,
+      submitsApprovalFeedback,
       canSteer,
       followUpBehavior,
       isSoftwareKeyboardOpen,
@@ -5320,7 +5324,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     compact={isComposerPrimaryActionsCompact}
                     canOperateThread={canOperateThread}
                     pendingAction={pendingPrimaryAction}
-                    isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
+                    isRunning={
+                      (phase === "running" || phase === "connecting") &&
+                      !draftRunsLocally &&
+                      !submitsApprovalFeedback
+                    }
                     canInterrupt={canInterrupt}
                     runId={activeThread?.runtime?.activeRunId ?? null}
                     followUpBehavior={followUpBehavior}
