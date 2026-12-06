@@ -1,4 +1,4 @@
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DraftId } from "../../composerDraftStore";
@@ -21,6 +21,7 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
     composerRichTextEnabled,
     routeKind: "draft",
     phase: "ready",
+    submitsRequestAnswer: false,
     canSteer: true,
     followUpBehavior: "queue",
     isSoftwareKeyboardOpen: false,
@@ -228,6 +229,31 @@ describe("composer menu arrows", () => {
 
       expect(onKey("Enter", keyEvent("Enter", false))).toBe(true);
       expect(onSelectComposerItem).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+describe("request answer keys", () => {
+  it.each([
+    { submitsRequestAnswer: true, intent: "next" },
+    { submitsRequestAnswer: false, intent: "alternate" },
+  ])(
+    "maps Mod+Enter on a waiting turn to $intent (answer: $submitsRequestAnswer)",
+    ({ submitsRequestAnswer, intent }) => {
+      const { input, submitComposer } = setup("Use the staging database", true);
+      const onKey = composerCommandKeyHandler({
+        ...input,
+        routeKind: "server",
+        phase: "running",
+        submitsRequestAnswer,
+      });
+      const modEnter = {
+        ...keyEvent("Enter", false),
+        [isMacPlatform(navigator.platform) ? "metaKey" : "ctrlKey"]: true,
+      };
+
+      expect(onKey("Enter", modEnter)).toBe(true);
+      expect(submitComposer).toHaveBeenCalledWith(undefined, expect.any(String), intent);
     },
   );
 });

@@ -12611,7 +12611,6 @@
   "fbcbbcdbe074e3ec": "Reset oldest first to default",
   "ad1b6f9d0ff06751": "Reset next thread after sending to default",
   "f3c43821748d8d06": "Next thread after sending",
-  "820c839cb80267e5": "After you send a message, answer a request, or settle or snooze the open thread, open the top thread of the inbox, or the thread you started a new one from. With an empty inbox, start a new thread.",
   "1b99e5d3cbb32563": "auto advance jump skip queue inbox threads sidebar submit",
   "5b0b2e00b2dee2be": "Preview file",
   "64a73feb37f5cf47": "Quick reply window",
@@ -12624,5 +12623,7 @@
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " file hidden"], "other": [["count"], " files hidden"] }]],
   "d8d3790d7daaad0c": "Show hidden files",
   "9c3e84e37ee8bf82": [["count", "plural", { "one": [", without ", ["count"], " hidden file"], "other": [", without ", ["count"], " hidden files"] }]],
-  "91d0f93c717f23e5": [["count", "plural", { "one": [", without ", ["count"], " hidden test file"], "other": [", without ", ["count"], " hidden test files"] }]]
+  "91d0f93c717f23e5": [["count", "plural", { "one": [", without ", ["count"], " hidden test file"], "other": [", without ", ["count"], " hidden test files"] }]],
+  "c6e3cb78e8afa620": ["Send with ", { "i": 1, "v": "v" }, " to open the top inbox thread or return to the original. Settling, snoozing and handling approval, secret or link requests also advance. An empty inbox starts a new thread."],
+  "b92c24a64db9e07c": "Open the top inbox thread after settling, snoozing or handling approval, secret or link requests. An empty inbox starts a new thread. Bind Send and Go to Next Thread to advance when sending."
 }

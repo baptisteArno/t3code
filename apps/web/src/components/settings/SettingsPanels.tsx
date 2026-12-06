@@ -12,7 +12,7 @@ import {
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { CheckIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part, Var, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
@@ -99,7 +99,9 @@ import {
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "../../state/environments";
-import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
+import { EMPTY_SERVER_PROVIDERS, primaryServerKeybindingsAtom } from "../../state/server";
+import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
@@ -930,6 +932,17 @@ export function GeneralSettingsPanel() {
   const m = useMessages();
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  // Read as an idle thread's focused composer sees it, where the default binding applies.
+  const sendAndNextShortcut = shortcutLabelForCommand(keybindings, "composer.sendAndNextThread", {
+    context: {
+      composerFocus: true,
+      editableFocus: true,
+      draftThreadRoute: false,
+      turnRunning: false,
+      composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, ""),
+    },
+  });
   const updateSettings = useUpdateScopedSettings();
   const lastEnabledProjectGroupingMode = useRef<SidebarProjectGroupingMode>(
     readLastEnabledProjectGroupingMode(),
@@ -1177,11 +1190,19 @@ export function GeneralSettingsPanel() {
           <SettingsRow
             {...setting("advance-after-send")}
             description={
-              <T>
-                After you send a message, answer a request, or settle or snooze the open thread,
-                open the top thread of the inbox, or the thread you started a new one from. With an
-                empty inbox, start a new thread.
-              </T>
+              sendAndNextShortcut ? (
+                <T>
+                  Send with <Var>{sendAndNextShortcut}</Var> to open the top inbox thread or return
+                  to the original. Settling, snoozing and handling approval, secret or link requests
+                  also advance. An empty inbox starts a new thread.
+                </T>
+              ) : (
+                <T>
+                  Open the top inbox thread after settling, snoozing or handling approval, secret or
+                  link requests. An empty inbox starts a new thread. Bind Send and Go to Next Thread
+                  to advance when sending.
+                </T>
+              )
             }
             resetAction={
               settings.sidebarAdvanceAfterSend !==

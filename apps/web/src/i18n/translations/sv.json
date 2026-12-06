@@ -12885,7 +12885,6 @@
   "fbcbbcdbe074e3ec": "Återställ Äldsta först till standard",
   "ad1b6f9d0ff06751": "Återställ Nästa tråd efter skickande till standard",
   "f3c43821748d8d06": "Nästa tråd efter skickande",
-  "820c839cb80267e5": "När du har skickat ett meddelande, svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen, eller tråden du startade en ny från. Med tom inkorg startas en ny tråd.",
   "1b99e5d3cbb32563": "automatiskt vidare hoppa hoppa över kö inkorg trådar sidofält skicka",
   "5b0b2e00b2dee2be": "Förhandsgranska fil",
   "64a73feb37f5cf47": "Fönster för snabba svar",
@@ -12898,5 +12897,7 @@
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " fil dold"], "other": [["count"], " filer dolda"] }]],
   "d8d3790d7daaad0c": "Visa dolda filer",
   "9c3e84e37ee8bf82": [["count", "plural", { "one": [", utan ", ["count"], " dold fil"], "other": [", utan ", ["count"], " dolda filer"] }]],
-  "91d0f93c717f23e5": [["count", "plural", { "one": [", utan ", ["count"], " dold testfil"], "other": [", utan ", ["count"], " dolda testfiler"] }]]
+  "91d0f93c717f23e5": [["count", "plural", { "one": [", utan ", ["count"], " dold testfil"], "other": [", utan ", ["count"], " dolda testfiler"] }]],
+  "c6e3cb78e8afa620": ["När du har skickat med ", { "i": 1, "v": "v" }, ", svarat på en begäran om godkännande, hemlighet eller anslutning eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen, eller tråden du startade en ny från. Med tom inkorg startas en ny tråd."],
+  "b92c24a64db9e07c": "När du har svarat på en begäran om godkännande, hemlighet eller anslutning eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd. Tilldela ett kortkommando till ”Inmatningsfält: skicka och gå till nästa tråd” för att göra samma sak när du skickar."
 }

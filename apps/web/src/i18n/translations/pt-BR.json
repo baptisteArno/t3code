@@ -13105,7 +13105,6 @@
   "fbcbbcdbe074e3ec": "Redefinir Mais antigos primeiro para o padrão",
   "ad1b6f9d0ff06751": "Redefinir Próxima thread após enviar para o padrão",
   "f3c43821748d8d06": "Próxima thread após enviar",
-  "820c839cb80267e5": "Depois de enviar uma mensagem, responder a uma solicitação ou concluir ou adiar a thread aberta, abre a primeira thread da caixa de entrada, ou a thread a partir da qual você iniciou uma nova. Com a caixa de entrada vazia, inicia uma nova thread.",
   "1b99e5d3cbb32563": "avançar automaticamente pular fila caixa de entrada threads barra lateral enviar",
   "5b0b2e00b2dee2be": "Pré-visualizar arquivo",
   "64a73feb37f5cf47": "Janela de resposta rápida",
@@ -13118,5 +13117,11 @@
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " arquivo oculto"], "other": [["count"], " arquivos ocultos"] }]],
   "d8d3790d7daaad0c": "Mostrar arquivos ocultos",
   "9c3e84e37ee8bf82": [["count", "plural", { "one": [", sem ", ["count"], " arquivo oculto"], "other": [", sem ", ["count"], " arquivos ocultos"] }]],
-  "91d0f93c717f23e5": [["count", "plural", { "one": [", sem ", ["count"], " arquivo de teste oculto"], "other": [", sem ", ["count"], " arquivos de teste ocultos"] }]]
+  "91d0f93c717f23e5": [["count", "plural", { "one": [", sem ", ["count"], " arquivo de teste oculto"], "other": [", sem ", ["count"], " arquivos de teste ocultos"] }]],
+  "c6e3cb78e8afa620": [
+    "Depois de enviar com ",
+    { "i": 1, "v": "v" },
+    ", responder a uma solicitação de aprovação, segredo ou conexão ou concluir ou adiar a thread aberta, abre a primeira thread da caixa de entrada, ou a thread a partir da qual você iniciou uma nova. Com a caixa de entrada vazia, inicia uma nova thread."
+  ],
+  "b92c24a64db9e07c": "Depois de responder a uma solicitação de aprovação, segredo ou conexão ou concluir ou adiar a thread aberta, abre a primeira thread da caixa de entrada. Com a caixa de entrada vazia, inicia uma nova thread. Atribua um atalho a “Editor: enviar e ir para a próxima thread” para fazer o mesmo ao enviar."
 }

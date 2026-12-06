@@ -420,6 +420,7 @@ export function usePendingThreadRequests(input: {
   const onRespondToUserInput = async (
     requestId: RuntimeRequestId,
     answers: Record<string, unknown>,
+    advanceOnSuccess: boolean,
   ) => {
     if (!activeThreadId || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
       return;
@@ -527,7 +528,7 @@ export function usePendingThreadRequests(input: {
           activeThreadId,
           thrownErrorMessage(error, m) ?? m(msg("Failed to submit user input.")),
         );
-      } else if (result._tag === "Success") {
+      } else if (advanceOnSuccess && result._tag === "Success") {
         advanceAfterAnswer(scopeThreadRef(environmentId, activeThreadId), requestId);
       }
       return result;
@@ -556,9 +557,6 @@ export function usePendingThreadRequests(input: {
       );
     }
     setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
-    if (result._tag === "Success") {
-      advanceAfterAnswer(scopeThreadRef(environmentId, activeThreadId), requestId);
-    }
     return result;
   };
   const onDismissUserInputStable = useStableCallback(onDismissUserInput);
@@ -716,7 +714,7 @@ export function usePendingThreadRequests(input: {
     setPendingUserInputAnswersByRequestId,
   });
 
-  const onAdvanceActivePendingUserInput = () => {
+  const onAdvanceActivePendingUserInput = (advanceOnSuccess = false) => {
     if (!activePendingUserInput || activePendingUserInput.responseCapability === "not_resumable") {
       return;
     }
@@ -751,7 +749,11 @@ export function usePendingThreadRequests(input: {
         return;
       }
       if (activePendingResolvedAnswers) {
-        void onRespondToUserInput(activePendingUserInput.requestId, activePendingResolvedAnswers);
+        void onRespondToUserInput(
+          activePendingUserInput.requestId,
+          activePendingResolvedAnswers,
+          advanceOnSuccess,
+        );
       }
       return;
     }

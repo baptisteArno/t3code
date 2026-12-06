@@ -13145,7 +13145,6 @@
   "fbcbbcdbe074e3ec": "Restablecer Más antiguas primero al valor predeterminado",
   "ad1b6f9d0ff06751": "Restablecer Siguiente hilo tras enviar al valor predeterminado",
   "f3c43821748d8d06": "Siguiente hilo tras enviar",
-  "820c839cb80267e5": "Después de enviar un mensaje, responder una solicitud o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada, o el hilo desde el que empezaste uno nuevo. Con la bandeja vacía, empieza un hilo nuevo.",
   "1b99e5d3cbb32563": "avanzar automáticamente saltar omitir cola bandeja de entrada hilos barra lateral enviar",
   "5b0b2e00b2dee2be": "Vista previa del archivo",
   "64a73feb37f5cf47": "Ventana de respuesta rápida",
@@ -13158,5 +13157,7 @@
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " archivo oculto"], "other": [["count"], " archivos ocultos"] }]],
   "d8d3790d7daaad0c": "Mostrar archivos ocultos",
   "9c3e84e37ee8bf82": [["count", "plural", { "one": [", sin ", ["count"], " archivo oculto"], "other": [", sin ", ["count"], " archivos ocultos"] }]],
-  "91d0f93c717f23e5": [["count", "plural", { "one": [", sin ", ["count"], " archivo de prueba oculto"], "other": [", sin ", ["count"], " archivos de prueba ocultos"] }]]
+  "91d0f93c717f23e5": [["count", "plural", { "one": [", sin ", ["count"], " archivo de prueba oculto"], "other": [", sin ", ["count"], " archivos de prueba ocultos"] }]],
+  "c6e3cb78e8afa620": ["Después de enviar con ", { "i": 1, "v": "v" }, ", responder a una solicitud de aprobación, de secreto o de vinculación o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada, o el hilo desde el que empezaste uno nuevo. Con la bandeja vacía, empieza un hilo nuevo."],
+  "b92c24a64db9e07c": "Después de responder a una solicitud de aprobación, de secreto o de vinculación o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada. Con la bandeja vacía, empieza un hilo nuevo. Asigna un atajo a «Cuadro de mensaje: enviar e ir al hilo siguiente» para hacer lo mismo al enviar."
 }
