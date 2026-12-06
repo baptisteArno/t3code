@@ -682,7 +682,9 @@ export function NewTaskDraftScreen(props: {
     locked: isComposerInteractionLocked,
   });
 
-  async function handleStart(): Promise<import("@t3tools/contracts/baseSchemas").MessageId | null> {
+  async function handleStart(
+    advance = false,
+  ): Promise<import("@t3tools/contracts/baseSchemas").MessageId | null> {
     const selectedProject = flow.selectedProject;
     const draftKey = flow.draftKey;
     if (
@@ -801,6 +803,7 @@ export function NewTaskDraftScreen(props: {
     promptInputRef.current?.blur();
     // Advancing replaces the draft route the way opening the new thread would.
     if (
+      !advance ||
       !advanceAfterSend({
         environmentId: message.environmentId,
         threadId: message.threadId,
@@ -1258,7 +1261,9 @@ export function NewTaskDraftScreen(props: {
         onRemoveDraftImage={flow.removeAttachment}
         onStopThread={() => {}}
         onResumeQueue={null}
-        onSendMessage={handleStart}
+        onSendMessage={(_followUp, _beforeDispatch, _onWillEnqueue, advance) =>
+          handleStart(advance)
+        }
         offersSideChat={false}
         onSendCommand={async () => null}
         onReconnectEnvironment={() => onReconnectEnvironment(selectedProject.environmentId)}

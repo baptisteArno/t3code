@@ -11,6 +11,7 @@ type HeldSend = {
   readonly followUp?: ActiveTurnComposerAction;
   /** The approvals shown when Send was tapped during dictation. */
   readonly approvals?: Approvals | undefined;
+  readonly advance: boolean;
 };
 const NO_APPROVALS: Approvals = [];
 type PasteState = {
@@ -75,7 +76,7 @@ function createPasteQueue() {
       const previousFailures = failures;
       return () => {
         if (failures !== previousFailures) return;
-        held = { followUp, approvals };
+        held = { followUp, approvals, advance: false };
         update();
       };
     },
@@ -87,9 +88,9 @@ function createPasteQueue() {
         missingImages += delta;
       } else if (delta < 0) finish(-delta, true);
     },
-    deferSend: (followUp?: ActiveTurnComposerAction) => {
+    deferSend: (followUp?: ActiveTurnComposerAction, advance = false) => {
       if (!pending) return false;
-      held = { followUp };
+      held = { followUp, advance };
       return true;
     },
     take: (send: HeldSend) => {
@@ -116,7 +117,7 @@ export function useSubmitAfterNativeImages(props: {
   /** Approvals a send would decline now. */
   readonly approvals?: Approvals | undefined;
   readonly onPasteImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
-  readonly onSubmit: (followUp?: ActiveTurnComposerAction) => void;
+  readonly onSubmit: (followUp?: ActiveTurnComposerAction, advance?: boolean) => void;
 }) {
   const { draftKey } = props;
   const generation = props.readResetGeneration();
@@ -131,7 +132,7 @@ export function useSubmitAfterNativeImages(props: {
   const sendReleased = useEffectEvent((send: HeldSend) => {
     if (generation !== props.readResetGeneration() || !queue.take(send)) return;
     if (send.approvals && hasNewApproval(send.approvals, props.approvals ?? NO_APPROVALS)) return;
-    props.onSubmit(send.followUp);
+    props.onSubmit(send.followUp, send.advance);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- submit from the render containing both the transcript and imported paste
   useEffect(() => {

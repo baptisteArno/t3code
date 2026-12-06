@@ -38,6 +38,7 @@ import {
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
 import type { useMissingWorkspace } from "./useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
+import { useThreadListShelfPreferences } from "./use-thread-list-shelf-preferences";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
@@ -399,6 +400,8 @@ export interface ThreadDetailScreenProps {
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
     onWillEnqueue?: () => void,
+    /** Opens the next thread with Next thread after sending on; else a draft opens the thread it starts. */
+    advance?: boolean,
   ) => Promise<MessageId | null>;
   /** Queues a standalone text command, such as `/goal clear`, without touching the draft. */
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
@@ -1726,6 +1729,10 @@ function ThreadDetailBody(
           environmentThreadDetails.pendingRequestsAtom(props.selectedThreadDetailRef),
         )?.approvals ?? []);
   const advanceAfterSend = useAdvanceAfterSend();
+  // Side chats and subagent threads never advance; a draft advances from its own submit.
+  const offersAdvance =
+    useThreadListShelfPreferences().advanceAfterSend &&
+    (props.draftMode !== undefined || isListedThreadLineage(props.selectedThread.lineage));
   const threadRef = {
     environmentId: props.selectedThread.environmentId,
     threadId: props.selectedThread.id,
@@ -1737,16 +1744,10 @@ function ThreadDetailBody(
     if (result?._tag === "Success") advance(threadRef, requestId);
     return result;
   };
-  const answerUserInput = async (respond: UserInputResponder) => {
-    const requestId = props.activePendingUserInput?.requestId;
-    const advance = beginAnswer();
-    const result = await respond();
-    if (requestId !== undefined && result?._tag === "Success") advance(threadRef, requestId);
-    return result;
-  };
   const handleSendMessage = async (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
+    advance = false,
   ) => {
     const scope = threadScope.current.signal;
     const targetThreadKey = selectedThreadKey;
@@ -1779,7 +1780,11 @@ function ThreadDetailBody(
                 );
                 return false;
               }
-              return (await sendApprovalFeedback(feedbackTarget, text, answerApproval))
+              return (await sendApprovalFeedback(
+                feedbackTarget,
+                text,
+                advance ? answerApproval : props.onRespondToApproval,
+              ))
                 ? ("responded" as const)
                 : false;
             }
@@ -1799,18 +1804,23 @@ function ThreadDetailBody(
           }
         : undefined;
     let dismissingKeyboard = false;
-    const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, () => {
-      if (
-        scope.aborted ||
-        Platform.OS !== "ios" ||
-        !hasUserMessage ||
-        !isAtEnd ||
-        !KeyboardController.isVisible()
-      )
-        return;
-      setSendingWithKeyboard(true);
-      dismissingKeyboard = true;
-    });
+    const messageId = await props.onSendMessage(
+      followUp,
+      declineBeforeDispatch,
+      () => {
+        if (
+          scope.aborted ||
+          Platform.OS !== "ios" ||
+          !hasUserMessage ||
+          !isAtEnd ||
+          !KeyboardController.isVisible()
+        )
+          return;
+        setSendingWithKeyboard(true);
+        dismissingKeyboard = true;
+      },
+      advance,
+    );
     if (messageId === null || scope.aborted) {
       return messageId;
     }
@@ -1819,6 +1829,7 @@ function ThreadDetailBody(
     // A draft advances from its own submit, before its route turns into the new thread.
     if (
       !props.draftMode &&
+      advance &&
       isListedThreadLineage(props.selectedThread.lineage) &&
       advanceAfterSend({
         environmentId: props.selectedThread.environmentId,
@@ -2449,8 +2460,8 @@ function ThreadDetailBody(
                               respondingUserInputId={props.respondingUserInputId}
                               onSelectOption={props.onSelectUserInputOption}
                               onChangeCustomAnswer={props.onChangeUserInputCustomAnswer}
-                              onSubmit={() => answerUserInput(props.onSubmitUserInput)}
-                              onDismiss={() => answerUserInput(props.onDismissUserInput)}
+                              onSubmit={props.onSubmitUserInput}
+                              onDismiss={props.onDismissUserInput}
                             />
                           ) : null}
                         </Animated.View>
@@ -2536,6 +2547,7 @@ function ThreadDetailBody(
                         ) : null}
                         <ThreadComposer
                           isDraft={Boolean(props.draftMode)}
+                          offersAdvance={offersAdvance}
                           canOperateThread={props.canOperateThread}
                           reportedModelSelection={reportedModelSelection}
                           editorRef={composerEditorRef}

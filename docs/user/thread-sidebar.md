@@ -27,7 +27,25 @@ For a missing workspace, restore it and choose **Check again**, **Choose folder*
 
 With **Working section** on, enable **Oldest first** to keep the longest-waiting thread at the top of Active.
 
-Turn on **Settings → General → Next thread after sending** to open the first available pinned or active thread after sending, answering a request, settling or snoozing.
+Turn on **Settings → General → Next thread after sending** to move through that queue as you
+reply. Send with `Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and Linux, adding `Shift` when
+your send shortcut already uses it, to open the first pinned thread that is not working, since
+pinned threads come first, then the thread at the top of the active list. `Enter` keeps you on the
+thread, and so does `Cmd+Enter` while the thread runs, since it queues or steers there. On mobile,
+drag the send button down and let go instead of tapping it; with a hardware keyboard, `Cmd+Enter`
+works there too.
+
+Answering or dismissing a question keeps you on the thread. On web and desktop, you can use the
+same send-and-next shortcut as for a message when typing an answer to the last question or
+giving feedback on an approval. Responding to an approval, secret or link request opens the next
+thread automatically, even if you decline. Another pending request keeps you on the thread.
+
+Settling or snoozing the open thread also takes you to the next one. When the inbox is empty,
+a new thread opens. On web and desktop, while that new thread is still empty,
+the first pinned thread to stop working or thread to come back to the active list opens in its
+place. Each device keeps its own choice. On web and desktop, a new thread you start from another
+thread is the exception: `Cmd+Enter` there starts it in the background and takes you back to the
+thread you left instead of opening a fresh draft, while `Enter` opens the thread it starts.
 
 Two kinds of thread skip the queue and go to the top: one waiting on your answer, approval, or
 plan review, and one that answered within the **Quick reply window** of your message, 5 minutes
