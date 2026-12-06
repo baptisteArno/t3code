@@ -35,10 +35,9 @@ export function effectiveHiddenNavigationTabs(
   return [...hidden, sharedSlotAbsentee(selected, last, hidden)];
 }
 
-export function navigationCustomizationAvailable(
-  registeredSections: number = NAVIGATION_TAB_ORDER.length - 1,
-) {
-  return registeredSections > 4;
+// Fork: tabs can be hidden and reordered whatever the number of sections.
+export function navigationCustomizationAvailable() {
+  return true;
 }
 
 export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>> = {
