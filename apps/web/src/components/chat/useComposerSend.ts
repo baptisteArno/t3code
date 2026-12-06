@@ -115,7 +115,12 @@ import { useClientSettingsHydrated } from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useAdvanceAfterAnswer, useOpenThreadAfterSend } from "../../hooks/useAdvanceAfterSend";
 import { environmentPresentations } from "../../state/presentation";
-import { nextThreadAfterSend, nextThreadAfterSendEnabled } from "../../settleAndAdvance";
+import {
+  nextThreadAfterSend,
+  nextThreadAfterSendEnabled,
+  takeDraftOrigin,
+  waitForInboxReturn,
+} from "../../settleAndAdvance";
 import {
   approvalRedirectNotice,
   composerDraftContentChanged,
@@ -471,6 +476,9 @@ export function useComposerSend(input: ComposerSendInput) {
     },
   ) => {
     e?.preventDefault();
+    // Next thread after sending follows Mod+Enter only; Enter keeps the user on the thread.
+    const advancesToNextThread =
+      advancesAfterSend && nextThreadAfterSendEnabled() && submissionIntent === "next";
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
     let promptAtSend = detachedOverride ? detachedOverride.prompt : promptRef.current;
@@ -1403,7 +1411,7 @@ export function useComposerSend(input: ComposerSendInput) {
           promptRef.current = "";
           clearComposerDraftContent(composerDraftTarget);
           composerRef.current?.resetCursorState();
-          if (advancesAfterSend) {
+          if (advancesToNextThread) {
             advanceAfterAnswer(
               scopeThreadRef(environmentId, threadIdForSend),
               approvalFeedbackTarget.requestId,
@@ -1591,7 +1599,7 @@ export function useComposerSend(input: ComposerSendInput) {
 
     // Snapshot the next thread now; starting a turn can move this thread in the list.
     const advanceToNextThread =
-      submissionIntent === "next" && !isLocalDraftThread
+      submissionIntent === "next" && !isLocalDraftThread && !nextThreadAfterSendEnabled()
         ? (planAdvanceToNextThread(scopeThreadRef(environmentId, threadIdForSend)) ??
           handleNewThreadInActiveProject)
         : null;
@@ -1669,10 +1677,6 @@ export function useComposerSend(input: ComposerSendInput) {
           )
         : null;
       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
-      // Holds the draft's automatic promotion, which would take the route while the next one opens.
-      else if (isLocalDraftThread && advancesAfterSend && nextThreadAfterSendEnabled()) {
-        beginBackgroundDraftSubmissionByRef(scopeThreadRef(environmentId, threadIdForSend));
-      }
       const startPromise = startThreadTurn({
         environmentId,
         input: {
@@ -1699,17 +1703,38 @@ export function useComposerSend(input: ComposerSendInput) {
         },
       });
       if (backgroundThreadRef) {
+        // With Next thread after sending on, the thread it was started from or the inbox's top
+        // thread opens in place of the fresh draft. An empty inbox still gets the fresh draft;
+        // a user who already left the draft stays where they went.
+        const advancesFromBackground = advancesAfterSend && nextThreadAfterSendEnabled();
+        const nextAfterBackground = advancesFromBackground
+          ? nextThreadAfterSend(backgroundThreadRef)
+          : undefined;
         try {
-          backgroundDraftOpened = Boolean(
-            await handleNewThread(
+          if (nextAfterBackground) {
+            backgroundDraftOpened = await openThreadAfterSend(
+              nextAfterBackground,
+              backgroundThreadRef,
+              scopeProjectRef(activeProject.environmentId, activeProject.id),
+            );
+          } else if (!advancesFromBackground || nextAfterBackground === null) {
+            const opened = await handleNewThread(
               scopeProjectRef(activeProject.environmentId, activeProject.id),
               resolveBackgroundDraftWorkspaceOptions({
                 envMode: sendEnvMode,
                 branch: activeThreadBranch,
                 startFromOrigin,
               }),
-            ),
-          );
+            );
+            backgroundDraftOpened = opened !== null;
+            // Like the empty-inbox draft any advance opens: sending it goes to the inbox, and a
+            // thread that comes back while it is still empty takes its place.
+            if (opened && nextAfterBackground === null) {
+              const openedRef = scopeThreadRef(activeProject.environmentId, opened.threadId);
+              takeDraftOrigin(openedRef);
+              waitForInboxReturn({ draftRef: openedRef, sentRef: backgroundThreadRef });
+            }
+          }
         } catch (error) {
           clearBackgroundDraftSubmissionByRef(backgroundThreadRef);
           toastManager.add(
@@ -1749,13 +1774,13 @@ export function useComposerSend(input: ComposerSendInput) {
           releaseDraftAttachments(composerAttachmentsSnapshot);
         }
         acknowledgeActiveThreadWoke();
+        // A started thread is done with its origin: a later Mod+Enter in it goes to the inbox, even
+        // when the user left the draft before a background start could use the origin.
+        if (sentDraftThreadRef) takeDraftOrigin(sentDraftThreadRef);
         const nextAfterSend =
-          advancesAfterSend &&
-          submissionIntent !== "background" &&
-          currentRouteThreadKeyRef.current === routeThreadKey
+          advancesToNextThread && currentRouteThreadKeyRef.current === routeThreadKey
             ? nextThreadAfterSend(scopeThreadRef(environmentId, threadIdForSend))
             : undefined;
-        // Leave a sent draft's route before it finalizes, or its redirect takes the route back.
         const advanced =
           nextAfterSend !== undefined &&
           (await openThreadAfterSend(
