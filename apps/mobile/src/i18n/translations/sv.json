@@ -13829,5 +13829,33 @@
   "71c7e356f0d4f683": ["Snoozad tills ”", ["title"], "” är klar"],
   "3b267581d137f675": "Tills en tråd är klar…",
   "ba400c7c3881af91": "en tråd",
-  "71cda472ec78c885": "Snoozad tills en annan tråd är klar"
+  "71cda472ec78c885": "Snoozad tills en annan tråd är klar",
+  "eb94b23fe20192fe": "Uppdateringen av providern slutfördes inte.",
+  "0b0502fcc01fdd92": "En provider uppdateras fortfarande. Försök igen när den är klar.",
+  "98073b09e2802661": "Uppdateringen kunde inte slutföras. Försök igen.",
+  "7bf50c83a87db019": "Vissa uppdateringar misslyckades",
+  "5d320a2419bd964b": [
+    "Skrivbordsappen på ",
+    ["desktop"],
+    " stängs och startas om, och ",
+    ["product"],
+    " startas om på ",
+    ["servers"],
+    ". Pågående trådar kan avbrytas."
+  ],
+  "640aecef43cae896": [
+    "Skrivbordsappen på ",
+    ["desktop"],
+    " stängs och startas om. Pågående trådar kan avbrytas."
+  ],
+  "b781679c3e0b2647": [
+    ["product"],
+    " startas om på ",
+    ["servers"],
+    ". Pågående trådar kan avbrytas."
+  ],
+  "cb4635fc23080c98": ["Uppdatera ", ["product"], " till ", ["version"], "?"],
+  "18a36a360f046023": ["Uppdaterar även ", ["providers"], "."],
+  "aa43e1040f3439d7": ["Uppdaterar ", ["product"], "…"],
+  "f13985c5488b1b80": ["Uppdatering av ", ["product"], " tillgänglig"]
 }
