@@ -90,6 +90,7 @@ import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import * as PullRequestProviderRegistry from "../src/pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestReadCache from "../src/pullRequest/PullRequestReadCache.ts";
 import * as PullRequestService from "../src/pullRequest/PullRequestService.ts";
+import * as DesktopAppUpdate from "../src/desktopUpdate/DesktopAppUpdate.ts";
 import * as DesktopTelemetryReceiver from "../src/resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as HostResources from "../src/resourceTelemetry/HostResources.ts";
 import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetryClient.ts";
@@ -260,6 +261,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
   ).pipe(Layer.provideMerge(stageHarness));
 
   const stageBaseServices = Layer.mergeAll(
+    DesktopAppUpdate.layer,
     Keybindings.layer,
     DocumentText.layer,
     OrchestrationEventStore.layer,
