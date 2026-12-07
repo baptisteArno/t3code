@@ -106,7 +106,17 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const busy = providerUpdateBlocked || providerBusy || updatingProviders.size > 0;
   const disabled = !allowed || busy;
   const version = config?.environment.serverVersion;
-  const checkedRelease = release?.fromVersion === version ? release : null;
+  // A desktop app installs from its own feed, which the release check cannot see.
+  const desktopFeed = config?.environment.capabilities.desktopAppUpdateOffer === true;
+  const desktopOffer = config?.desktopAppUpdateVersion;
+  // The cached config leaves the offer out, so only a live connection can say there is none.
+  const checkedRelease = desktopFeed
+    ? version === undefined || !connected
+      ? null
+      : { fromVersion: version, targetVersion: desktopOffer ?? null }
+    : release?.fromVersion === version
+      ? release
+      : null;
   const capabilities = config?.environment.capabilities;
   const managedPolicy = config?.managedPolicy;
   const supportUrl = managedPolicy?.supportUrl;
@@ -322,7 +332,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                       onPress={() => void tryOpenExternalUrl(supportUrl)}
                     />
                   ) : null}
-                  {updatesDenial ? null : (
+                  {updatesDenial || desktopFeed ? null : (
                     <SettingsActionRow
                       icon="arrow.clockwise"
                       label={gt`Check for updates`}

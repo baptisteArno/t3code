@@ -943,6 +943,11 @@ export const ServerConfig = Schema.Struct({
    */
   serverTime: Schema.optionalKey(IsoDateTime),
   /**
+   * The version the desktop app hosting this server found and can install now. A change resends
+   * the snapshot. Clients offer the same update as the app's own update button.
+   */
+  desktopAppUpdateVersion: Schema.optionalKey(TrimmedNonEmptyString),
+  /**
    * Never sent in a config snapshot: the theme stream emits the current set
    * before any change, so a snapshot carrying it too would hand every
    * subscriber the same array twice per connect.

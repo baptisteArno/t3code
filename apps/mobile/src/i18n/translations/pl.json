@@ -14643,5 +14643,33 @@
   "71c7e356f0d4f683": ["Uśpione do dokończenia „", ["title"], "”"],
   "3b267581d137f675": "Do dokończenia wątku…",
   "ba400c7c3881af91": "wątek",
-  "71cda472ec78c885": "Uśpione do dokończenia innego wątku"
+  "71cda472ec78c885": "Uśpione do dokończenia innego wątku",
+  "eb94b23fe20192fe": "Aktualizacja dostawcy nie została ukończona.",
+  "0b0502fcc01fdd92": "Dostawca wciąż się aktualizuje. Spróbuj ponownie, gdy skończy.",
+  "98073b09e2802661": "Nie udało się dokończyć aktualizacji. Spróbuj ponownie.",
+  "7bf50c83a87db019": "Niektóre aktualizacje się nie powiodły",
+  "5d320a2419bd964b": [
+    "Aplikacja desktopowa na ",
+    ["desktop"],
+    " zamknie się i uruchomi ponownie, a ",
+    ["product"],
+    " uruchomi się ponownie na: ",
+    ["servers"],
+    ". Trwające wątki mogą zostać przerwane."
+  ],
+  "640aecef43cae896": [
+    "Aplikacja desktopowa na ",
+    ["desktop"],
+    " zamknie się i uruchomi ponownie. Trwające wątki mogą zostać przerwane."
+  ],
+  "b781679c3e0b2647": [
+    ["product"],
+    " uruchomi się ponownie na: ",
+    ["servers"],
+    ". Trwające wątki mogą zostać przerwane."
+  ],
+  "cb4635fc23080c98": ["Zaktualizować ", ["product"], " do ", ["version"], "?"],
+  "18a36a360f046023": ["Aktualizuje też: ", ["providers"], "."],
+  "aa43e1040f3439d7": ["Aktualizowanie ", ["product"], "…"],
+  "f13985c5488b1b80": ["Dostępna aktualizacja ", ["product"]]
 }

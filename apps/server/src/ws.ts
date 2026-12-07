@@ -271,6 +271,7 @@ import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
+import * as DesktopAppUpdate from "./desktopUpdate/DesktopAppUpdate.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
@@ -368,6 +369,7 @@ const withLateConfigDiscovery = <E, R>(
   launcher: EditorDiscovery,
   remoteOpenTargets: Pick<RemoteOpenTargets.RemoteOpenTargets["Service"], "resolveTargets">,
   directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve">,
+  desktopAppUpdateVersions: Stream.Stream<string | undefined> = Stream.empty,
 ) => {
   const lateEditorConfig = Stream.fromEffect(launcher.resolveAvailableEditors()).pipe(
     Stream.filter(
@@ -400,8 +402,12 @@ const withLateConfigDiscovery = <E, R>(
     Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
   );
 
+  const desktopAppUpdates = desktopAppUpdateVersions.pipe(
+    Stream.map((version) => ({ type: "desktopAppUpdateResolved" as const, version })),
+  );
+
   return Stream.merge(
-    liveUpdates,
+    Stream.merge(liveUpdates, desktopAppUpdates),
     Stream.merge(lateEditorConfig, Stream.merge(lateRemoteOpenTargets, lateDirectEndpoints)),
   ).pipe(
     Stream.mapAccum(
@@ -427,6 +433,16 @@ const withLateConfigDiscovery = <E, R>(
               return [current, []];
             }
             const next = { ...current, directEndpoints: event.endpoints };
+            return [next, [{ version: 1, type: "snapshot", config: next }]];
+          }
+          // Rare: once when the app finds a release, once when it installs it.
+          case "desktopAppUpdateResolved": {
+            if (current.desktopAppUpdateVersion === event.version) return [current, []];
+            const { desktopAppUpdateVersion: _previous, ...rest } = current;
+            const next =
+              event.version === undefined
+                ? rest
+                : { ...rest, desktopAppUpdateVersion: event.version };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
           }
           case "keybindingsUpdated":
@@ -1729,6 +1745,7 @@ export const layerWsRpc = (
       const processDiagnostics = yield* ProcessDiagnostics.ProcessDiagnostics;
       const triage = yield* TriageService.TriageService;
       const hostResources = yield* HostResources.HostResources;
+      const desktopAppUpdate = yield* DesktopAppUpdate.DesktopAppUpdate;
       const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
       const resourceTelemetry = yield* ResourceTelemetry.ResourceTelemetry;
       const relayClient = yield* RelayClient.RelayClient;
@@ -3804,6 +3821,7 @@ export const layerWsRpc = (
               const keybindingsChanges =
                 input.omitKeybindings === true ? Stream.empty : yield* keybindings.subscribeChanges;
               const settingsChanges = yield* serverSettings.subscribeChanges;
+              const desktopAppUpdates = yield* desktopAppUpdate.pendingVersion;
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
@@ -3936,8 +3954,10 @@ export const layerWsRpc = (
 
               const editors = editorResult.pollUnsafe();
               const remoteResult = remoteTargets.pollUnsafe();
+              const desktopAppUpdateVersion = desktopAppUpdates.latest;
               const initialConfig = {
                 ...config,
+                ...(desktopAppUpdateVersion === undefined ? {} : { desktopAppUpdateVersion }),
                 ...(editors?._tag === "Success" ? editors.value : {}),
                 ...(remoteResult?._tag === "Success"
                   ? { remoteOpenTargets: remoteResult.value }
@@ -3954,6 +3974,7 @@ export const layerWsRpc = (
                 },
                 { resolveTargets: () => remoteOpenTargets.resolveSettledTargets() },
                 { resolve: () => Fiber.join(directResult) },
+                desktopAppUpdates.changes,
               );
               const events = Stream.concat(
                 rpcInitialItems([
