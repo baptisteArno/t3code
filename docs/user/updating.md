@@ -4,6 +4,8 @@ On web or desktop hover over **Update** in the sidebar to preview affected apps,
 
 Use **Settings → Environments** for a single server or **Settings → Providers → Update** for one agent. Running chats keep their CLI until the session ends. On mobile use **Update all** in either section and the app store for the app itself.
 
+When a connected desktop app has a T3 Code update waiting, a notice at the bottom of the thread list installs it, updates the servers behind it, and updates outdated providers. Swipe it away to hide it until a newer release.
+
 ## Switch between Stable and Nightly
 
 In the desktop app, change **Settings → About → Update track** to switch connected machines together.

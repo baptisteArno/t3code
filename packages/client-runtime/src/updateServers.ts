@@ -10,6 +10,7 @@ import type { EnvironmentPresentation } from "./connection/presentation.ts";
 import { refusedUpdateReason, type ServerUpdateState } from "./state/server.ts";
 
 interface ManagedConfig {
+  readonly desktopAppUpdateVersion?: string;
   readonly managedPolicy?: ServerConfig["managedPolicy"];
   readonly refusedUpdates?: NonNullable<ServerConfig["refusedUpdates"]>;
 }
@@ -161,8 +162,13 @@ export async function findServerUpdates(
     machines.map(async (machine) => {
       const version = machine.serverConfig?.environment.serverVersion;
       if (!machine.connected || version === undefined) return;
-      const lookup = lookups.get(version) ?? steps.findUpdate(version);
-      lookups.set(version, lookup);
+      // Desktop offers come from each app's own feed, even for apps on the same version.
+      const desktopFeed =
+        machine.serverConfig?.environment.capabilities.desktopAppUpdateOffer === true;
+      const lookup = desktopFeed
+        ? Promise.resolve(machine.serverConfig?.desktopAppUpdateVersion ?? null)
+        : (lookups.get(version) ?? steps.findUpdate(version));
+      if (!desktopFeed) lookups.set(version, lookup);
       const { environmentId, label } = machine;
       try {
         const targetVersion = await lookup;
@@ -189,6 +195,8 @@ export const serverUpdatesKey = (machines: ReadonlyArray<UpdatableMachine>): str
             [
               environmentId,
               serverConfig.environment.serverVersion,
+              serverConfig.environment.capabilities.desktopAppUpdateOffer,
+              serverConfig.desktopAppUpdateVersion,
               canMaintain,
               updateState.status === "running",
               serverConfig.refusedUpdates ?? null,

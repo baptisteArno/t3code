@@ -52,8 +52,15 @@ export function useEnvironmentUpdate(input: {
   const [checkResult, startCheck] = useAtom(environmentReleaseCheckAtom(environmentId));
   // What an update just installed, until the reconnected server reports it itself.
   const [installed, setInstalled] = useState<string | null>(null);
-  const check =
-    installed === null
+  const desktopFeed = !outdated && config?.environment.capabilities.desktopAppUpdateOffer === true;
+  const check = desktopFeed
+    ? connected
+      ? {
+          fromVersion: config.environment.serverVersion,
+          targetVersion: config.desktopAppUpdateVersion ?? null,
+        }
+      : null
+    : installed === null
       ? releaseCheckValue(checkResult)
       : { fromVersion: installed, targetVersion: null };
   const allowed = !failed && canMaintainEnvironment(session, connected);
@@ -112,7 +119,10 @@ export function useEnvironmentUpdate(input: {
         : gt`This connection does not have permission to manage the environment.`;
   const mayCheck =
     outdated ||
-    (allowed && config !== null && managedUpdatesDenial(config.managedPolicy, m) === undefined);
+    (!desktopFeed &&
+      allowed &&
+      config !== null &&
+      managedUpdatesDenial(config.managedPolicy, m) === undefined);
   const checkOnce = useEffectEvent(runCheck);
   const checked = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- looks for an update once, as soon as the open page's connection allows it
@@ -129,8 +139,8 @@ export function useEnvironmentUpdate(input: {
         connected,
         outdated,
         check,
-        checking: checkResult.waiting,
-        checkError: installed === null ? releaseCheckError(checkResult, m) : null,
+        checking: !desktopFeed && checkResult.waiting,
+        checkError: !desktopFeed && installed === null ? releaseCheckError(checkResult, m) : null,
         update,
         accessNote,
       },

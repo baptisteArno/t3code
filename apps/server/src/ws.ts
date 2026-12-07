@@ -339,6 +339,7 @@ import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
+import * as DesktopAppUpdate from "./desktopUpdate/DesktopAppUpdate.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
@@ -446,6 +447,7 @@ const withLateConfigDiscovery = <E, R>(
   options?: {
     readonly discoveryDeltas?: boolean;
     readonly newProjectDestination?: (settings: ContractServerSettings) => string;
+    readonly desktopAppUpdateVersions?: Stream.Stream<string | undefined>;
   },
 ) => {
   const discoveryDeltas = options?.discoveryDeltas === true;
@@ -516,8 +518,12 @@ const withLateConfigDiscovery = <E, R>(
     Stream.map((refusals) => ({ type: "refusedUpdatesChanged" as const, refusals })),
   );
 
+  const desktopAppUpdates = (options?.desktopAppUpdateVersions ?? Stream.empty).pipe(
+    Stream.map((version) => ({ type: "desktopAppUpdateResolved" as const, version })),
+  );
+
   return Stream.merge(
-    Stream.merge(labelledUpdates, refusedUpdates),
+    Stream.merge(labelledUpdates, Stream.merge(refusedUpdates, desktopAppUpdates)),
     Stream.merge(
       lateEditorConfig,
       Stream.merge(lateRemoteOpenTargets, Stream.merge(lateDirectEndpoints, lateScratchRoot)),
@@ -596,6 +602,16 @@ const withLateConfigDiscovery = <E, R>(
                   : { version: 1, type: "snapshot", config: next },
               ],
             ];
+          }
+          // Rare: once when the app finds a release, once when it installs it.
+          case "desktopAppUpdateResolved": {
+            if (current.desktopAppUpdateVersion === event.version) return [current, []];
+            const { desktopAppUpdateVersion: _previous, ...rest } = current;
+            const next =
+              event.version === undefined
+                ? rest
+                : { ...rest, desktopAppUpdateVersion: event.version };
+            return [next, [{ version: 1, type: "snapshot", config: next }]];
           }
           case "keybindingsUpdated":
             return [{ ...current, ...event.payload }, [event]];
@@ -2380,6 +2396,7 @@ export const layerServerConfigWsRpc = (options: {
                 ? provider
                 : { ...provider, mcpStartupFailures };
             });
+      const desktopAppUpdate = yield* DesktopAppUpdate.DesktopAppUpdate;
 
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (loadOptions: {
         readonly usageLimitsCommand: boolean;
@@ -2739,6 +2756,7 @@ export const layerServerConfigWsRpc = (options: {
                 ? Stream.empty
                 : yield* keybindings.subscribeChanges;
               const settingsChanges = yield* serverSettings.subscribeChanges;
+              const desktopAppUpdates = yield* desktopAppUpdate.pendingVersion;
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
@@ -2903,8 +2921,10 @@ export const layerServerConfigWsRpc = (options: {
 
               const editors = editorResult.pollUnsafe();
               const remoteResult = remoteTargets.pollUnsafe();
+              const desktopAppUpdateVersion = desktopAppUpdates.latest;
               const initialConfig = {
                 ...serverConfig,
+                ...(desktopAppUpdateVersion === undefined ? {} : { desktopAppUpdateVersion }),
                 ...(editors?._tag === "Success" ? editors.value : {}),
                 ...(remoteResult?._tag === "Success"
                   ? { remoteOpenTargets: remoteResult.value }
@@ -2927,7 +2947,11 @@ export const layerServerConfigWsRpc = (options: {
                 serverConfig.environment.capabilities.serverUpdateStaging === true
                   ? SubscriptionRef.changes(refusedUpdatesRef)
                   : Stream.empty,
-                { discoveryDeltas: input.discoveryDeltas === true, newProjectDestination },
+                {
+                  discoveryDeltas: input.discoveryDeltas === true,
+                  newProjectDestination,
+                  desktopAppUpdateVersions: desktopAppUpdates.changes,
+                },
               );
               // A client that missed, or has other settings defaults, gets this server's digest
               // to send next time. Other first connects skip the hash.

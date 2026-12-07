@@ -189,6 +189,8 @@ export interface Preferences {
   readonly dismissedStoreUpdate?: string;
   readonly openedWrapped2026?: boolean;
   readonly reviewPrompt?: ReviewPromptHistory;
+  /** The T3 Code release whose update notice was swiped away; a newer one shows again. */
+  readonly dismissedT3CodeUpdateVersion?: string;
   /** Hardware-keyboard Return behavior in the composer. */
   readonly composerEnterBehavior?: ComposerEnterBehavior;
   readonly followUpBehavior?: FollowUpBehavior;
@@ -336,6 +338,7 @@ function sanitizePreferences(
     dismissedStoreUpdate?: string;
     openedWrapped2026?: boolean;
     reviewPrompt?: ReviewPromptHistory;
+    dismissedT3CodeUpdateVersion?: string;
     composerEnterBehavior?: ComposerEnterBehavior;
     followUpBehavior?: FollowUpBehavior;
     reviewDefaultSection?: ReviewDefaultSection;
@@ -504,6 +507,9 @@ function sanitizePreferences(
   }
   if (isReviewPromptHistory(parsed.reviewPrompt)) {
     preferences.reviewPrompt = parsed.reviewPrompt;
+  }
+  if (typeof parsed.dismissedT3CodeUpdateVersion === "string") {
+    preferences.dismissedT3CodeUpdateVersion = parsed.dismissedT3CodeUpdateVersion;
   }
   if (parsed.composerEnterBehavior === "send" || parsed.composerEnterBehavior === "newline") {
     preferences.composerEnterBehavior = parsed.composerEnterBehavior;
