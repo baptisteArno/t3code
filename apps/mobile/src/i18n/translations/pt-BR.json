@@ -14154,5 +14154,34 @@
   "3b267581d137f675": "Até uma thread ser concluída…",
   "ba400c7c3881af91": "uma thread",
   "71cda472ec78c885": "Adiada até outra thread ser concluída",
+  "eb94b23fe20192fe": "A atualização do provedor não terminou.",
+  "0b0502fcc01fdd92": "Um provedor ainda está sendo atualizado. Tente novamente quando terminar.",
+  "98073b09e2802661": "Não foi possível concluir a atualização. Tente novamente.",
+  "7bf50c83a87db019": "Algumas atualizações falharam",
+  "5d320a2419bd964b": [
+    "O app de desktop em ",
+    ["desktop"],
+    " fecha e reabre, e o ",
+    ["product"],
+    " reinicia em ",
+    ["servers"],
+    ". Threads em execução podem ser interrompidas."
+  ],
+  "640aecef43cae896": [
+    "O app de desktop em ",
+    ["desktop"],
+    " fecha e reabre. Threads em execução podem ser interrompidas."
+  ],
+  "b781679c3e0b2647": [
+    "O ",
+    ["product"],
+    " reinicia em ",
+    ["servers"],
+    ". Threads em execução podem ser interrompidas."
+  ],
+  "cb4635fc23080c98": ["Atualizar ", ["product"], " para ", ["version"], "?"],
+  "18a36a360f046023": ["Também atualiza ", ["providers"], "."],
+  "aa43e1040f3439d7": ["Atualizando ", ["product"], "…"],
+  "f13985c5488b1b80": ["Atualização do ", ["product"], " disponível"],
   "1cb25be99bf1762f": "Enviar e ir para a próxima thread"
 }

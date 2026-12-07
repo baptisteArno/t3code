@@ -14208,5 +14208,33 @@
   "3b267581d137f675": "Bis ein Thread erledigt ist…",
   "ba400c7c3881af91": "einen Thread",
   "71cda472ec78c885": "Zurückgestellt, bis ein anderer Thread erledigt ist",
+  "eb94b23fe20192fe": "Das Provider-Update wurde nicht abgeschlossen.",
+  "0b0502fcc01fdd92": "Ein Provider wird noch aktualisiert. Versuche es erneut, sobald er fertig ist.",
+  "98073b09e2802661": "Das Update konnte nicht abgeschlossen werden. Versuche es erneut.",
+  "7bf50c83a87db019": "Einige Updates sind fehlgeschlagen",
+  "5d320a2419bd964b": [
+    "Die Desktop-App auf ",
+    ["desktop"],
+    " wird geschlossen und neu gestartet, und ",
+    ["product"],
+    " startet auf ",
+    ["servers"],
+    " neu. Laufende Threads können unterbrochen werden."
+  ],
+  "640aecef43cae896": [
+    "Die Desktop-App auf ",
+    ["desktop"],
+    " wird geschlossen und neu gestartet. Laufende Threads können unterbrochen werden."
+  ],
+  "b781679c3e0b2647": [
+    ["product"],
+    " startet auf ",
+    ["servers"],
+    " neu. Laufende Threads können unterbrochen werden."
+  ],
+  "cb4635fc23080c98": [["product"], " auf ", ["version"], " aktualisieren?"],
+  "18a36a360f046023": ["Aktualisiert auch ", ["providers"], "."],
+  "aa43e1040f3439d7": [["product"], " wird aktualisiert…"],
+  "f13985c5488b1b80": ["Update für ", ["product"], " verfügbar"],
   "1cb25be99bf1762f": "Senden und zum nächsten Thread"
 }
