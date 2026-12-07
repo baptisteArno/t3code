@@ -28,7 +28,9 @@ import {
   splitMoreInfoLink,
   validateServerUpdateReadyEvent,
   waitForDesktopUpdateTarget,
+  waitForProviderUpdate,
 } from "./server.ts";
+import { Server } from "../../testkit/story/Server.ts";
 import {
   recordFetchedWorkspaceSnapshot,
   resolveServerConfigValue,
@@ -53,6 +55,49 @@ const snapshotEvent = (config: ServerConfig): ServerConfigStreamEvent => ({
 });
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
+
+it.effect(
+  "recovers only a new result for the interrupted provider, even if progress was missed",
+  () =>
+    Effect.gen(function* () {
+      const previous = "2026-12-18T19:00:00.000Z";
+      const finished = "2026-12-18T20:19:49.000Z";
+      const codex = Server.provider("work", "codex");
+      const state = {
+        status: "succeeded" as const,
+        startedAt: null,
+        finishedAt: previous,
+        message: null,
+        output: null,
+      };
+      const other = Server.provider("personal", "codex", {
+        updateState: { ...state, finishedAt: finished },
+      });
+      const failed = {
+        ...state,
+        status: "failed" as const,
+        finishedAt: finished,
+        message: "Disk full",
+      };
+      const result = yield* waitForProviderUpdate(
+        Stream.make(
+          [{ ...codex, updateState: state }, other],
+          null,
+          [{ ...codex, updateState: { ...state, status: "running", finishedAt: null } }],
+          [{ ...codex, updateState: failed }],
+        ),
+        codex.instanceId,
+        previous,
+      );
+      expect(Option.getOrThrow(result).state).toEqual(failed);
+      const alreadyDone = yield* waitForProviderUpdate(
+        Stream.make([other]),
+        other.instanceId,
+        previous,
+      );
+      expect(Option.getOrThrow(alreadyDone).state?.status).toBe("succeeded");
+    }),
+);
 
 describe("update restart reconnect nudges", () => {
   it.effect("retries a desktop commit that was lost before delivery", () =>
