@@ -251,6 +251,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         policy,
         desktopAppUpdate: {
           available: true,
+          pendingVersion: Effect.succeed({ latest: undefined, changes: Stream.empty }),
           run: () => Effect.die("unexpected desktop app update run"),
           commit: () => Effect.never,
         },
@@ -305,6 +306,7 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         mode: "desktop",
         desktopAppUpdate: {
           available: true,
+          pendingVersion: Effect.succeed({ latest: undefined, changes: Stream.empty }),
           run: (reportProgress, target) => {
             expect(target).toEqual({ targetVersion: "1.1.0" });
             return reportProgress("downloading").pipe(

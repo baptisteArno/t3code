@@ -1,4 +1,5 @@
 import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
+import { useAtomValue } from "@effect/atom-react";
 import { type ReactNode, use, useRef, useState } from "react";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { Platform, View } from "react-native";
@@ -18,6 +19,7 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { FabTopContext } from "./FabScrollContext";
 import { HostPressurePill, type OpenThread } from "./HostPressurePill";
+import { T3CodeUpdatePill, t3CodeUpdateShownAtom } from "./T3CodeUpdatePill";
 import {
   dismissThreadUndoNotice,
   readThreadUndoNotice,
@@ -25,9 +27,9 @@ import {
 } from "./thread-undo-notice";
 
 /**
- * The bottom notice slot: an undo while one is offered, otherwise the machine load pill.
+ * The bottom notice slot: an undo while one is offered, otherwise the update and machine load pills.
  * `onClearanceChange` reports how far above the bottom a list must end to stay clear of the
- * pill. The brief undo notice keeps what was reserved, so the list does not jump around it.
+ * pills. The brief undo notice keeps what was reserved, so the list does not jump around it.
  */
 export function ThreadUndoNotice(props: {
   readonly visible: boolean;
@@ -62,8 +64,9 @@ export function ThreadUndoNotice(props: {
       : 8;
   // Replacing a notice must also cancel the native gesture tracking the old one.
   const [instance, setInstance] = useState({ notice, key: 0 });
-  // Kept while the undo notice stands in for the pill; cleared once the slot is empty.
-  const pillHeight = useRef<number | null>(null);
+  const updateShown = useAtomValue(t3CodeUpdateShownAtom);
+  // Kept while the undo notice stands in for the pills; cleared once the slot is empty.
+  const pillHeights = useRef({ update: 0, pressure: 0 });
   if (instance.notice !== notice) setInstance({ notice, key: instance.key + 1 });
   if (!props.visible) return null;
   const hasSelectionBar = props.selectionBar !== undefined && props.selectionBar !== null;
@@ -97,8 +100,13 @@ export function ThreadUndoNotice(props: {
         ? Math.max(insets.bottom + 12, workspace?.bottomClearance ?? 0)
         : Math.max(insets.bottom, fabTop ?? 0) + 12;
   const reportClearance = (measuredHeight?: number) => {
-    const height = measuredHeight ?? pillHeight.current;
-    props.onClearanceChange(height === null ? 0 : bottom + height + 8);
+    if (measuredHeight !== undefined) {
+      props.onClearanceChange(bottom + measuredHeight + 8);
+      return;
+    }
+    const { update, pressure } = pillHeights.current;
+    const pills = update + pressure + (update > 0 && pressure > 0 ? 8 : 0);
+    props.onClearanceChange(pills === 0 ? 0 : bottom + pills + 8);
   };
   const noticeCount = notice?.count ?? 1;
   const undoMessage =
@@ -142,25 +150,38 @@ export function ThreadUndoNotice(props: {
       pointerEvents="box-none"
       // Also fires when the slot moves, such as above the keyboard, so the clearance follows it.
       onLayout={(event) => {
-        const height = event.nativeEvent.layout.height;
+        const { height } = event.nativeEvent.layout;
         if (hasSelectionBar) {
           reportClearance(height > 0 ? height : undefined);
           return;
         }
-        if (height === 0) pillHeight.current = null;
+        const heights = pillHeights.current;
+        if (height === 0) pillHeights.current = { update: 0, pressure: 0 };
+        else if (notice === null && !updateShown) heights.update = 0;
+        // A pill that leaves reports no height. The load pill adds a gap and at least a line
+        // below the update pill, so a slot not that much taller has lost it.
+        else if (notice === null && height < heights.update + 24) heights.pressure = 0;
         reportClearance();
       }}
     >
       {hasSelectionBar ? (
         props.selectionBar
       ) : notice === null ? (
-        <HostPressurePill
-          onOpenThread={props.onOpenThread}
-          onCollapsedHeightChange={(height) => {
-            pillHeight.current = height;
-            reportClearance();
-          }}
-        />
+        <View className="gap-2" pointerEvents="box-none">
+          <T3CodeUpdatePill
+            onCollapsedHeightChange={(height) => {
+              pillHeights.current.update = height;
+              reportClearance();
+            }}
+          />
+          <HostPressurePill
+            onOpenThread={props.onOpenThread}
+            onCollapsedHeightChange={(height) => {
+              pillHeights.current.pressure = height;
+              reportClearance();
+            }}
+          />
+        </View>
       ) : (
         <Toast
           message={undoMessage}

@@ -306,6 +306,7 @@ import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
+import * as DesktopAppUpdate from "./desktopUpdate/DesktopAppUpdate.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
 import type { TelemetryOwner } from "./telemetry/Identify.ts";
@@ -408,7 +409,10 @@ const withLateConfigDiscovery = <E, R>(
   directEndpoints: Pick<DirectEndpoints.DirectEndpoints["Service"], "resolve">,
   environmentLabel: Effect.Effect<string>,
   scratchRoot: Effect.Effect<Option.Option<string>>,
-  options?: { readonly discoveryDeltas?: boolean },
+  options?: {
+    readonly discoveryDeltas?: boolean;
+    readonly desktopAppUpdateVersions?: Stream.Stream<string | undefined>;
+  },
 ) => {
   const discoveryDeltas = options?.discoveryDeltas === true;
   // A settings change can rename the environment; its label rides along to the accumulator.
@@ -474,8 +478,12 @@ const withLateConfigDiscovery = <E, R>(
         )
       : Stream.empty;
 
+  const desktopAppUpdates = (options?.desktopAppUpdateVersions ?? Stream.empty).pipe(
+    Stream.map((version) => ({ type: "desktopAppUpdateResolved" as const, version })),
+  );
+
   return Stream.merge(
-    labelledUpdates,
+    Stream.merge(labelledUpdates, desktopAppUpdates),
     Stream.merge(
       lateEditorConfig,
       Stream.merge(lateRemoteOpenTargets, Stream.merge(lateDirectEndpoints, lateScratchRoot)),
@@ -537,6 +545,16 @@ const withLateConfigDiscovery = <E, R>(
           }
           case "scratchRootResolved": {
             const next = { ...current, scratchWorkspaceRoot: event.root };
+            return [next, [{ version: 1, type: "snapshot", config: next }]];
+          }
+          // Rare: once when the app finds a release, once when it installs it.
+          case "desktopAppUpdateResolved": {
+            if (current.desktopAppUpdateVersion === event.version) return [current, []];
+            const { desktopAppUpdateVersion: _previous, ...rest } = current;
+            const next =
+              event.version === undefined
+                ? rest
+                : { ...rest, desktopAppUpdateVersion: event.version };
             return [next, [{ version: 1, type: "snapshot", config: next }]];
           }
           case "keybindingsUpdated":
@@ -2284,6 +2302,7 @@ export const layerServerConfigWsRpc = (options: {
                 ? provider
                 : { ...provider, mcpStartupFailures };
             });
+      const desktopAppUpdate = yield* DesktopAppUpdate.DesktopAppUpdate;
 
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (loadOptions: {
         readonly usageLimitsCommand: boolean;
@@ -2625,6 +2644,7 @@ export const layerServerConfigWsRpc = (options: {
                 ? Stream.empty
                 : yield* keybindings.subscribeChanges;
               const settingsChanges = yield* serverSettings.subscribeChanges;
+              const desktopAppUpdates = yield* desktopAppUpdate.pendingVersion;
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
@@ -2759,8 +2779,10 @@ export const layerServerConfigWsRpc = (options: {
 
               const editors = editorResult.pollUnsafe();
               const remoteResult = remoteTargets.pollUnsafe();
+              const desktopAppUpdateVersion = desktopAppUpdates.latest;
               const initialConfig = {
                 ...serverConfig,
+                ...(desktopAppUpdateVersion === undefined ? {} : { desktopAppUpdateVersion }),
                 ...(editors?._tag === "Success" ? editors.value : {}),
                 ...(remoteResult?._tag === "Success"
                   ? { remoteOpenTargets: remoteResult.value }
@@ -2779,7 +2801,10 @@ export const layerServerConfigWsRpc = (options: {
                 { resolve: () => directDiscovery.settled },
                 serverEnvironment.getDescriptor.pipe(Effect.map((descriptor) => descriptor.label)),
                 managedFolders.settledScratchRoot,
-                { discoveryDeltas: input.discoveryDeltas === true },
+                {
+                  discoveryDeltas: input.discoveryDeltas === true,
+                  desktopAppUpdateVersions: desktopAppUpdates.changes,
+                },
               );
               const events = Stream.concat(
                 rpcInitialItems([
