@@ -203,3 +203,53 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
     }),
   );
 });
+
+it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("pending version", (it) => {
+  it.effect("offers what the app's own update button would install, and nothing else", () =>
+    Effect.gen(function* () {
+      const states = [
+        makeState({ status: "downloading", availableVersion: "1.3.0", downloadPercent: 40 }),
+        makeState({ status: "error", errorContext: "download", availableVersion: "1.3.0" }),
+        makeState({ status: "downloaded", downloadedVersion: "1.3.0" }),
+        makeState({ status: "up-to-date" }),
+        makeState({ status: "error", errorContext: "check", availableVersion: "1.3.0" }),
+        makeState({ enabled: false, status: "available", availableVersion: "1.3.0" }),
+        // A remote run would refuse it until the app's user retries it there.
+        makeState({
+          status: "downloaded",
+          downloadedVersion: "1.3.0",
+          notAppliedVersion: "1.3.0",
+        }),
+      ];
+      const service = yield* DesktopAppUpdate.make().pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            DesktopTelemetryReceiver.layerTest({
+              desktopUpdates: Effect.succeed({
+                latest: Option.some(
+                  report(
+                    "background",
+                    makeState({ status: "available", availableVersion: "1.3.0" }),
+                  ),
+                ),
+                changes: Stream.fromIterable(states.map((state) => report("background", state))),
+              }),
+            }),
+            ServerConfig.layerTest(process.cwd(), { prefix: "t3-desktop-pending-version-" }),
+          ),
+        ),
+      );
+      const { latest, changes } = yield* service.pendingVersion;
+      expect(latest).toBe("1.3.0");
+      expect(Array.from(yield* Stream.runCollect(changes))).toEqual([
+        "1.3.0",
+        "1.3.0",
+        "1.3.0",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    }).pipe(Effect.scoped),
+  );
+});

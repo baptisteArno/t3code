@@ -10,6 +10,9 @@ import {
   type DesktopUpdateChannel,
   type EnvironmentId,
   type ProjectId,
+  defaultInstanceIdForDriver,
+  type ProviderInstanceId,
+  type ServerProviders,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
   type ServerFeatureFlags,
@@ -68,6 +71,7 @@ import {
 } from "../workflows.ts";
 import {
   currentSession,
+  isLostTransportCause,
   isRpcClientError,
   request,
   requestGuarded,
@@ -377,6 +381,41 @@ export class ServerUpdateTerminalError extends Schema.TaggedError<ServerUpdateTe
     }
   }
 }
+
+// The installer outlives its RPC. A reconnect can skip every progress event, so compare
+// the server's completion time with the one from before dispatch, never the device clock.
+export const waitForProviderUpdate = Effect.fn("ServerUpdate.waitForProviderUpdate")(function* (
+  providers: Stream.Stream<ServerProviders | null>,
+  instanceId: ProviderInstanceId,
+  previousFinish: string | null,
+) {
+  const updates = providers.pipe(
+    Stream.filter((entries): entries is ServerProviders => entries !== null),
+    Stream.map((entries) => ({
+      providers: entries,
+      state: entries.find((entry) => entry.instanceId === instanceId)?.updateState,
+    })),
+  );
+  const completed = ({ state }: { state: ServerProviders[number]["updateState"] }) =>
+    state?.finishedAt != null && (previousFinish === null || state.finishedAt > previousFinish);
+  const first = yield* updates.pipe(
+    Stream.filter(
+      (update) =>
+        update.state?.status === "queued" ||
+        update.state?.status === "running" ||
+        completed(update),
+    ),
+    Stream.timeout("1 minute"),
+    Stream.runHead,
+  );
+  if (Option.isNone(first) || completed(first.value)) return first;
+  // Draining active threads and waiting for another install can both take minutes.
+  return yield* updates.pipe(
+    Stream.filter(completed),
+    Stream.timeout("15 minutes"),
+    Stream.runHead,
+  );
+});
 
 // Covers the service launcher's 30-minute trial deadline (PREPARED_TIMEOUT_MS)
 // and a final restart of the previous version when the trial rolls back.
@@ -1919,6 +1958,26 @@ export function createServerEnvironmentAtoms<R, E>(
     updateProvider: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:update-provider",
       tag: WS_METHODS.serverUpdateProvider,
+      execute: Effect.fn("ServerUpdate.updateProvider")(function* (
+        input: EnvironmentRpcInput<typeof WS_METHODS.serverUpdateProvider>,
+        registry: AtomRegistry.AtomRegistry,
+        environmentId: EnvironmentId,
+      ) {
+        const instanceId = input.instanceId ?? defaultInstanceIdForDriver(input.provider);
+        const providers = providersValueAtom(environmentId);
+        const previous = registry.get(providers)?.find((entry) => entry.instanceId === instanceId);
+        const result = yield* Effect.exit(requestGuarded(WS_METHODS.serverUpdateProvider, input));
+        if (Exit.isSuccess(result) || !previous || !isLostTransportCause(result.cause)) {
+          return yield* result;
+        }
+        const recovered = yield* waitForProviderUpdate(
+          AtomRegistry.toStream(registry, providers),
+          instanceId,
+          previous.updateState?.finishedAt ?? null,
+        );
+        if (Option.isNone(recovered)) return yield* result;
+        return { providers: recovered.value.providers };
+      }),
     }),
     updateServer,
     stageServerUpdate: createEnvironmentRpcCommand(runtime, {
