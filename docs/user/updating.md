@@ -43,6 +43,7 @@ Open **Settings → Providers** and click **Update now** on individual providers
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile.
+- When a connected desktop app has a T3 Code update waiting, a notice at the bottom of the thread list installs it, updates the servers behind it, and updates outdated providers. Swipe it away to hide it until a newer release.
 - Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
 
 ## Troubleshooting

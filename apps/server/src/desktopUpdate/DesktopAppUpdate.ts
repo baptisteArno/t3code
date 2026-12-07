@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import type * as Scope from "effect/Scope";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 
@@ -36,6 +37,20 @@ function desktopUpdateProgressStage(
   }
 }
 
+/** What the app's own update button would install, or undefined when it shows none. */
+function pendingDesktopAppUpdateVersion(state: DesktopUpdateState): string | undefined {
+  const version =
+    state.downloadedVersion ??
+    (state.status === "available" ||
+    state.status === "downloading" ||
+    (state.status === "error" && state.errorContext === "download")
+      ? state.availableVersion
+      : null);
+  // A remote run refuses a version that already failed to apply.
+  if (!state.enabled || !version || version === state.notAppliedVersion) return undefined;
+  return version === state.currentVersion ? undefined : version;
+}
+
 export class DesktopAppUpdate extends Context.Service<
   DesktopAppUpdate,
   {
@@ -47,6 +62,15 @@ export class DesktopAppUpdate extends Context.Service<
       trackSwitch?: DesktopTelemetryReceiver.DesktopTrackSwitch,
     ) => Effect.Effect<ServerSelfUpdateResult, ServerSelfUpdateError>;
     /** Success stops the server; returns only on installation failure or timeout. */
+    /** The version the app's update button would install now, then each change to it. */
+    readonly pendingVersion: Effect.Effect<
+      {
+        readonly latest: string | undefined;
+        readonly changes: Stream.Stream<string | undefined>;
+      },
+      never,
+      Scope.Scope
+    >;
     readonly commit: (
       requestId: string,
       onHandoffAccepted?: () => Effect.Effect<void>,
@@ -239,7 +263,17 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
     );
   });
 
-  return DesktopAppUpdate.of({ available, run, commit });
+  const pendingVersion: DesktopAppUpdate["Service"]["pendingVersion"] =
+    receiver.desktopUpdates.pipe(
+      Effect.map(({ latest, changes }) => ({
+        latest: Option.getOrUndefined(
+          Option.flatMapNullishOr(latest, (report) => pendingDesktopAppUpdateVersion(report.state)),
+        ),
+        changes: changes.pipe(Stream.map((report) => pendingDesktopAppUpdateVersion(report.state))),
+      })),
+    );
+
+  return DesktopAppUpdate.of({ available, run, pendingVersion, commit });
 });
 
 export const layer = Layer.effect(DesktopAppUpdate, make());
