@@ -64,6 +64,10 @@
       "types": "./src/composerModelMentions.ts",
       "default": "./src/composerModelMentions.ts"
     },
+    "./list-format": {
+      "types": "./src/listFormat.ts",
+      "default": "./src/listFormat.ts"
+    },
     "./contract-labels": {
       "types": "./src/contractLabels.ts",
       "default": "./src/contractLabels.ts"

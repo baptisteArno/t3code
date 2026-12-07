@@ -104,6 +104,7 @@ import * as CheckpointDiffQuery from "../src/checkpointing/CheckpointDiffQuery.t
 import * as NpmRelease from "../src/cloud/npmRelease.ts";
 import * as ServerSelfUpdate from "../src/cloud/selfUpdate.ts";
 import * as ServerConfigModule from "../src/config.ts";
+import * as DesktopAppUpdate from "../src/desktopUpdate/DesktopAppUpdate.ts";
 import * as DeviceService from "../src/device/DeviceService.ts";
 import * as ProcessDiagnostics from "../src/diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "../src/diagnostics/ProcessResourceMonitor.ts";
@@ -1388,6 +1389,10 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
         Layer.mock(ServerSelfUpdate.ServerSelfUpdate)({}),
         Layer.mock(NpmRelease.NpmRelease)({}),
+        Layer.mock(DesktopAppUpdate.DesktopAppUpdate)({
+          available: false,
+          pendingVersion: Effect.succeed({ latest: undefined, changes: Stream.empty }),
+        }),
         Layer.mock(SourceControlDiscovery.SourceControlDiscovery)({}),
         Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
         Layer.mock(SourceControlSignIn.SourceControlSignIn)({}),
