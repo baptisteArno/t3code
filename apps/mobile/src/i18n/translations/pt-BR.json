@@ -12125,7 +12125,6 @@
   "2c1b72057929c0eb": ["Remover ", ["item"]],
   "c8c52fccfab3ed12": "Dias inativos",
   "bd1801b4c1402c9f": "Os padrões de conclusão automática diferem",
-  "a39859173ceced06": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas.",
   "3a260203f2c67208": "Os relatórios vão para a equipe do T3. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
   "dd96626316161779": ["Baixar ", ["model"], "?"],
   "99efdf5c165f63db": [
@@ -13916,5 +13915,7 @@
   "58e50732a57c3e94": "Removido quando você sai do T3 Connect ou troca de conta.",
   "5a6ecd53c23f1ef1": [["address"], " · pareado diretamente"],
   "d26940b4c84bc412": "Não foi possível parear diretamente",
-  "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento."
+  "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
+  "0ddfb7eca1084462": "A thread que espera há mais tempo fica no topo.",
+  "41fef89f7f92661f": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam para a lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas."
 }
