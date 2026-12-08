@@ -417,6 +417,7 @@ interface SidebarThreadPartitionInput {
   readonly workingShelfEnabled: boolean;
   /** Boring mode: folders list active threads by the user's latest message. */
   readonly sortActiveBySend: boolean;
+  readonly inboxOldestFirst: boolean;
   // Snooze wakes, the queued-turn grace and the Working shelf's exit grace depend
   // on the clock, so the minute tick, the precise snooze-wake tick and the inbox
   // tracker's expiry version are inputs: a new key repartitions.
@@ -487,6 +488,7 @@ function useSidebarThreads(input: {
   // Folders already separate the work, so boring mode has no Working shelf.
   const workingShelfEnabled =
     useClientSettings((s) => s.sidebarWorkingShelfEnabled) && folderGroups === null;
+  const inboxOldestFirst = useClientSettings((s) => s.sidebarInboxOldestFirst);
   const inboxReturnsVersion = useSyncExternalStore(
     inboxReturns.subscribe,
     inboxReturns.getSnapshot,
@@ -534,6 +536,7 @@ function useSidebarThreads(input: {
     optimisticDrop,
     workingShelfEnabled,
     sortActiveBySend: folderGroups !== null,
+    inboxOldestFirst,
     clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
@@ -618,6 +621,7 @@ function useSidebarThreads(input: {
   return {
     ...partition,
     threads,
+    activeOldestFirst: workingShelfEnabled && inboxOldestFirst,
     searchableThreads: [
       ...pinnedThreads,
       ...activeThreads,
@@ -701,6 +705,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     settlementEnvironmentIds: serverConfigs,
     workingShelfEnabled,
     sortActiveBySend,
+    inboxOldestFirst: input.inboxOldestFirst,
     isWorking: inboxObservation.isWorking,
     inboxReturnAt: inboxObservation.returnedAt,
     overrideThread:
@@ -1398,6 +1403,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
 
   const {
+    activeOldestFirst,
     pinnedThreads,
     draggableThreadKeys,
     activeThreads,
@@ -2385,6 +2391,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const outline = groupOutlines.get(activeKey);
     if (outline) {
       const pinned = target.section === "pinned";
+      if (activeOldestFirst && !pinned) return null;
       const order = pinned ? target.pinnedOrder : target.activeOrder;
       const current = pinned ? pinnedKeys : activeKeys;
       if (order.every((key, index) => key === current[index])) return null;
@@ -2420,7 +2427,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (thread === undefined || listed === undefined) return null;
     // An unpinned member of a pinned group lists under Pinned. A drop there pins it.
     const source = listed === "pinned" && thread.pinnedAt == null ? "active" : listed;
-    const plan = planSidebarThreadDrop({
+    const planned = planSidebarThreadDrop({
       activeKey,
       activeSection: source,
       activePinned: thread.pinnedAt != null,
@@ -2433,6 +2440,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       activeOrder: activeKeys,
       activeKeysById,
     });
+    // Oldest first reverses Active, but drop keys assume its newest row is on top. So Active
+    // stays ordered by time: a thread dropped there from another section joins the bottom.
+    const plan =
+      !activeOldestFirst || planned.kind !== "move-active"
+        ? planned
+        : source === "active"
+          ? ({ kind: "none" } as const)
+          : {
+              ...planned,
+              order: [...activeKeys.filter((key) => key !== activeKey), activeKey],
+              assignments: [],
+            };
     const from = thread.group?.id ?? null;
     const to = target.group === null ? null : groupOutlinesByGroup.get(target.group)?.group;
     // A thread that comes back from Snoozed or Settled keeps its group wherever it lands.

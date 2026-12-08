@@ -91,10 +91,12 @@ export function inboxThreadSortKey(thread: InboxThreadInput, observedReturnAt?: 
 export function sortInboxThreadsByReturn<T extends InboxThreadInput>(
   threads: readonly T[],
   observedReturnAt?: (thread: T) => number | undefined,
+  oldestFirst = false,
 ): T[] {
-  return sortActiveThreadsByOrderKey(threads, (thread) =>
+  const ordered = sortActiveThreadsByOrderKey(threads, (thread) =>
     inboxThreadSortKey(thread, observedReturnAt?.(thread)),
   );
+  return oldestFirst ? ordered.reverse() : ordered;
 }
 
 type WorkingSortInput = Pick<

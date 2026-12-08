@@ -41,9 +41,11 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input.
+Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to the top of Active (or the bottom with **Oldest first**) when they finish, fail, or need input.
 
 On web and desktop, drag a thread in **Active** to change its position. When a thread returns from **Working**, it goes to the top of **Active**. The other threads keep their order.
+
+**Oldest first** (**Settings → General → Oldest first**, per device): work through Active as a queue. The thread that has waited longest stays at the top, and threads that come back later join at the bottom. While it is on, Active stays ordered by time: you can drag a thread out of Active, but not to another place in it.
 
 ### Thread groups (beta)
 

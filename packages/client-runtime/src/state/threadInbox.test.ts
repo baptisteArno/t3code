@@ -161,6 +161,9 @@ describe("createInboxReturnTracker", () => {
       "b",
       "a",
     ]);
+    expect(
+      sortInboxThreadsByReturn([b, a], tracker.returnedAt, true).map((entry) => entry.id),
+    ).toEqual(["a", "b"]);
   });
 });
 
