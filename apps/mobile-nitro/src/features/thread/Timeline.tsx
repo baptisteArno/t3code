@@ -645,7 +645,7 @@ const AssistantMessage = memo(function AssistantMessage(props: {
       )}
       {props.showMeta ? (
         <View layout={ASSISTANT_META_LAYOUT}>
-          <CopyButton text={message.text} size={30} />
+          <CopyButton text={props.entry.answerCopyText ?? message.text} size={30} />
           {canQuote && hasText ? (
             <Pressable
               onPress={() =>

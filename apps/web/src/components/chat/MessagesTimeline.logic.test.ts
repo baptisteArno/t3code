@@ -1450,6 +1450,38 @@ describe("v2 run and attempt history", () => {
       ]);
       expect(rowIds(entries, "zen")).toEqual(["user-1", "assistant-summary", "assistant-final"]);
     });
+
+    it("keeps an answer composed around a render, even on a page without its prompt", () => {
+      const render: TimelineEntry = {
+        id: "render",
+        kind: "html-render",
+        createdAt: at(4),
+        historyOrdinal: 4,
+        runId,
+        htmlRender: { attachmentId: "render-html" } as never,
+      };
+      const entries = [
+        tool("work-edit", 2),
+        message("assistant-intro", "assistant", "Sales by month:", 3),
+        render,
+        message("assistant-final", "assistant", "March drove the quarter.", 5),
+      ];
+      const rows = deriveMessagesTimelineRows({
+        timelineEntries: entries,
+        isWorking: false,
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+      });
+      expect(rows.map((row) => row.id)).toEqual([
+        "turn-fold:turn-1",
+        "assistant-intro",
+        "render",
+        "assistant-final",
+      ]);
+      expect(rows.find((row) => row.id === "assistant-final")).toMatchObject({
+        assistantCopyText: "Sales by month:\n\nMarch drove the quarter.",
+      });
+    });
   });
 
   it("hides tool calls or everything but the final answer", () => {
