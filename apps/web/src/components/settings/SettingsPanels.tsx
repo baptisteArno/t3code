@@ -556,9 +556,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.boringSidebarMultilineRows !== DEFAULT_UNIFIED_SETTINGS.boringSidebarMultilineRows
       ? [gt`Two-line folder rows`]
       : []),
-    ...(settings.sidebarInboxOldestFirst !== DEFAULT_UNIFIED_SETTINGS.sidebarInboxOldestFirst
-      ? [gt`Oldest first`]
-      : []),
     ...(settings.sidebarInboxQuickReplyMinutes !==
     DEFAULT_UNIFIED_SETTINGS.sidebarInboxQuickReplyMinutes
       ? [gt`Quick reply window`]
@@ -784,7 +781,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       boringSidebarEnabled: DEFAULT_UNIFIED_SETTINGS.boringSidebarEnabled,
       boringSidebarMultilineRows: DEFAULT_UNIFIED_SETTINGS.boringSidebarMultilineRows,
-      sidebarInboxOldestFirst: DEFAULT_UNIFIED_SETTINGS.sidebarInboxOldestFirst,
       sidebarInboxQuickReplyMinutes: DEFAULT_UNIFIED_SETTINGS.sidebarInboxQuickReplyMinutes,
       sidebarAdvanceAfterSend: DEFAULT_UNIFIED_SETTINGS.sidebarAdvanceAfterSend,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
@@ -1123,7 +1119,7 @@ export function GeneralSettingsPanel() {
           description={
             <T>
               Fold working and monitoring threads into a Working section. They return to the inbox
-              when they need you. The boring sidebar in Labs has no Working section.
+              when they need you, oldest first. The boring sidebar has no Working section.
             </T>
           }
           resetAction={
@@ -1149,50 +1145,15 @@ export function GeneralSettingsPanel() {
             />
           }
         />
-        {settings.sidebarWorkingShelfEnabled && !settings.boringSidebarEnabled ? (
-          <SettingsRow
-            {...setting("inbox-oldest-first")}
-            description={
-              <T>
-                The thread that has waited longest stays at the top of the inbox. Threads that come
-                back later join at the bottom.
-              </T>
-            }
-            resetAction={
-              settings.sidebarInboxOldestFirst !==
-              DEFAULT_UNIFIED_SETTINGS.sidebarInboxOldestFirst ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset oldest first to default`}
-                  onClick={() =>
-                    updateSettings({
-                      sidebarInboxOldestFirst: DEFAULT_UNIFIED_SETTINGS.sidebarInboxOldestFirst,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                checked={settings.sidebarInboxOldestFirst}
-                onCheckedChange={(checked) =>
-                  updateSettings({ sidebarInboxOldestFirst: Boolean(checked) })
-                }
-                aria-label={gt`Oldest first`}
-              />
-            }
-          />
-        ) : null}
-        {(settings.sidebarWorkingShelfEnabled &&
-          !settings.boringSidebarEnabled &&
-          settings.sidebarInboxOldestFirst) ||
+        {(settings.sidebarWorkingShelfEnabled && !settings.boringSidebarEnabled) ||
         (notificationsOn && settings.notificationsOnlyWhenNeeded) ? (
           <SettingsRow
             {...setting("inbox-quick-reply-minutes")}
             description={
               <T>
                 A thread that answers within this many minutes of your message needs you now, like
-                one waiting on your answer or approval. Oldest first lifts it; Only when a thread
-                needs you alerts. 0 turns this off.
+                one waiting on your answer or approval. The inbox lifts it; Only when a thread needs
+                you alerts. 0 turns this off.
               </T>
             }
             resetAction={

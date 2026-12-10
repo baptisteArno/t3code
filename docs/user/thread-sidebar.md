@@ -25,10 +25,16 @@ For a missing workspace, restore it and choose **Check again**, **Choose folder*
 - Pin or drag threads to reorder them. On mobile use **Arrange threads**. **Settings → General → Working section** moves busy threads out of Active until they finish or need you. **Boring sidebar (group by project)** disables this and manual thread ordering.
 - Enable **Settings → Labs → Thread groups** on each machine. From the thread menu choose **Add to group**, **Move to group** or **Remove from group** (long-press → **More** on mobile). Use the group menu to start a thread, edit or ungroup. Reopen a settled member to find a fully settled group. Joining an entirely snoozed group can snooze the new member too.
 
-With **Working section** on, enable **Oldest first** to keep the longest-waiting thread at the top of Active.
+With **Working section** on, Active works as a queue: the thread that has waited longest stays at the top, and threads that come back later join at the bottom. On web and desktop, drag a thread to another place in the queue; it keeps that place until it works again. A thread dragged into Active from another section joins the end of the queue.
+
+Two kinds of thread skip the queue and go to the top: one waiting on your answer, approval, or
+plan review, and one that answered within the **Quick reply window** of your message, 5 minutes
+by default. The second keeps a quick question on top while you still have its context. Both stay
+on top until you reply, settle, or snooze them, the most recent first. Set the window under
+**Working section**; 0 lifts only threads waiting on you.
 
 On web and desktop, **Settings → General → Only when a thread needs you** keeps notifications,
-sounds and toasts for those same two kinds of thread, even with Oldest first off. A long run that
+sounds and toasts for those same two kinds of thread, even with the Working section off. A long run that
 finishes, a failure, or a guest request stays silent and waits in the list. The Quick reply window
 also shows while this is on. Each device keeps its own choice; mobile push alerts are unchanged.
 
@@ -51,12 +57,6 @@ the first pinned thread to stop working or thread to come back to the active lis
 place. Each device keeps its own choice. On web and desktop, a new thread you start from another
 thread is the exception: `Cmd+Enter` there starts it in the background and takes you back to the
 thread you left instead of opening a fresh draft, while `Enter` opens the thread it starts.
-
-Two kinds of thread skip the queue and go to the top: one waiting on your answer, approval, or
-plan review, and one that answered within the **Quick reply window** of your message, 5 minutes
-by default. The second keeps a quick question on top while you still have its context. Both stay
-on top until you reply, settle, or snooze them. Set the window under **Oldest first**; 0 lifts only threads
-waiting on you.
 
 ## Settle, snooze, and archive
 
