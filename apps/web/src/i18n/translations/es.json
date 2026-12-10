@@ -13138,10 +13138,6 @@
   "7411bdeb7cecff5d": ["¿Cerrar la sesión de los demás clientes en ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["¿Cerrar la sesión de los demás clientes en ", ["count"], " entornos?"],
   "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."],
-  "882861994bc0bc59": "El hilo que lleva más tiempo esperando se queda arriba de la bandeja de entrada. Los hilos que vuelven después se colocan al final.",
-  "78b633d3406ca2b2": "orden ordenar invertir cola bandeja de entrada hilos barra lateral más recientes",
-  "174b12cbc39a09ab": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la bandeja de entrada cuando te necesitan. La barra lateral simple (en Experimentos) no tiene sección En curso.",
-  "fbcbbcdbe074e3ec": "Restablecer Más antiguas primero al valor predeterminado",
   "ad1b6f9d0ff06751": "Restablecer Siguiente hilo tras enviar al valor predeterminado",
   "f3c43821748d8d06": "Siguiente hilo tras enviar",
   "1b99e5d3cbb32563": "avanzar automáticamente saltar omitir cola bandeja de entrada hilos barra lateral enviar",
@@ -13149,7 +13145,6 @@
   "64a73feb37f5cf47": "Ventana de respuesta rápida",
   "e73178cfe1e3826f": "Ventana de respuesta rápida en minutos",
   "477d41c9498a97ca": "Restablecer la ventana de respuesta rápida al valor predeterminado",
-  "5d841096aaeb317d": "respuesta rápida contexto reciente te necesita pregunta arriba más antiguas primero minutos",
   "507976f1a62a7cfe": ["Ocultar archivos de prueba y ", ["setting"]],
   "3140a16809b6e264": [["count", "plural", { "one": ["Mostrar ", ["count"], " archivo oculto"], "other": ["Mostrar ", ["count"], " archivos ocultos"] }]],
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " archivo oculto"], "other": [["count"], " archivos ocultos"] }]],
@@ -13158,7 +13153,6 @@
   "91d0f93c717f23e5": [["count", "plural", { "one": [", sin ", ["count"], " archivo de prueba oculto"], "other": [", sin ", ["count"], " archivos de prueba ocultos"] }]],
   "c6e3cb78e8afa620": ["Después de enviar con ", { "i": 1, "v": "v" }, ", responder a una solicitud de aprobación, de secreto o de vinculación o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada, o el hilo desde el que empezaste uno nuevo. Con la bandeja vacía, empieza un hilo nuevo."],
   "b92c24a64db9e07c": "Después de responder a una solicitud de aprobación, de secreto o de vinculación o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada. Con la bandeja vacía, empieza un hilo nuevo. Asigna un atajo a «Cuadro de mensaje: enviar e ir al hilo siguiente» para hacer lo mismo al enviar.",
-  "bc343dee852a15e5": "Un hilo que responde en estos minutos tras tu mensaje te necesita ahora, como uno que espera tu respuesta o aprobación. «Más antiguos primero» lo sube; «Solo cuando un hilo te necesita» avisa. 0 lo desactiva.",
   "9b4f4c60756ba95f": "notificación filtro silencio respuesta rápida entrada aprobación te necesita ahora",
   "979ddb0cd28f7aec": ["Avisar solo de un hilo que espera tu respuesta, aprobación o plan, o de uno que respondió en los ", ["minutes"], " min siguientes a tu mensaje (ventana de respuesta rápida). Las ejecuciones largas, los fallos y las solicitudes de invitados no avisan."],
   "f238d91a88839ac7": "Restablecer «Solo cuando un hilo te necesita»",
@@ -13171,5 +13165,8 @@
   "ba400c7c3881af91": "un hilo",
   "3b267581d137f675": "Hasta que se resuelva un hilo…",
   "c81509f352a9c95d": "Hasta que se resuelva un hilo…",
-  "ae1659611f4e4f74": "Posponer hasta que se resuelva"
+  "ae1659611f4e4f74": "Posponer hasta que se resuelva",
+  "555f5bc0140771bf": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la bandeja de entrada cuando te necesitan, los más antiguos primero. La barra lateral simple (en Experimentos) no tiene sección En curso.",
+  "fa13bb202ea19359": "respuesta rápida contexto reciente te necesita pregunta arriba cola minutos",
+  "0308d545ca6d3904": "Un hilo que responde en estos minutos tras tu mensaje te necesita ahora, como uno que espera tu respuesta o aprobación. La bandeja de entrada lo sube arriba; «Solo cuando un hilo te necesita» avisa. 0 lo desactiva."
 }

@@ -8296,9 +8296,7 @@
   "7411bdeb7cecff5d": ["Déconnecter tous les autres clients sur ", ["environment"], " ?"],
   "a3ba97233cdeb61c": ["Déconnecter tous les autres clients sur ", ["count"], " environnements ?"],
   "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."],
-  "0ddfb7eca1084462": "Le fil qui attend depuis le plus longtemps reste en haut.",
   "f3c43821748d8d06": "Fil suivant après l’envoi",
-  "004cecbd690e8e8f": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent dans la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés. Avec Plus anciennes d’abord, un fil qui répond dans le délai de réponse rapide après votre message, ou qui attend votre réponse ou votre approbation, passe en haut. Avec un délai de 0, seuls ceux qui vous attendent remontent.",
   "37ce88460a94124e": "Délai de réponse rapide",
   "64a73feb37f5cf47": "Délai de réponse rapide",
   "67d89add43012f9b": "Aucun fichier visible chargé pour l’instant",
@@ -8333,5 +8331,6 @@
   "98073b09e2802661": "La mise à jour n’a pas pu aboutir. Réessayez.",
   "5d320a2419bd964b": ["L’app de bureau sur ", ["desktop"], " se ferme et se relance, et ", ["product"], " redémarre sur ", ["servers"], ". Les fils en cours peuvent être interrompus."],
   "7bf50c83a87db019": "Certaines mises à jour ont échoué",
-  "cb4635fc23080c98": ["Mettre à jour ", ["product"], " vers ", ["version"], " ?"]
+  "cb4635fc23080c98": ["Mettre à jour ", ["product"], " vers ", ["version"], " ?"],
+  "cd70fb8cef61d1e0": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent dans la liste quand ils ont besoin de vous. Tant que l’option est activée, la liste fonctionne comme une file d’attente : le fil qui attend depuis le plus longtemps reste en haut, et les fils ne peuvent pas être déplacés. Un fil qui répond dans le délai de réponse rapide après votre message, ou qui attend votre réponse ou votre approbation, passe devant la file. Avec un délai de 0, seuls ceux qui vous attendent remontent."
 }

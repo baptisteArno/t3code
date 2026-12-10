@@ -12878,10 +12878,6 @@
   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
   "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
-  "882861994bc0bc59": "Tråden som har väntat längst stannar överst i inkorgen. Trådar som kommer tillbaka senare hamnar längst ned.",
-  "78b633d3406ca2b2": "sortering ordning omvänd kö inkorg trådar sidofält nyaste",
-  "174b12cbc39a09ab": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till inkorgen när de behöver dig. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
-  "fbcbbcdbe074e3ec": "Återställ Äldsta först till standard",
   "ad1b6f9d0ff06751": "Återställ Nästa tråd efter skickande till standard",
   "f3c43821748d8d06": "Nästa tråd efter skickande",
   "1b99e5d3cbb32563": "automatiskt vidare hoppa hoppa över kö inkorg trådar sidofält skicka",
@@ -12889,7 +12885,6 @@
   "64a73feb37f5cf47": "Fönster för snabba svar",
   "e73178cfe1e3826f": "Fönster för snabba svar i minuter",
   "477d41c9498a97ca": "Återställ fönstret för snabba svar till standard",
-  "5d841096aaeb317d": "snabbt svar färskt sammanhang behöver dig fråga överst äldsta först minuter",
   "507976f1a62a7cfe": ["Dölj testfiler och ", ["setting"]],
   "3140a16809b6e264": [["count", "plural", { "one": ["Visa ", ["count"], " dold fil"], "other": ["Visa ", ["count"], " dolda filer"] }]],
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " fil dold"], "other": [["count"], " filer dolda"] }]],
@@ -12898,7 +12893,6 @@
   "91d0f93c717f23e5": [["count", "plural", { "one": [", utan ", ["count"], " dold testfil"], "other": [", utan ", ["count"], " dolda testfiler"] }]],
   "c6e3cb78e8afa620": ["När du har skickat med ", { "i": 1, "v": "v" }, ", svarat på en begäran om godkännande, hemlighet eller anslutning eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen, eller tråden du startade en ny från. Med tom inkorg startas en ny tråd."],
   "b92c24a64db9e07c": "När du har svarat på en begäran om godkännande, hemlighet eller anslutning eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd. Tilldela ett kortkommando till ”Inmatningsfält: skicka och gå till nästa tråd” för att göra samma sak när du skickar.",
-  "bc343dee852a15e5": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. ”Äldst först” lyfter den; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det.",
   "9b4f4c60756ba95f": "avisering filter tyst snabbsvar inmatning godkännande behöver dig nu",
   "979ddb0cd28f7aec": ["Avisera bara för en tråd som väntar på ditt svar, godkännande eller din plan, eller som svarade inom ", ["minutes"], " min efter ditt meddelande (snabbsvarsfönster). Längre körningar, fel och gästförfrågningar förblir tysta."],
   "f238d91a88839ac7": "Återställ ”Bara när en tråd behöver dig” till standard",
@@ -12911,5 +12905,8 @@
   "ba400c7c3881af91": "en tråd",
   "3b267581d137f675": "Tills en tråd är klar…",
   "c81509f352a9c95d": "Tills en tråd är klar…",
-  "ae1659611f4e4f74": "Snooza tills klar"
+  "ae1659611f4e4f74": "Snooza tills klar",
+  "555f5bc0140771bf": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till inkorgen när de behöver dig, äldst först. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
+  "fa13bb202ea19359": "snabbt svar färskt sammanhang behöver dig fråga överst kö minuter",
+  "0308d545ca6d3904": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. Inkorgen lyfter den överst; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det."
 }

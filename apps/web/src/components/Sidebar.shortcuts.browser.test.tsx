@@ -44,14 +44,14 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
   await page.viewport(1400, 900);
   const path = (id: string) => `/${ENVIRONMENT_ID}/${id}`;
-  await using app = await openApp(path(first.id));
+  await using app = await openApp(path(third.id));
   const composer = page.getByTestId("composer-editor");
   await userEvent.click(composer);
   await userEvent.keyboard("{Control>}e{/Control}");
   await vi.waitFor(() => expect(app.router.history.location.pathname).toBe(path(second.id)));
   await userEvent.click(composer);
   await userEvent.keyboard("{Control>}e{/Control}");
-  await vi.waitFor(() => expect(app.router.history.location.pathname).toBe(path(third.id)));
+  await vi.waitFor(() => expect(app.router.history.location.pathname).toBe(path(first.id)));
   await userEvent.click(composer);
   await userEvent.keyboard("{Control>}q{/Control}");
   await vi.waitFor(() => expect(app.router.history.location.pathname).toBe(path(second.id)));

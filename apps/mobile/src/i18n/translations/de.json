@@ -8436,9 +8436,7 @@
   "7411bdeb7cecff5d": ["Alle anderen Clients auf ", ["environment"], " abmelden?"],
   "a3ba97233cdeb61c": ["Alle anderen Clients auf ", ["count"], " Umgebungen abmelden?"],
   "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."],
-  "0ddfb7eca1084462": "Der Thread, der am längsten wartet, bleibt oben.",
   "f3c43821748d8d06": "Nächster Thread nach dem Senden",
-  "004cecbd690e8e8f": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in die Liste zurück, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden. Mit „Älteste zuerst“ rückt ein Thread nach oben, der innerhalb des Zeitfensters für schnelle Antworten auf deine Nachricht antwortet oder auf deine Antwort oder Freigabe wartet. Mit 0 als Zeitfenster rücken nur die nach oben, die auf dich warten.",
   "37ce88460a94124e": "Zeitfenster für schnelle Antworten",
   "64a73feb37f5cf47": "Zeitfenster für schnelle Antworten",
   "67d89add43012f9b": "Noch keine sichtbaren Dateien geladen",
@@ -8473,5 +8471,6 @@
   "98073b09e2802661": "Das Update konnte nicht abgeschlossen werden. Versuche es erneut.",
   "5d320a2419bd964b": ["Die Desktop-App auf ", ["desktop"], " wird geschlossen und neu gestartet, und ", ["product"], " startet auf ", ["servers"], " neu. Laufende Threads können unterbrochen werden."],
   "7bf50c83a87db019": "Einige Updates sind fehlgeschlagen",
-  "cb4635fc23080c98": [["product"], " auf ", ["version"], " aktualisieren?"]
+  "cb4635fc23080c98": [["product"], " auf ", ["version"], " aktualisieren?"],
+  "cd70fb8cef61d1e0": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in die Liste zurück, sobald sie dich brauchen. Solange das aktiv ist, funktioniert die Liste als Warteschlange: Der Thread, der am längsten wartet, bleibt oben, und Threads können nicht verschoben werden. Ein Thread, der innerhalb des Zeitfensters für schnelle Antworten auf deine Nachricht antwortet oder auf deine Antwort oder Freigabe wartet, rückt vor die Warteschlange. Mit 0 als Zeitfenster rücken nur die vor, die auf dich warten."
 }

@@ -12604,10 +12604,6 @@
   "7411bdeb7cecff5d": ["Sign out all other clients on ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Sign out all other clients on ", ["count"], " environments?"],
   "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."],
-  "882861994bc0bc59": "The thread that has waited longest stays at the top of the inbox. Threads that come back later join at the bottom.",
-  "78b633d3406ca2b2": "sort order reverse queue inbox threads sidebar newest",
-  "174b12cbc39a09ab": "Fold working and monitoring threads into a Working section. They return to the inbox when they need you. The boring sidebar in Labs has no Working section.",
-  "fbcbbcdbe074e3ec": "Reset oldest first to default",
   "ad1b6f9d0ff06751": "Reset next thread after sending to default",
   "f3c43821748d8d06": "Next thread after sending",
   "1b99e5d3cbb32563": "auto advance jump skip queue inbox threads sidebar submit",
@@ -12615,7 +12611,6 @@
   "64a73feb37f5cf47": "Quick reply window",
   "e73178cfe1e3826f": "Quick reply window in minutes",
   "477d41c9498a97ca": "Reset quick reply window to default",
-  "5d841096aaeb317d": "fast answer fresh context needs you question top oldest first minutes",
   "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
   "3140a16809b6e264": [["count", "plural", { "one": ["Show ", ["count"], " hidden file"], "other": ["Show ", ["count"], " hidden files"] }]],
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " file hidden"], "other": [["count"], " files hidden"] }]],
@@ -12624,7 +12619,6 @@
   "91d0f93c717f23e5": [["count", "plural", { "one": [", without ", ["count"], " hidden test file"], "other": [", without ", ["count"], " hidden test files"] }]],
   "c6e3cb78e8afa620": ["Send with ", { "i": 1, "v": "v" }, " to open the top inbox thread or return to the original. Settling, snoozing and handling approval, secret or link requests also advance. An empty inbox starts a new thread."],
   "b92c24a64db9e07c": "Open the top inbox thread after settling, snoozing or handling approval, secret or link requests. An empty inbox starts a new thread. Bind Send and Go to Next Thread to advance when sending.",
-  "bc343dee852a15e5": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. Oldest first lifts it; Only when a thread needs you alerts. 0 turns this off.",
   "9b4f4c60756ba95f": "notification filter quiet quick reply input approval needs you now silent",
   "979ddb0cd28f7aec": ["Alert only for a thread waiting on your answer, approval or plan, or one that answered within ", ["minutes"], " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."],
   "f238d91a88839ac7": "Reset only when a thread needs you to default",
@@ -12637,5 +12631,8 @@
   "ba400c7c3881af91": "a thread",
   "3b267581d137f675": "Until a thread settles…",
   "c81509f352a9c95d": "Until a thread settles…",
-  "ae1659611f4e4f74": "Snooze until settled"
+  "ae1659611f4e4f74": "Snooze until settled",
+  "555f5bc0140771bf": "Fold working and monitoring threads into a Working section. They return to the inbox when they need you, oldest first. The boring sidebar in Labs has no Working section.",
+  "fa13bb202ea19359": "fast answer fresh context needs you question top queue minutes",
+  "0308d545ca6d3904": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. The inbox lifts it; Only when a thread needs you alerts. 0 turns this off."
 }

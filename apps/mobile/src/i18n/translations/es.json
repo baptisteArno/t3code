@@ -8276,9 +8276,7 @@
   "7411bdeb7cecff5d": ["¿Cerrar la sesión de los demás clientes en ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["¿Cerrar la sesión de los demás clientes en ", ["count"], " entornos?"],
   "5effc6199cade99e": ["Los vínculos de otros equipos dejan de funcionar: ", ["machines"], "."],
-  "0ddfb7eca1084462": "El hilo que lleva más tiempo esperando se queda arriba.",
   "f3c43821748d8d06": "Siguiente hilo tras enviar",
-  "004cecbd690e8e8f": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover. Con Más antiguas primero, sube arriba un hilo que responde dentro de la ventana de respuesta rápida tras tu mensaje, o que espera tu respuesta o aprobación. Con la ventana en 0 solo suben los que te esperan.",
   "37ce88460a94124e": "Ventana de respuesta rápida",
   "64a73feb37f5cf47": "Ventana de respuesta rápida",
   "67d89add43012f9b": "Aún no se ha cargado ningún archivo visible",
@@ -8313,5 +8311,6 @@
   "98073b09e2802661": "No se pudo completar la actualización. Inténtalo de nuevo.",
   "5d320a2419bd964b": ["La app de escritorio en ", ["desktop"], " se cierra y se vuelve a abrir, y ", ["product"], " se reinicia en ", ["servers"], ". Los hilos en curso pueden interrumpirse."],
   "7bf50c83a87db019": "Algunas actualizaciones fallaron",
-  "cb4635fc23080c98": ["¿Actualizar ", ["product"], " a ", ["version"], "?"]
+  "cb4635fc23080c98": ["¿Actualizar ", ["product"], " a ", ["version"], "?"],
+  "cd70fb8cef61d1e0": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la lista cuando te necesitan. Mientras esté activado, la lista funciona como una cola: el hilo que lleva más tiempo esperando queda arriba y los hilos no se pueden mover. Un hilo que responde dentro de la ventana de respuesta rápida tras tu mensaje, o que espera tu respuesta o aprobación, se coloca por delante de la cola. Con la ventana en 0 solo suben los que te esperan."
 }

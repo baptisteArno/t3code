@@ -8036,9 +8036,7 @@
   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
   "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
-  "0ddfb7eca1084462": "Tråden som har väntat längst stannar överst.",
   "f3c43821748d8d06": "Nästa tråd efter skickande",
-  "004cecbd690e8e8f": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas. Med Äldsta först hamnar en tråd överst som svarar inom fönstret för snabba svar efter ditt meddelande, eller som väntar på ditt svar eller godkännande. Med fönstret på 0 lyfts bara de som väntar på dig.",
   "37ce88460a94124e": "Fönster för snabba svar",
   "64a73feb37f5cf47": "Fönster för snabba svar",
   "67d89add43012f9b": "Inga synliga filer har lästs in än",
@@ -8073,5 +8071,6 @@
   "98073b09e2802661": "Uppdateringen kunde inte slutföras. Försök igen.",
   "5d320a2419bd964b": ["Skrivbordsappen på ", ["desktop"], " stängs och startas om, och ", ["product"], " startas om på ", ["servers"], ". Pågående trådar kan avbrytas."],
   "7bf50c83a87db019": "Vissa uppdateringar misslyckades",
-  "cb4635fc23080c98": ["Uppdatera ", ["product"], " till ", ["version"], "?"]
+  "cb4635fc23080c98": ["Uppdatera ", ["product"], " till ", ["version"], "?"],
+  "cd70fb8cef61d1e0": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till listan när de behöver dig. När detta är på fungerar listan som en kö: tråden som har väntat längst stannar överst, och trådar kan inte flyttas. En tråd som svarar inom fönstret för snabba svar efter ditt meddelande, eller som väntar på ditt svar eller godkännande, hamnar före kön. Med fönstret på 0 lyfts bara de som väntar på dig."
 }
