@@ -611,7 +611,6 @@ export const ClientSettingsSchema = Schema.Struct({
   sidebarRowLayoutSetAt: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   sidebarWorkingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   sidebarThreadGroupTint: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  sidebarInboxOldestFirst: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarInboxQuickReplyMinutes: InboxQuickReplyMinutes.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_INBOX_QUICK_REPLY_MINUTES)),
   ),
