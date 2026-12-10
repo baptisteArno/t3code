@@ -58,7 +58,7 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   });
   await page.viewport(1400, 900);
   const path = (id: string) => `/${ENVIRONMENT_ID}/${id}`;
-  const router = getRouter(createMemoryHistory({ initialEntries: [path(first.id)] }));
+  const router = getRouter(createMemoryHistory({ initialEntries: [path(third.id)] }));
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
     // AppRoot brings its own router.
@@ -70,7 +70,7 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(second.id)));
   await userEvent.click(composer);
   await userEvent.keyboard("{Control>}e{/Control}");
-  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(third.id)));
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(first.id)));
   await userEvent.click(composer);
   await userEvent.keyboard("{Control>}q{/Control}");
   await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(second.id)));

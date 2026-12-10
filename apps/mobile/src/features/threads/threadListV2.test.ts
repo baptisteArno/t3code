@@ -1387,28 +1387,32 @@ describe("Working section beta", () => {
       { runtime: running, latestRun: run("running") },
       { runtime: null, latestRun: run("completed") },
     ];
-    for (const phase of phases) {
+    // Groups list above ungrouped threads, each a queue, oldest first; a member that needs the
+    // user now lifts its group to the top.
+    const queued = ["remote", "child", "origin", "older", "newer"];
+    const lifted = ["child", "remote", "origin", "older", "newer"];
+    for (const [index, phase] of phases.entries()) {
       const layout = build({ threads: [older, { ...child, ...phase }, newer, remote, origin] });
       expect(layout.workingCount).toBe(0);
-      expect(ids(layout)).toEqual(["origin", "child", "remote", "newer", "older"]);
+      expect(ids(layout)).toEqual(index % 2 === 0 ? queued : lifted);
     }
     const listed = build({
       threads: [older, child, newer, remote, origin, member("latest", NOW)],
     });
-    expect(ids(listed)).toEqual(["origin", "child", "remote", "latest", "newer", "older"]);
+    expect(ids(listed)).toEqual(["latest", "remote", "child", "origin", "older", "newer"]);
     expect(listed.items[0]?.outline?.differences).toMatchObject({ environment: true });
     // A settled origin still holds the group's place.
     const settled = build({
       threads: [older, child, newer, remote, { ...origin, settledOverride: "settled" }],
     });
-    expect(ids(settled).slice(0, 4)).toEqual(["child", "remote", "newer", "older"]);
+    expect(ids(settled).slice(0, 4)).toEqual(["remote", "child", "older", "newer"]);
     // A pin keeps the whole group in Pinned.
     const pinnedGroup = build({ threads: [older, child, newer, { ...origin, pinnedAt: NOW }] });
     expect(pinnedGroup.items.map((item) => [item.thread.id, item.pinned])).toEqual([
       ["origin", true],
       ["child", false],
-      ["newer", false],
       ["older", false],
+      ["newer", false],
     ]);
   });
 
@@ -1416,9 +1420,9 @@ describe("Working section beta", () => {
     const layout = build();
     expect(ids(layout)).toEqual([
       "pinned-working",
-      "finished-late",
       "asks-approval",
       "finished-early",
+      "finished-late",
     ]);
     expect(layout.workingCount).toBe(1);
     expect(layout.workingShelfHeaderIndex).toBe(4);

@@ -188,7 +188,6 @@ export interface Preferences {
   readonly boringSidebarEnabled?: boolean;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
-  readonly inboxOldestFirst?: boolean;
   readonly inboxQuickReplyMinutes?: number;
   readonly advanceAfterSend?: boolean;
   readonly useLastProjectForNewThreads?: boolean;
@@ -299,7 +298,6 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     workflowQuestionKind?: string;
-    inboxOldestFirst?: boolean;
     inboxQuickReplyMinutes?: number;
     advanceAfterSend?: boolean;
     useLastProjectForNewThreads?: boolean;
@@ -496,9 +494,6 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.workflowQuestionKind === "string") {
     preferences.workflowQuestionKind = parsed.workflowQuestionKind;
-  }
-  if (typeof parsed.inboxOldestFirst === "boolean") {
-    preferences.inboxOldestFirst = parsed.inboxOldestFirst;
   }
   const quickReplyMinutes = parsed.inboxQuickReplyMinutes;
   if (

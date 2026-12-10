@@ -24,6 +24,7 @@ import {
   sidebarMarkerId,
   planSidebarGroupMove,
   planSidebarThreadDrop,
+  planInboxQueueDrop,
   resolveSidebarReorderableThreadKeys,
   sortPinnedThreadsForSidebar,
   shouldNavigateAfterThreadPark,
@@ -39,6 +40,7 @@ import {
 } from "./Sidebar.logic";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
+  activeOrderKeyAt,
   activeThreadSortKey,
   sortActiveThreadsByOrderKey,
   sortPinnedThreadsByOrderKey,
@@ -717,7 +719,7 @@ describe("Working shelf (beta)", () => {
           : { ...makeLatestRun({ completedAt: input.completedAt }), requestedAt: input.createdAt },
     });
 
-    it("puts the thread that finished last on top, whatever its age", () => {
+    it("puts the thread that finished last at the end of the queue, whatever its age", () => {
       const sorted = sortInboxThreadsByReturn([
         thread("new", { createdAt: "2026-03-09T11:00:00.000Z" }),
         thread("old-finished-now", {
@@ -729,7 +731,7 @@ describe("Working shelf (beta)", () => {
           unsettledAt: "2026-03-09T11:30:00.000Z",
         }),
       ]);
-      expect(sorted.map((entry) => entry.id)).toEqual(["old-finished-now", "reopened", "new"]);
+      expect(sorted.map((entry) => entry.id)).toEqual(["new", "reopened", "old-finished-now"]);
     });
   });
 
@@ -760,6 +762,62 @@ describe("Working shelf (beta)", () => {
         activeOrder: ["a1", "a2", "p1"],
       });
       expect(resolveSidebarDropVerb("active", "working")).toBeNull();
+    });
+
+    describe("the inbox queue", () => {
+      // "l" needs the user now and sits above the queue; q1 has waited longest.
+      const queueItems: readonly SidebarListItem[] = [
+        marker("pinned-divider"),
+        row("l", "active"),
+        row("q1", "active"),
+        row("q2", "active"),
+        row("q3", "active"),
+        marker("working-header"),
+      ];
+      const shown = ["l", "q1", "q2", "q3"];
+      const lifted = new Set(["l"]);
+      const keysById = new Map([
+        ["q1", activeOrderKeyAt(1_000)],
+        ["q2", activeOrderKeyAt(2_000)],
+        ["q3", activeOrderKeyAt(3_000)],
+        ["l", activeOrderKeyAt(4_000)],
+      ]);
+      const drop = (drag: string, over: string) => {
+        const target = resolveSidebarDropTarget(queueItems, drag, over)!;
+        const queue = planInboxQueueDrop({ activeKey: drag, target, activeOrder: shown, lifted });
+        if (queue === null) return null;
+        const plan = planSidebarThreadDrop({
+          activeKey: drag,
+          activeSection: "active",
+          target: queue.target,
+          pinnedOrder: [],
+          activeOrder: queue.activeOrder,
+          pinnedKeysById: new Map(),
+          activeKeysById: keysById,
+          reorderableKeys: new Set(shown),
+        });
+        if (plan.kind !== "move-active") return { plan: plan.kind };
+        const keys = new Map([
+          ...keysById,
+          ...plan.assignments.map((a) => [a.id, a.orderKey] as const),
+        ]);
+        // The queue lists the largest key first.
+        const sorted = ["q1", "q2", "q3"].sort((x, y) => (keys.get(x)! > keys.get(y)! ? -1 : 1));
+        return { shown: queue.shownOrder, sorted };
+      };
+
+      it.each([
+        { name: "to the head of the queue", drag: "q3", over: "q1", order: ["q3", "q1", "q2"] },
+        { name: "to the end of the queue", drag: "q1", over: "q3", order: ["q2", "q3", "q1"] },
+        { name: "among the lifted threads", drag: "q2", over: "l", order: ["q2", "q1", "q3"] },
+      ])("keeps a thread dropped $name where it was dropped", ({ drag, over, order }) => {
+        expect(drop(drag, over)).toEqual({ shown: ["l", ...order], sorted: order });
+      });
+
+      it("leaves a lifted thread and an unmoved thread in place", () => {
+        expect(drop("l", "q2")).toBeNull();
+        expect(drop("q2", "q2")).toEqual({ plan: "none" });
+      });
     });
 
     describe("thread groups", () => {

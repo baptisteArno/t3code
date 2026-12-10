@@ -23252,10 +23252,6 @@
     ],
     ")"
   ],
-  "fbcbbcdbe074e3ec": "Återställ Äldsta först till standard",
-  "174b12cbc39a09ab": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till inkorgen när de behöver dig. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
-  "882861994bc0bc59": "Tråden som har väntat längst stannar överst i inkorgen. Trådar som kommer tillbaka senare hamnar längst ned.",
-  "78b633d3406ca2b2": "sortering ordning omvänd kö inkorg trådar sidofält nyaste",
   "f3c43821748d8d06": "Nästa tråd efter skickande",
   "ad1b6f9d0ff06751": "Återställ Nästa tråd efter skickande till standard",
   "830cc9a63793f028": [
@@ -23272,7 +23268,6 @@
   "64a73feb37f5cf47": "Fönster för snabba svar",
   "e73178cfe1e3826f": "Fönster för snabba svar i minuter",
   "477d41c9498a97ca": "Återställ fönstret för snabba svar till standard",
-  "5d841096aaeb317d": "snabbt svar färskt sammanhang behöver dig fråga överst äldsta först minuter",
   "507976f1a62a7cfe": ["Dölj testfiler och ", ["setting"]],
   "3140a16809b6e264": [
     [
@@ -23322,7 +23317,6 @@
     " min efter ditt meddelande (snabbsvarsfönster). Längre körningar, fel och gästförfrågningar förblir tysta."
   ],
   "f238d91a88839ac7": "Återställ ”Bara när en tråd behöver dig” till standard",
-  "bc343dee852a15e5": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. ”Äldst först” lyfter den; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det.",
   "9b4f4c60756ba95f": "avisering filter tyst snabbsvar inmatning godkännande behöver dig nu",
   "ad21fe61f8994151": ["väntade i ", ["duration"]],
   "ba400c7c3881af91": "en tråd",
@@ -23333,5 +23327,8 @@
   "c81509f352a9c95d": "Tills en tråd är klar…",
   "71c7e356f0d4f683": ["Snoozad tills ”", ["title"], "” är klar"],
   "ae1659611f4e4f74": "Snooza tills klar",
-  "71cda472ec78c885": "Snoozad tills en annan tråd är klar"
+  "71cda472ec78c885": "Snoozad tills en annan tråd är klar",
+  "555f5bc0140771bf": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till inkorgen när de behöver dig, äldst först. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
+  "fa13bb202ea19359": "snabbt svar färskt sammanhang behöver dig fråga överst kö minuter",
+  "0308d545ca6d3904": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. Inkorgen lyfter den överst; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det."
 }

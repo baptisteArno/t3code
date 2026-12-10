@@ -14204,12 +14204,10 @@
   ],
   "c868b348e6b2f4b0": "Aus Warteschlange entfernen",
   "a8edc9a3b31cf829": "Aus Warteschlange entfernen?",
-  "0ddfb7eca1084462": "Der Thread, der am längsten wartet, bleibt oben.",
   "f3c43821748d8d06": "Nächster Thread nach dem Senden",
   "30fa75159364aa9d": "Nachdem du auf dem Senden-Button nach unten wischst, eine Anfrage beantwortest oder den offenen Thread erledigst oder zurückstellst, öffne den obersten Thread im Posteingang. Bei leerem Posteingang beginne einen neuen Thread. Ein Tippen auf Senden lässt dich im Thread.",
   "64a73feb37f5cf47": "Zeitfenster für schnelle Antworten",
   "37ce88460a94124e": "Zeitfenster für schnelle Antworten",
-  "004cecbd690e8e8f": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in die Liste zurück, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden. Mit „Älteste zuerst“ rückt ein Thread nach oben, der innerhalb des Zeitfensters für schnelle Antworten auf deine Nachricht antwortet oder auf deine Antwort oder Freigabe wartet. Mit 0 als Zeitfenster rücken nur die nach oben, die auf dich warten.",
   "2a06df13f8c3ab5d": [
     [
       "count",
@@ -14283,5 +14281,6 @@
   "18a36a360f046023": ["Aktualisiert auch ", ["providers"], "."],
   "aa43e1040f3439d7": [["product"], " wird aktualisiert…"],
   "f13985c5488b1b80": ["Update für ", ["product"], " verfügbar"],
-  "1cb25be99bf1762f": "Senden und zum nächsten Thread"
+  "1cb25be99bf1762f": "Senden und zum nächsten Thread",
+  "cd70fb8cef61d1e0": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in die Liste zurück, sobald sie dich brauchen. Solange das aktiv ist, funktioniert die Liste als Warteschlange: Der Thread, der am längsten wartet, bleibt oben, und Threads können nicht verschoben werden. Ein Thread, der innerhalb des Zeitfensters für schnelle Antworten auf deine Nachricht antwortet oder auf deine Antwort oder Freigabe wartet, rückt vor die Warteschlange. Mit 0 als Zeitfenster rücken nur die vor, die auf dich warten."
 }

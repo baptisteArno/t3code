@@ -15,7 +15,6 @@ export function useThreadListV2ShelfPreferences() {
   const settledShelfExpanded =
     loaded && preferencesResult.value.threadListSettledShelfExpanded === true;
   const workingShelfEnabled = loaded && preferencesResult.value.workingShelfEnabled !== false;
-  const inboxOldestFirst = loaded && preferencesResult.value.inboxOldestFirst === true;
   const inboxQuickReplyMinutes =
     (loaded ? preferencesResult.value.inboxQuickReplyMinutes : undefined) ??
     DEFAULT_INBOX_QUICK_REPLY_MINUTES;
@@ -73,7 +72,6 @@ export function useThreadListV2ShelfPreferences() {
     settledShelfExpanded,
     snoozedShelfExpanded,
     workingShelfEnabled,
-    inboxOldestFirst,
     inboxQuickReplyMinutes,
     advanceAfterSend,
     workingShelfExpanded,

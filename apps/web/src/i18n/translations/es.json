@@ -23411,10 +23411,6 @@
     ],
     ")"
   ],
-  "fbcbbcdbe074e3ec": "Restablecer Más antiguas primero al valor predeterminado",
-  "174b12cbc39a09ab": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la bandeja de entrada cuando te necesitan. La barra lateral simple (en Experimentos) no tiene sección En curso.",
-  "882861994bc0bc59": "El hilo que lleva más tiempo esperando se queda arriba de la bandeja de entrada. Los hilos que vuelven después se colocan al final.",
-  "78b633d3406ca2b2": "orden ordenar invertir cola bandeja de entrada hilos barra lateral más recientes",
   "f3c43821748d8d06": "Siguiente hilo tras enviar",
   "ad1b6f9d0ff06751": "Restablecer Siguiente hilo tras enviar al valor predeterminado",
   "830cc9a63793f028": [
@@ -23431,7 +23427,6 @@
   "64a73feb37f5cf47": "Ventana de respuesta rápida",
   "e73178cfe1e3826f": "Ventana de respuesta rápida en minutos",
   "477d41c9498a97ca": "Restablecer la ventana de respuesta rápida al valor predeterminado",
-  "5d841096aaeb317d": "respuesta rápida contexto reciente te necesita pregunta arriba más antiguas primero minutos",
   "507976f1a62a7cfe": ["Ocultar archivos de prueba y ", ["setting"]],
   "3140a16809b6e264": [
     [
@@ -23481,7 +23476,6 @@
     " min siguientes a tu mensaje (ventana de respuesta rápida). Las ejecuciones largas, los fallos y las solicitudes de invitados no avisan."
   ],
   "f238d91a88839ac7": "Restablecer «Solo cuando un hilo te necesita»",
-  "bc343dee852a15e5": "Un hilo que responde en estos minutos tras tu mensaje te necesita ahora, como uno que espera tu respuesta o aprobación. «Más antiguos primero» lo sube; «Solo cuando un hilo te necesita» avisa. 0 lo desactiva.",
   "9b4f4c60756ba95f": "notificación filtro silencio respuesta rápida entrada aprobación te necesita ahora",
   "ad21fe61f8994151": ["esperó ", ["duration"]],
   "ba400c7c3881af91": "un hilo",
@@ -23492,5 +23486,8 @@
   "c81509f352a9c95d": "Hasta que se resuelva un hilo…",
   "71c7e356f0d4f683": ["Pospuesto hasta que se resuelva «", ["title"], "»"],
   "ae1659611f4e4f74": "Posponer hasta que se resuelva",
-  "71cda472ec78c885": "Pospuesto hasta que se resuelva otro hilo"
+  "71cda472ec78c885": "Pospuesto hasta que se resuelva otro hilo",
+  "555f5bc0140771bf": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la bandeja de entrada cuando te necesitan, los más antiguos primero. La barra lateral simple (en Experimentos) no tiene sección En curso.",
+  "fa13bb202ea19359": "respuesta rápida contexto reciente te necesita pregunta arriba cola minutos",
+  "0308d545ca6d3904": "Un hilo que responde en estos minutos tras tu mensaje te necesita ahora, como uno que espera tu respuesta o aprobación. La bandeja de entrada lo sube arriba; «Solo cuando un hilo te necesita» avisa. 0 lo desactiva."
 }
