@@ -2,6 +2,7 @@ import type { WorkflowAgentCounts } from "@t3tools/shared/orchestrationV2Pending
 import * as DateTime from "effect/DateTime";
 import { type M, mSource, msg, plural, part } from "gt-react";
 import {
+  composedAnswerCopy,
   selectRetainedTurnFoldAssistantIds,
   selectSupersededTurnFoldUpdateIds,
   turnItemFoldReplyEntry,
@@ -743,6 +744,8 @@ type MessagesTimelineRowContent =
       suppressEmptyResponse?: boolean;
       showAssistantCopyButton: boolean;
       assistantCopyStreaming: boolean;
+      /** The whole answer when it is composed around embedded results; else the message's text. */
+      assistantCopyText?: string;
       revertTurnCount?: number | undefined;
       /** Another of your messages follows directly, so the two sit closer together. */
       groupedWithNext?: boolean;
@@ -759,6 +762,7 @@ type MessagesTimelineRowContent =
       message: ChatMessage;
       showAssistantCopyButton: boolean;
       assistantCopyStreaming: boolean;
+      assistantCopyText?: string;
     }
   | {
       kind: "event";
@@ -1339,6 +1343,7 @@ function timelineEntryToTurnFoldReplyEntry(entry: TimelineEntry): TurnFoldReplyE
     if (entry.entry.itemType === "reasoning") return { kind: "reasoning" };
     return turnItemFoldReplyEntry(entry.entry.projectedItem?.item);
   }
+  if (entry.kind === "html-render" || entry.kind === "mcp-app") return { kind: "embedded-result" };
   return turnItemFoldReplyEntry(entry.kind === "event" ? entry.projectedItem.item : undefined);
 }
 
@@ -1470,16 +1475,34 @@ function deriveFoldRetainedAssistantEntryIds(
   answerIds?: ReadonlySet<string>,
   foldBackgroundUpdates = false,
 ): ReadonlySet<string> {
-  // Cards and events that never fold are still work in the response they sit in.
+  return deriveSettledTurnFoldReplies(timelineEntries, answerIds, foldBackgroundUpdates)
+    .retainedIds;
+}
+
+function deriveSettledTurnFoldReplies(
+  timelineEntries: ReadonlyArray<TimelineEntry>,
+  answerIds: ReadonlySet<string> | undefined,
+  foldBackgroundUpdates: boolean,
+): {
+  retainedIds: ReadonlySet<string>;
+  answerCopyTextByTerminalId: ReadonlyMap<string, string>;
+} {
+  // Cards and events that never fold are still work in the response they sit in. Embedded
+  // results keep their own run, so a wake's composed answer is not split from its renders.
   const { groupsByRunId } = groupTimelineEntriesByTurn(
     // The mobile feed drops delegate calls too, so both clients count the same work.
     foldBackgroundUpdates ? withoutSubagentDelegationRows(timelineEntries) : timelineEntries,
     deriveTimelineResponses(timelineEntries, foldBackgroundUpdates),
     (entry, runlessKey, responseKey) =>
       timelineEntryFoldRunId(entry, runlessKey) ??
-      (entry.kind === "work" || entry.kind === "message" ? null : responseKey),
+      ((entry.kind === "html-render" || entry.kind === "mcp-app") && entry.runId !== null
+        ? entry.runId
+        : entry.kind === "work" || entry.kind === "message"
+          ? null
+          : responseKey),
   );
   const retained = new Set(answerIds);
+  const answerCopyTextByTerminalId = new Map<string, string>();
   for (const group of groupsByRunId.values()) {
     const streamingRunIds = turnGroupStreamingRunIds(group);
     const steerIndexes = new Set(group.steerSegments.map((segment) => segment.startIndex));
@@ -1507,8 +1530,10 @@ function deriveFoldRetainedAssistantEntryIds(
     for (const id of selectRetainedTurnFoldAssistantIds(replies, undefined, superseded)) {
       retained.add(id);
     }
+    const answerCopy = composedAnswerCopy(replies);
+    if (answerCopy !== null) answerCopyTextByTerminalId.set(answerCopy.terminalId, answerCopy.text);
   }
-  return retained;
+  return { retainedIds: retained, answerCopyTextByTerminalId };
 }
 
 function deriveStandaloneTrailingWorkEntryIds(input: {
@@ -1911,6 +1936,7 @@ function attachTrailingToolGroupsToAssistant(
       message: row.message,
       showAssistantCopyButton: row.showAssistantCopyButton,
       assistantCopyStreaming: row.assistantCopyStreaming,
+      ...(row.assistantCopyText === undefined ? {} : { assistantCopyText: row.assistantCopyText }),
     });
   }
 
@@ -2265,6 +2291,11 @@ export function deriveMessagesTimelineRows(
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
   const liveSubagentEntryIds = liveSubagentCardEntryIds(timelineEntries);
   const retainedAssistantReplyIds = retainedAssistantReplyEntryIds(timelineEntries, responses);
+  const settledFoldReplies = deriveSettledTurnFoldReplies(
+    input.timelineEntries,
+    retainedAssistantReplyIds,
+    input.foldBackgroundUpdates === true,
+  );
   const supersededFoldsByAnchorEntryId = deriveSupersededAttemptFolds(
     timelineEntries,
     failedRunIds,
@@ -2298,11 +2329,7 @@ export function deriveMessagesTimelineRows(
           unfoldedRunIds: activeVisualResponseRunIds,
           runlessWorkActive,
           liveSubagentEntryIds,
-          retainedAssistantReplyEntryIds: deriveFoldRetainedAssistantEntryIds(
-            input.timelineEntries,
-            retainedAssistantReplyIds,
-            input.foldBackgroundUpdates,
-          ),
+          retainedAssistantReplyEntryIds: settledFoldReplies.retainedIds,
           foldBackgroundUpdates: input.foldBackgroundUpdates === true,
           runSpans: input.runSpans,
           resolve,
@@ -3135,6 +3162,9 @@ export function deriveMessagesTimelineRows(
       timelineEntry.message.role === "assistant" &&
       terminalAssistantMessageIds.has(timelineEntry.message.id) &&
       !assistantResponseStillInProgress;
+    const answerCopyText = showAssistantMeta
+      ? settledFoldReplies.answerCopyTextByTerminalId.get(timelineEntry.id)
+      : undefined;
 
     nextRows.push({
       kind: "message",
@@ -3151,6 +3181,7 @@ export function deriveMessagesTimelineRows(
         embeddedResultRunIds.has(timelineEntry.message.runId),
       showAssistantCopyButton: showAssistantMeta,
       assistantCopyStreaming: timelineEntry.message.streaming || assistantResponseStillInProgress,
+      ...(answerCopyText === undefined ? {} : { assistantCopyText: answerCopyText }),
       revertTurnCount:
         timelineEntry.message.role === "user"
           ? revertTurnCountByUserMessageId.get(timelineEntry.message.id)
@@ -3741,7 +3772,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.projectedItem === bm.projectedItem &&
         a.message === bm.message &&
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&
-        a.assistantCopyStreaming === bm.assistantCopyStreaming
+        a.assistantCopyStreaming === bm.assistantCopyStreaming &&
+        a.assistantCopyText === bm.assistantCopyText
       );
     }
 
@@ -3870,6 +3902,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.suppressEmptyResponse === bm.suppressEmptyResponse &&
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&
         a.assistantCopyStreaming === bm.assistantCopyStreaming &&
+        a.assistantCopyText === bm.assistantCopyText &&
         a.revertTurnCount === bm.revertTurnCount &&
         a.groupedWithNext === bm.groupedWithNext &&
         a.groupedWithPrevious === bm.groupedWithPrevious &&
