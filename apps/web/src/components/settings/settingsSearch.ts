@@ -554,18 +554,11 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
   {
-    id: "inbox-oldest-first",
-    title: msg("Oldest first"),
-    to: "/settings/general",
-    targetId: "working-shelf",
-    searchTerms: [msg("sort order reverse queue inbox threads sidebar newest")],
-  },
-  {
     id: "inbox-quick-reply-minutes",
     title: msg("Quick reply window"),
     to: "/settings/general",
     targetId: "working-shelf",
-    searchTerms: [msg("fast answer fresh context needs you question top oldest first minutes")],
+    searchTerms: [msg("fast answer fresh context needs you question top queue minutes")],
   },
   {
     id: "advance-after-send",
