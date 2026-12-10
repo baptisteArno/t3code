@@ -602,7 +602,6 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   sidebarWorkingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  sidebarInboxOldestFirst: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarInboxQuickReplyMinutes: InboxQuickReplyMinutes.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_INBOX_QUICK_REPLY_MINUTES)),
   ),
@@ -2533,7 +2532,6 @@ export const ClientSettingsPatch = Schema.Struct({
   threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
   sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
-  sidebarInboxOldestFirst: Schema.optionalKey(Schema.Boolean),
   sidebarInboxQuickReplyMinutes: Schema.optionalKey(InboxQuickReplyMinutes),
   sidebarAdvanceAfterSend: Schema.optionalKey(Schema.Boolean),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),

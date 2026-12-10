@@ -23390,10 +23390,6 @@
     " ne peut pas créer de codes d’appairage."
   ],
   "906ff163a619191c": "Utiliser plutôt un code d’appairage",
-  "fbcbbcdbe074e3ec": "Rétablir Plus anciennes d’abord par défaut",
-  "174b12cbc39a09ab": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent dans la boîte de réception quand ils ont besoin de vous. La barre latérale classique de Labs n’a pas de section En cours.",
-  "882861994bc0bc59": "Le fil qui attend depuis le plus longtemps reste en haut de la boîte de réception. Les fils qui reviennent ensuite se placent en bas.",
-  "78b633d3406ca2b2": "tri ordre inverser file d’attente boîte de réception fils barre latérale plus récents",
   "f3c43821748d8d06": "Fil suivant après l’envoi",
   "ad1b6f9d0ff06751": "Rétablir Fil suivant après l’envoi par défaut",
   "830cc9a63793f028": [
@@ -23410,7 +23406,6 @@
   "64a73feb37f5cf47": "Délai de réponse rapide",
   "e73178cfe1e3826f": "Délai de réponse rapide en minutes",
   "477d41c9498a97ca": "Rétablir le délai de réponse rapide par défaut",
-  "5d841096aaeb317d": "réponse rapide contexte frais a besoin de vous question haut plus anciennes d’abord minutes",
   "507976f1a62a7cfe": ["Masquer les fichiers de test et ", ["setting"]],
   "3140a16809b6e264": [
     [
@@ -23460,7 +23455,6 @@
     " min suivant votre message (fenêtre de réponse rapide). Les exécutions longues, les échecs et les demandes d'invités restent silencieux."
   ],
   "f238d91a88839ac7": "Réinitialiser « Seulement quand un fil a besoin de vous »",
-  "bc343dee852a15e5": "Un fil qui répond dans ce nombre de minutes après votre message a besoin de vous maintenant, comme un fil qui attend votre réponse ou votre approbation. « Plus anciens d'abord » le remonte ; « Seulement quand un fil a besoin de vous » alerte. 0 désactive cela.",
   "9b4f4c60756ba95f": "notification filtre silencieux réponse rapide saisie approbation besoin de vous maintenant",
   "ad21fe61f8994151": ["a attendu ", ["duration"]],
   "ba400c7c3881af91": "un fil",
@@ -23471,5 +23465,8 @@
   "c81509f352a9c95d": "Jusqu’à la clôture d’un fil…",
   "71c7e356f0d4f683": ["Reporté jusqu’à la clôture de « ", ["title"], " »"],
   "ae1659611f4e4f74": "Reporter jusqu’à sa clôture",
-  "71cda472ec78c885": "Reporté jusqu’à la clôture d’un autre fil"
+  "71cda472ec78c885": "Reporté jusqu’à la clôture d’un autre fil",
+  "555f5bc0140771bf": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent dans la boîte de réception quand ils ont besoin de vous, les plus anciens d’abord. La barre latérale classique de Labs n’a pas de section En cours.",
+  "fa13bb202ea19359": "réponse rapide contexte frais a besoin de vous question haut file d’attente minutes",
+  "0308d545ca6d3904": "Un fil qui répond dans ce nombre de minutes après votre message a besoin de vous maintenant, comme un fil qui attend votre réponse ou votre approbation. La boîte de réception le remonte en haut ; « Seulement quand un fil a besoin de vous » alerte. 0 désactive cela."
 }

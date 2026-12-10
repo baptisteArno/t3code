@@ -13961,12 +13961,10 @@
   "9a0dec0467a9d35e": ["Kunde inte ansluta till ", ["target"], "."],
   "308d0f4d21435be5": [["target"], " är inte online i T3 Code."],
   "8b02d3cdb4d6ac64": "Starta T3 Code där och återanslut sedan för att länka utan parkopplingskod.",
-  "0ddfb7eca1084462": "Tråden som har väntat längst stannar överst.",
   "f3c43821748d8d06": "Nästa tråd efter skickande",
   "30fa75159364aa9d": "När du har svept nedåt på skicka-knappen, svarat på en förfrågan eller markerat den öppna tråden som klar eller snoozat den öppnas den översta tråden i inkorgen. Med tom inkorg startas en ny tråd. Ett tryck på skicka håller dig kvar i tråden.",
   "64a73feb37f5cf47": "Fönster för snabba svar",
   "37ce88460a94124e": "Fönster för snabba svar",
-  "004cecbd690e8e8f": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas. Med Äldsta först hamnar en tråd överst som svarar inom fönstret för snabba svar efter ditt meddelande, eller som väntar på ditt svar eller godkännande. Med fönstret på 0 lyfts bara de som väntar på dig.",
   "2a06df13f8c3ab5d": [
     [
       "count",
@@ -14040,5 +14038,6 @@
   "18a36a360f046023": ["Uppdaterar även ", ["providers"], "."],
   "aa43e1040f3439d7": ["Uppdaterar ", ["product"], "…"],
   "f13985c5488b1b80": ["Uppdatering av ", ["product"], " tillgänglig"],
-  "1cb25be99bf1762f": "Skicka och gå till nästa tråd"
+  "1cb25be99bf1762f": "Skicka och gå till nästa tråd",
+  "cd70fb8cef61d1e0": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till listan när de behöver dig. När detta är på fungerar listan som en kö: tråden som har väntat längst stannar överst, och trådar kan inte flyttas. En tråd som svarar inom fönstret för snabba svar efter ditt meddelande, eller som väntar på ditt svar eller godkännande, hamnar före kön. Med fönstret på 0 lyfts bara de som väntar på dig."
 }

@@ -1,4 +1,5 @@
 // @effect-diagnostics globalTimers:off - Shelf placement timers run in web and native clients, outside an Effect runtime.
+import { DEFAULT_INBOX_QUICK_REPLY_MINUTES } from "@t3tools/contracts";
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
 import {
   activeOrderKeyAt,
@@ -137,25 +138,24 @@ function inboxOriginAt(thread: InboxThreadInput, formedAt: number): number {
 }
 
 /**
- * Oldest first puts threads that need the user now ahead of the queue: one waiting on an
- * answer, an approval or a plan, and one that answered within `quickReplyMinutes` of the
- * user's message. 0 turns the quick-reply rule off.
+ * The inbox is a queue, oldest first. Threads that need the user now go ahead of it, newest
+ * first so the one that just came back sits on top: one waiting on an answer, an approval or a
+ * plan, and one that answered within `quickReplyMinutes` of the user's message. 0 turns the
+ * quick-reply rule off.
  */
 export function sortInboxThreadsByReturn<T extends InboxThreadInput>(
   threads: readonly T[],
   observedReturnAt?: (thread: T) => number | undefined,
   context?: readonly T[],
-  oldestFirst = false,
-  quickReplyMinutes = 0,
+  quickReplyMinutes = DEFAULT_INBOX_QUICK_REPLY_MINUTES,
 ): T[] {
   const ordered = sortActiveThreadsByOrderKey(threads, inboxActiveOrder(observedReturnAt), context);
-  if (!oldestFirst) return ordered;
-  const queue = ordered.reverse();
   const lifted = (thread: T) => threadNeedsYouNow(thread, quickReplyMinutes);
-  return [...queue.filter(lifted), ...queue.filter((thread) => !lifted(thread))];
+  const queue = ordered.filter((thread) => !lifted(thread)).reverse();
+  return [...ordered.filter(lifted), ...queue];
 }
 
-/** Shared by Oldest first and the "only when a thread needs you" notifications, so they agree. */
+/** Shared by the inbox order and the "only when a thread needs you" notifications, so they agree. */
 export function threadNeedsYouNow(thread: InboxThreadInput, quickReplyMinutes: number): boolean {
   return isWaitingOnUser(thread) || answeredWithin(thread, quickReplyMinutes * 60_000);
 }

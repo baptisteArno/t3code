@@ -23291,10 +23291,6 @@
     " não pode criar códigos de pareamento."
   ],
   "906ff163a619191c": "Usar um código de pareamento em vez disso",
-  "fbcbbcdbe074e3ec": "Redefinir Mais antigos primeiro para o padrão",
-  "174b12cbc39a09ab": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam para a caixa de entrada quando precisam de você. A barra lateral sem graça do Labs não tem seção Trabalhando.",
-  "882861994bc0bc59": "A thread que espera há mais tempo fica no topo da caixa de entrada. As threads que voltam depois entram no final.",
-  "78b633d3406ca2b2": "ordem ordenação inverter fila caixa de entrada threads barra lateral mais recentes",
   "f3c43821748d8d06": "Próxima thread após enviar",
   "ad1b6f9d0ff06751": "Redefinir Próxima thread após enviar para o padrão",
   "830cc9a63793f028": [
@@ -23311,7 +23307,6 @@
   "64a73feb37f5cf47": "Janela de resposta rápida",
   "e73178cfe1e3826f": "Janela de resposta rápida em minutos",
   "477d41c9498a97ca": "Redefinir a janela de resposta rápida para o padrão",
-  "5d841096aaeb317d": "resposta rápida contexto recente precisa de você pergunta topo mais antigos primeiro minutos",
   "507976f1a62a7cfe": ["Ocultar arquivos de teste e ", ["setting"]],
   "3140a16809b6e264": [
     [
@@ -23361,7 +23356,6 @@
     " min depois da sua mensagem (janela de resposta rápida). Execuções longas, falhas e pedidos de convidados ficam em silêncio."
   ],
   "f238d91a88839ac7": "Redefinir “Só quando uma thread precisar de você” para o padrão",
-  "bc343dee852a15e5": "Uma thread que responde até esses minutos depois da sua mensagem precisa de você agora, como uma que aguarda sua resposta ou aprovação. “Mais antigas primeiro” a sobe; “Só quando uma thread precisar de você” avisa. 0 desativa.",
   "9b4f4c60756ba95f": "notificação filtro silêncio resposta rápida entrada aprovação precisa de você agora",
   "ad21fe61f8994151": ["esperou ", ["duration"]],
   "ba400c7c3881af91": "uma thread",
@@ -23372,5 +23366,8 @@
   "c81509f352a9c95d": "Até uma thread ser concluída…",
   "71c7e356f0d4f683": ["Adiada até “", ["title"], "” ser concluída"],
   "ae1659611f4e4f74": "Adiar até ser concluída",
-  "71cda472ec78c885": "Adiada até outra thread ser concluída"
+  "71cda472ec78c885": "Adiada até outra thread ser concluída",
+  "555f5bc0140771bf": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam para a caixa de entrada quando precisam de você, as mais antigas primeiro. A barra lateral sem graça do Labs não tem seção Trabalhando.",
+  "fa13bb202ea19359": "resposta rápida contexto recente precisa de você pergunta topo fila minutos",
+  "0308d545ca6d3904": "Uma thread que responde até esses minutos depois da sua mensagem precisa de você agora, como uma que aguarda sua resposta ou aprovação. A caixa de entrada a sobe para o topo; “Só quando uma thread precisar de você” avisa. 0 desativa."
 }

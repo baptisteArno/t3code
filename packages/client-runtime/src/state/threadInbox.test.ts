@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
   createInboxReturnTracker,
+  inboxActiveOrder,
   isThreadWorking,
   sortInboxThreadsByReturn,
 } from "./threadInbox.ts";
 import { resolveThreadListStatus } from "./threadStatus.ts";
+import { sortActiveThreadsByOrderKey } from "./threadSort.ts";
 
 const environmentId = EnvironmentId.make("environment-1");
 
@@ -118,7 +120,11 @@ describe("createInboxReturnTracker", () => {
     };
     const top = { ...moved, id: ThreadId.make("top"), activeOrderKey: "0n" };
     const middle = thread("middle", false);
-    expect(sortInboxThreadsByReturn([moved, middle, top])).toEqual([top, middle, moved]);
+    expect(sortInboxThreadsByReturn([moved, middle, top], undefined, undefined, 0)).toEqual([
+      moved,
+      middle,
+      top,
+    ]);
 
     const returned = {
       ...moved,
@@ -131,7 +137,11 @@ describe("createInboxReturnTracker", () => {
         completedAt: "2026-06-02T01:00:01Z",
       },
     };
-    expect(sortInboxThreadsByReturn([middle, top, returned])).toEqual([returned, top, middle]);
+    expect(sortInboxThreadsByReturn([middle, top, returned], undefined, undefined, 0)).toEqual([
+      middle,
+      top,
+      returned,
+    ]);
 
     const tracker = createInboxReturnTracker();
     vi.setSystemTime(Date.parse(returned.latestRun.completedAt) + 100);
@@ -157,15 +167,10 @@ describe("createInboxReturnTracker", () => {
     expect(tracker.returnedAt(a)).toBe(12_000);
     expect(tracker.returnedAt(b)).toBeUndefined();
     vi.advanceTimersByTime(500);
-    expect(sortInboxThreadsByReturn([a, b], tracker.returnedAt).map((entry) => entry.id)).toEqual([
-      "b",
+    expect(sortInboxThreadsByReturn([b, a], tracker.returnedAt).map((entry) => entry.id)).toEqual([
       "a",
+      "b",
     ]);
-    expect(
-      sortInboxThreadsByReturn([b, a], tracker.returnedAt, undefined, true).map(
-        (entry) => entry.id,
-      ),
-    ).toEqual(["a", "b"]);
   });
 });
 
@@ -193,8 +198,9 @@ describe("sortInboxThreadsByReturn", () => {
     };
     const other = { ...thread("other", false), createdAt: at(10) };
     const child = { ...thread("child", false), createdAt: at(12), group };
+    // The key order, which the inbox queue lists in reverse.
     const order = (threads: (typeof origin | typeof other)[]) =>
-      sortInboxThreadsByReturn(threads).map((entry) => entry.id);
+      sortActiveThreadsByOrderKey(threads, inboxActiveOrder()).map((entry) => entry.id);
     expect(order([origin, other, child])).toEqual(["origin", "child", "other"]);
     // The origin's next run neither lifts it above a newer row nor drops it to its creation.
     const newer = { ...thread("newer", false), createdAt: at(13) };
@@ -236,14 +242,11 @@ describe("sortInboxThreadsByReturn", () => {
     };
     const threads = [quick, stopped, slow, asks, waitedLongest];
     const order = (quickReplyMinutes: number) =>
-      sortInboxThreadsByReturn(threads, undefined, undefined, true, quickReplyMinutes).map(
+      sortInboxThreadsByReturn(threads, undefined, undefined, quickReplyMinutes).map(
         (entry) => entry.id,
       );
-    expect(order(5)).toEqual(["asks", "quick", "waited", "slow", "stopped"]);
+    expect(order(5)).toEqual(["quick", "asks", "waited", "slow", "stopped"]);
     expect(order(1)).toEqual(["asks", "waited", "slow", "stopped", "quick"]);
-    expect(
-      sortInboxThreadsByReturn(threads, undefined, undefined, false, 5).map((entry) => entry.id),
-    ).toEqual(["quick", "stopped", "asks", "slow", "waited"]);
   });
 });
 

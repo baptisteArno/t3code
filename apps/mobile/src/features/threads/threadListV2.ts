@@ -764,7 +764,6 @@ export function buildThreadListV2Items(input: {
   readonly settledLimit?: number;
   readonly now: string;
   readonly workingShelfEnabled?: boolean;
-  readonly inboxOldestFirst?: boolean;
   readonly inboxQuickReplyMinutes?: number;
   readonly workingShelfExpanded?: boolean;
   readonly projectFolders?: ThreadListV2ProjectFolders | null;
@@ -807,7 +806,6 @@ export function buildThreadListV2Items(input: {
     queuedThreadKeys: input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined,
     workingShelfEnabled,
     sortActiveBySend: projectFolders !== null,
-    inboxOldestFirst: input.inboxOldestFirst,
     inboxQuickReplyMinutes: input.inboxQuickReplyMinutes,
     isWorking: input.isWorking,
     inboxReturnAt: input.inboxReturnAt,

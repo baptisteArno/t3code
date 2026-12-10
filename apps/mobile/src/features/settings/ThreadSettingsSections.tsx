@@ -234,8 +234,6 @@ export function WorkingSectionSettings() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const workingShelfEnabled =
     AsyncResult.isSuccess(preferences) && preferences.value.workingShelfEnabled !== false;
-  const inboxOldestFirst =
-    AsyncResult.isSuccess(preferences) && preferences.value.inboxOldestFirst === true;
   const inboxQuickReplyMinutes =
     (AsyncResult.isSuccess(preferences) ? preferences.value.inboxQuickReplyMinutes : undefined) ??
     DEFAULT_INBOX_QUICK_REPLY_MINUTES;
@@ -254,15 +252,6 @@ export function WorkingSectionSettings() {
           }}
         />
         {workingShelfEnabled ? (
-          <SettingsSwitchRow
-            icon="arrow.up.circle"
-            label={gt`Oldest first`}
-            subtitle={gt`The thread that has waited longest stays at the top.`}
-            value={inboxOldestFirst}
-            onValueChange={(value) => savePreferences({ inboxOldestFirst: value })}
-          />
-        ) : null}
-        {workingShelfEnabled && inboxOldestFirst ? (
           <View className="flex-row items-center gap-4 px-4 py-4 android:min-h-14 android:py-3">
             <View className="w-[22px] android:w-6" />
             <Text className="flex-1 text-foreground text-lg android:text-base">
@@ -291,10 +280,10 @@ export function WorkingSectionSettings() {
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
           Fold working and monitoring threads into a Working section. They return to the list when
-          they need you. While this is on, active threads are ordered by time and cannot be moved.
-          With Oldest first, a thread that answers within the quick reply window of your message, or
-          waits on your answer or approval, goes to the top. Set the window to 0 to lift only those
-          waiting on you.
+          they need you. While this is on, the list works as a queue: the thread that has waited
+          longest stays on top, and threads cannot be moved. A thread that answers within the quick
+          reply window of your message, or waits on your answer or approval, goes above the queue.
+          Set the window to 0 to lift only those waiting on you.
         </T>
       </Text>
     </View>

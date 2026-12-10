@@ -14127,12 +14127,10 @@
   "9a0dec0467a9d35e": ["No se pudo conectar con ", ["target"], "."],
   "308d0f4d21435be5": [["target"], " no está en línea en T3 Code."],
   "8b02d3cdb4d6ac64": "Inicia T3 Code allí y vuelve a conectar para vincular sin un código de emparejamiento.",
-  "0ddfb7eca1084462": "El hilo que lleva más tiempo esperando se queda arriba.",
   "f3c43821748d8d06": "Siguiente hilo tras enviar",
   "30fa75159364aa9d": "Después de deslizar hacia abajo el botón de enviar, responder una solicitud o resolver o posponer el hilo abierto, abre el primer hilo de la bandeja de entrada. Con la bandeja vacía, empieza un hilo nuevo. Un toque en enviar te mantiene en el hilo.",
   "64a73feb37f5cf47": "Ventana de respuesta rápida",
   "37ce88460a94124e": "Ventana de respuesta rápida",
-  "004cecbd690e8e8f": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover. Con Más antiguas primero, sube arriba un hilo que responde dentro de la ventana de respuesta rápida tras tu mensaje, o que espera tu respuesta o aprobación. Con la ventana en 0 solo suben los que te esperan.",
   "2a06df13f8c3ab5d": [
     [
       "count",
@@ -14210,5 +14208,6 @@
   "18a36a360f046023": ["También actualiza ", ["providers"], "."],
   "aa43e1040f3439d7": ["Actualizando ", ["product"], "…"],
   "f13985c5488b1b80": ["Actualización de ", ["product"], " disponible"],
-  "1cb25be99bf1762f": "Enviar e ir al siguiente hilo"
+  "1cb25be99bf1762f": "Enviar e ir al siguiente hilo",
+  "cd70fb8cef61d1e0": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la lista cuando te necesitan. Mientras esté activado, la lista funciona como una cola: el hilo que lleva más tiempo esperando queda arriba y los hilos no se pueden mover. Un hilo que responde dentro de la ventana de respuesta rápida tras tu mensaje, o que espera tu respuesta o aprobación, se coloca por delante de la cola. Con la ventana en 0 solo suben los que te esperan."
 }

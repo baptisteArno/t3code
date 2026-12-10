@@ -644,6 +644,33 @@ export function planSidebarGroupMove(input: {
   return keys && keys.map((orderKey, index) => ({ id: members[index]!, orderKey }));
 }
 
+/**
+ * The inbox queue puts the largest key on top, but drop keys assume the smallest, so a reorder is
+ * planned on the queue reversed. Lifted threads hold no place. Null for a lifted thread, which
+ * stays lifted, and with groups, which sit at a first member the reversal moves.
+ */
+export function planInboxQueueDrop(input: {
+  readonly activeKey: string;
+  readonly target: SidebarDropTarget;
+  readonly activeOrder: readonly string[];
+  readonly lifted: ReadonlySet<string>;
+}): {
+  readonly target: SidebarDropTarget;
+  readonly activeOrder: readonly string[];
+  readonly shownOrder: readonly string[];
+} | null {
+  const { activeKey, target, lifted } = input;
+  if (target.section !== "active" || target.bounds !== undefined || lifted.has(activeKey)) {
+    return null;
+  }
+  const queue = target.activeOrder.filter((key) => !lifted.has(key));
+  return {
+    target: { ...target, activeOrder: queue.toReversed() },
+    activeOrder: input.activeOrder.filter((key) => !lifted.has(key)).toReversed(),
+    shownOrder: [...target.activeOrder.filter((key) => lifted.has(key)), ...queue],
+  };
+}
+
 export function planSidebarThreadDrop(input: {
   readonly activeKey: string;
   readonly activeSection: SidebarSection;
