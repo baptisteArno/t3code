@@ -2,8 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   findTerminalTurnFoldAssistantIndex,
+  composedAnswerCopy,
+  selectComposedAnswerLeadingReplies,
   selectRetainedTurnFoldAssistantIds,
   selectTurnFoldSteerAnswerIds,
+  turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
 } from "./turnFoldReplies.ts";
 
@@ -24,6 +27,70 @@ describe("turnFoldReplies", () => {
       { kind: "assistant", id: "final", text: "Sol round 2 is running." },
     ];
     expect([...selectRetainedTurnFoldAssistantIds(entries)]).toEqual(["context"]);
+  });
+
+  describe("a final answer composed around embedded results", () => {
+    const tool = (toolName: string, extra: { output?: unknown; persistentOutput?: boolean } = {}) =>
+      turnItemFoldReplyEntry({ type: "dynamic_tool", toolName, ...extra });
+    const reply = (id: string, extra: Partial<TurnFoldReplyEntry> = {}) =>
+      ({ kind: "assistant", id, text: `${id}.`, ...extra }) as TurnFoldReplyEntry;
+    const leading = (entries: TurnFoldReplyEntry[]) =>
+      selectComposedAnswerLeadingReplies(entries).map((entry) => entry.id);
+
+    it("keeps every reply after the last real work once that stretch shows a result", () => {
+      const app = { attachmentId: "a", server: "weather", tool: "now", resourceUri: "ui://w/a" };
+      const entries: TurnFoldReplyEntry[] = [
+        reply("before-work"),
+        { kind: "embedded-result" },
+        tool("Bash"),
+        reply("intro", { phase: "commentary" }),
+        tool("ToolSearch"),
+        tool("mcp__t3-code__html_preview"),
+        { kind: "embedded-result" },
+        { kind: "reasoning" },
+        reply("middle"),
+        reply("aside"),
+        // An MCP app card follows its own tool row, which must not count as work.
+        tool("weather.now", { output: { t3McpApp: app } }),
+        { kind: "embedded-result" },
+        reply("final"),
+      ];
+      expect(leading(entries)).toEqual(["intro", "middle", "aside"]);
+      expect(
+        composedAnswerCopy([
+          tool("Bash"),
+          reply("intro", { text: "    code\n" }),
+          ...entries.slice(-2),
+        ]),
+      ).toEqual({ terminalId: "final", text: "    code\n\nfinal." });
+    });
+
+    it("stops at a run start and needs a result to keep anything", () => {
+      expect(
+        leading([
+          reply("waiting"),
+          { kind: "run-start" },
+          { kind: "embedded-result" },
+          reply("final"),
+        ]),
+      ).toEqual([]);
+      expect(leading([tool("Bash"), reply("note"), reply("final")])).toEqual([]);
+      // A result after the last reply still makes the replies above it one answer.
+      expect(
+        leading([tool("Bash"), reply("intro"), reply("final"), { kind: "embedded-result" }]),
+      ).toEqual(["intro"]);
+      expect(
+        leading([reply("intro"), reply("final"), { kind: "embedded-result" }, tool("Bash")]),
+      ).toEqual([]);
+    });
+
+    it("reads server rows, which carry no output, from their inline flag", () => {
+      expect(tool("mcp__t3-code__html_render", { persistentOutput: true })).toEqual({
+        kind: "embedded-result",
+      });
+      expect(tool("mcp__t3-code__send_to_user", { persistentOutput: true }).kind).toBe("work");
+      expect(tool("mcp__t3-code__html_render").kind).toBe("work");
+    });
   });
 
   describe("a short sign-off after an answer", () => {
