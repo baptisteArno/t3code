@@ -9300,7 +9300,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesty", "mr": "merge requesty", "other": "pull requesty" }
+            {
+              "cr": "change requesty",
+              "mr": "merge requesty",
+              "other": "pull requesty"
+            }
           ]
         ],
         "many": [
@@ -9309,7 +9313,11 @@
           [
             "term",
             "select",
-            { "cr": "change requestów", "mr": "merge requestów", "other": "pull requestów" }
+            {
+              "cr": "change requestów",
+              "mr": "merge requestów",
+              "other": "pull requestów"
+            }
           ]
         ],
         "one": [
@@ -9318,7 +9326,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -9327,7 +9339,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesta", "mr": "merge requesta", "other": "pull requesta" }
+            {
+              "cr": "change requesta",
+              "mr": "merge requesta",
+              "other": "pull requesta"
+            }
           ]
         ]
       }
@@ -14774,7 +14790,17 @@
   "ec4bf0bce12d6b9c": "Podlinkowywanie...",
   "3e42814d5a07cf27": "Podlinkuj",
   "2fa87a620c5db1e0": "Podlinkuj pull requesta",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " chce scalić do ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " chce scalić do ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Nie udało się zapisać dostępu opiekuna",
   "0132728080519974": [
     "Nie udało się skopiować linku do ",
@@ -16627,7 +16653,14 @@
   "90084d8fffa782d8": "Powiązane przez Ciebie",
   "d7ed527e069220cf": "Utworzone z tego wątku",
   "8f6d43742110dd63": "Powiązane przez agenta",
-  "a3d03da7c8b9912e": ["powiązano", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "powiązano",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Znalezione w stacku",
   "edd5611a96a67013": "Odrzucone",
   "3d6039f3e56f6448": "Oczekiwanie na stan hosta",
@@ -17406,7 +17439,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -25430,8 +25468,21 @@
   "a0a40e4f3b7652dd": [["label"], ": wpisy"],
   "6bfbb7478e35f0f6": "słownik",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" przez ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " przez ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "c626556267b04869": "Nie wysłano podyktowanej wiadomości. Zabezpiecz lub usuń klucze w pierwotnej wersji roboczej i wyślij ponownie.",
@@ -25455,11 +25506,21 @@
     " w ustawieniach Kontroli wersji."
   ],
   "a21254b9f28477f8": ["Konto ", ["label"], " dla ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Domyślne (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Domyślne (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Domyślne",
   "9074ac3bf0bf490a": [
     "Ten login nie jest już zalogowany, więc ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " używa konta domyślnego."
   ],
   "4e1b110c75783939": "Usuń nadpisanie",
@@ -25475,10 +25536,6 @@
   "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
   "d474542c17ada902": "Dodaj nadpisanie",
-  "fbcbbcdbe074e3ec": "Reset oldest first to default",
-  "174b12cbc39a09ab": "Fold working and monitoring threads into a Working section. They return to the inbox when they need you. The boring sidebar in Labs has no Working section.",
-  "882861994bc0bc59": "The thread that has waited longest stays at the top of the inbox. Threads that come back later join at the bottom.",
-  "78b633d3406ca2b2": "sort order reverse queue inbox threads sidebar newest",
   "f3c43821748d8d06": "Next thread after sending",
   "ad1b6f9d0ff06751": "Reset next thread after sending to default",
   "830cc9a63793f028": [
@@ -25495,7 +25552,6 @@
   "64a73feb37f5cf47": "Quick reply window",
   "e73178cfe1e3826f": "Quick reply window in minutes",
   "477d41c9498a97ca": "Reset quick reply window to default",
-  "5d841096aaeb317d": "fast answer fresh context needs you question top oldest first minutes",
   "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
   "3140a16809b6e264": [
     [
@@ -25545,7 +25601,6 @@
     " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."
   ],
   "f238d91a88839ac7": "Reset only when a thread needs you to default",
-  "bc343dee852a15e5": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. Oldest first lifts it; Only when a thread needs you alerts. 0 turns this off.",
   "9b4f4c60756ba95f": "notification filter quiet quick reply input approval needs you now silent",
   "ad21fe61f8994151": ["waited ", ["duration"]],
   "ba400c7c3881af91": "wątek",
@@ -25556,5 +25611,8 @@
   "c81509f352a9c95d": "Do dokończenia wątku…",
   "71c7e356f0d4f683": ["Uśpione do dokończenia „", ["title"], "”"],
   "ae1659611f4e4f74": "Uśpij do dokończenia",
-  "71cda472ec78c885": "Uśpione do dokończenia innego wątku"
+  "71cda472ec78c885": "Uśpione do dokończenia innego wątku",
+  "555f5bc0140771bf": "Fold working and monitoring threads into a Working section. They return to the inbox when they need you, oldest first. The boring sidebar in Labs has no Working section.",
+  "fa13bb202ea19359": "fast answer fresh context needs you question top queue minutes",
+  "0308d545ca6d3904": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. The inbox lifts it; Only when a thread needs you alerts. 0 turns this off."
 }

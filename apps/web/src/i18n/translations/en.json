@@ -8263,7 +8263,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8272,7 +8276,11 @@
           [
             "term",
             "select",
-            { "cr": "change requests", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "change requests",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -13419,7 +13427,17 @@
   "ec4bf0bce12d6b9c": "Linking...",
   "3e42814d5a07cf27": "Link",
   "2fa87a620c5db1e0": "Link pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " wants to merge into ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wants to merge into ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Could not save maintainer access",
   "0132728080519974": [
     "Failed to copy ",
@@ -15099,7 +15117,14 @@
   "90084d8fffa782d8": "Linked by you",
   "d7ed527e069220cf": "Created from this thread",
   "8f6d43742110dd63": "Linked by the agent",
-  "a3d03da7c8b9912e": ["linked", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "linked",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Found in the stack",
   "edd5611a96a67013": "Dismissed",
   "3d6039f3e56f6448": "Waiting for host state",
@@ -15131,10 +15156,24 @@
   "5f029a6440de2840": "Linked items unavailable",
   "f4c3f09d10b451b3": "The thread's environment is not available.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " linked"], "other": [["count"], " linked"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linked"],
+        "other": [["count"], " linked"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " open"], "other": [["count"], " open"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " open"],
+        "other": [["count"], " open"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Watching: the agent wakes when checks finish, someone comments, or the branch conflicts",
   "15a560968264b0ed": "Open",
@@ -15825,7 +15864,16 @@
   "e05df18a60c4310e": "Shared policy",
   "1a242d5421628927": "Controls whether background work may run after a subscribed interval fires.",
   "77fdf9a4e5c0285d": "Refresh remote branch status in the background.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "second", "other": "seconds" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "second",
+        "other": "seconds"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Provider health interval",
   "bae66b38e31db722": "Refresh provider availability, versions, and auth state. Model catalog updates follow Provider update checks.",
   "4105164e21ea3baf": "Host power monitor",
@@ -23419,8 +23467,23 @@
   "a0a40e4f3b7652dd": [["label"], " entries"],
   "6bfbb7478e35f0f6": "dictionary",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" ", "via", " ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " ",
+        "via",
+        " ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
   "c626556267b04869": "Dictation wasn’t sent. Secure or remove the keys in the original draft, then send again.",
@@ -23444,11 +23507,21 @@
     " owner in Source control settings."
   ],
   "a21254b9f28477f8": [["label"], " account for ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Default (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Default (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Default",
   "9074ac3bf0bf490a": [
     "This login is no longer signed in, so ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " uses the default account."
   ],
   "4e1b110c75783939": "Clear override",
@@ -23464,10 +23537,6 @@
   "4b0d04596075e4c8": "Every repository uses the default account. Add an override to use another login for one owner or repository.",
   "1c62629150f90c20": "All of this owner's repositories",
   "d474542c17ada902": "Add override",
-  "fbcbbcdbe074e3ec": "Reset oldest first to default",
-  "174b12cbc39a09ab": "Fold working and monitoring threads into a Working section. They return to the inbox when they need you. The boring sidebar in Labs has no Working section.",
-  "882861994bc0bc59": "The thread that has waited longest stays at the top of the inbox. Threads that come back later join at the bottom.",
-  "78b633d3406ca2b2": "sort order reverse queue inbox threads sidebar newest",
   "f3c43821748d8d06": "Next thread after sending",
   "ad1b6f9d0ff06751": "Reset next thread after sending to default",
   "830cc9a63793f028": [
@@ -23484,7 +23553,6 @@
   "64a73feb37f5cf47": "Quick reply window",
   "e73178cfe1e3826f": "Quick reply window in minutes",
   "477d41c9498a97ca": "Reset quick reply window to default",
-  "5d841096aaeb317d": "fast answer fresh context needs you question top oldest first minutes",
   "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
   "3140a16809b6e264": [
     [
@@ -23534,7 +23602,6 @@
     " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."
   ],
   "f238d91a88839ac7": "Reset only when a thread needs you to default",
-  "bc343dee852a15e5": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. Oldest first lifts it; Only when a thread needs you alerts. 0 turns this off.",
   "9b4f4c60756ba95f": "notification filter quiet quick reply input approval needs you now silent",
   "ad21fe61f8994151": ["waited ", ["duration"]],
   "ba400c7c3881af91": "a thread",
@@ -23545,5 +23612,8 @@
   "c81509f352a9c95d": "Until a thread settles…",
   "71c7e356f0d4f683": ["Snoozed until “", ["title"], "” settles"],
   "ae1659611f4e4f74": "Snooze until settled",
-  "71cda472ec78c885": "Snoozed until another thread settles"
+  "71cda472ec78c885": "Snoozed until another thread settles",
+  "555f5bc0140771bf": "Fold working and monitoring threads into a Working section. They return to the inbox when they need you, oldest first. The boring sidebar in Labs has no Working section.",
+  "fa13bb202ea19359": "fast answer fresh context needs you question top queue minutes",
+  "0308d545ca6d3904": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. The inbox lifts it; Only when a thread needs you alerts. 0 turns this off."
 }

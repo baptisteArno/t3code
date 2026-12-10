@@ -8340,7 +8340,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "ändringsbegäran",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8349,7 +8353,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäranden", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "ändringsbegäranden",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -13566,7 +13574,17 @@
   "ec4bf0bce12d6b9c": "Länkar...",
   "3e42814d5a07cf27": "Länka",
   "2fa87a620c5db1e0": "Länka pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " vill merga in i ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill merga in i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Kunde inte spara underhållaråtkomst",
   "0132728080519974": [
     "Kunde inte kopiera länken till ",
@@ -15224,7 +15242,14 @@
   "90084d8fffa782d8": "Länkad av dig",
   "d7ed527e069220cf": "Skapad från den här tråden",
   "8f6d43742110dd63": "Länkad av agenten",
-  "a3d03da7c8b9912e": ["länkad", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "länkad",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Hittad i stacken",
   "edd5611a96a67013": "Avfärdad",
   "3d6039f3e56f6448": "Väntar på värdens status",
@@ -15256,10 +15281,24 @@
   "5f029a6440de2840": "Länkade objekt är inte tillgängliga",
   "f4c3f09d10b451b3": "Trådens miljö är inte tillgänglig.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " länkad"], "other": [["count"], " länkade"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " länkad"],
+        "other": [["count"], " länkade"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " öppen"], "other": [["count"], " öppna"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppen"],
+        "other": [["count"], " öppna"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter",
   "15a560968264b0ed": "Öppna",
@@ -15941,7 +15980,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -23560,8 +23608,21 @@
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
@@ -23585,11 +23646,21 @@
     " i inställningarna för versionshantering."
   ],
   "a21254b9f28477f8": [["label"], "-konto för ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Den här inloggningen är inte längre inloggad, så ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " använder standardkontot."
   ],
   "4e1b110c75783939": "Ta bort åsidosättning",
@@ -23605,10 +23676,6 @@
   "4b0d04596075e4c8": "Alla repon använder standardkontot. Lägg till en åsidosättning för att använda en annan inloggning för en ägare eller ett repo.",
   "1c62629150f90c20": "Alla repon som ägaren har",
   "d474542c17ada902": "Lägg till åsidosättning",
-  "fbcbbcdbe074e3ec": "Återställ Äldsta först till standard",
-  "174b12cbc39a09ab": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till inkorgen när de behöver dig. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
-  "882861994bc0bc59": "Tråden som har väntat längst stannar överst i inkorgen. Trådar som kommer tillbaka senare hamnar längst ned.",
-  "78b633d3406ca2b2": "sortering ordning omvänd kö inkorg trådar sidofält nyaste",
   "f3c43821748d8d06": "Nästa tråd efter skickande",
   "ad1b6f9d0ff06751": "Återställ Nästa tråd efter skickande till standard",
   "830cc9a63793f028": [
@@ -23625,7 +23692,6 @@
   "64a73feb37f5cf47": "Fönster för snabba svar",
   "e73178cfe1e3826f": "Fönster för snabba svar i minuter",
   "477d41c9498a97ca": "Återställ fönstret för snabba svar till standard",
-  "5d841096aaeb317d": "snabbt svar färskt sammanhang behöver dig fråga överst äldsta först minuter",
   "507976f1a62a7cfe": ["Dölj testfiler och ", ["setting"]],
   "3140a16809b6e264": [
     [
@@ -23675,7 +23741,6 @@
     " min efter ditt meddelande (snabbsvarsfönster). Längre körningar, fel och gästförfrågningar förblir tysta."
   ],
   "f238d91a88839ac7": "Återställ ”Bara när en tråd behöver dig” till standard",
-  "bc343dee852a15e5": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. ”Äldst först” lyfter den; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det.",
   "9b4f4c60756ba95f": "avisering filter tyst snabbsvar inmatning godkännande behöver dig nu",
   "ad21fe61f8994151": ["väntade i ", ["duration"]],
   "ba400c7c3881af91": "en tråd",
@@ -23686,5 +23751,8 @@
   "c81509f352a9c95d": "Tills en tråd är klar…",
   "71c7e356f0d4f683": ["Snoozad tills ”", ["title"], "” är klar"],
   "ae1659611f4e4f74": "Snooza tills klar",
-  "71cda472ec78c885": "Snoozad tills en annan tråd är klar"
+  "71cda472ec78c885": "Snoozad tills en annan tråd är klar",
+  "555f5bc0140771bf": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till inkorgen när de behöver dig, äldst först. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
+  "fa13bb202ea19359": "snabbt svar färskt sammanhang behöver dig fråga överst kö minuter",
+  "0308d545ca6d3904": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. Inkorgen lyfter den överst; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det."
 }

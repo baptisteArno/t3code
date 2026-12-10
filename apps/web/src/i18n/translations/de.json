@@ -13779,7 +13779,17 @@
   "ec4bf0bce12d6b9c": "Wird verknüpft...",
   "3e42814d5a07cf27": "Verknüpfen",
   "2fa87a620c5db1e0": "Pull Request verknüpfen",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " möchte mergen in ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " möchte mergen in ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Maintainer-Zugriff konnte nicht gespeichert werden",
   "0132728080519974": [
     [
@@ -15358,7 +15368,14 @@
   "90084d8fffa782d8": "Von dir verknüpft",
   "d7ed527e069220cf": "Aus diesem Thread erstellt",
   "8f6d43742110dd63": "Vom Agenten verknüpft",
-  "a3d03da7c8b9912e": ["verknüpft", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "verknüpft",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Im Stack gefunden",
   "edd5611a96a67013": "Verworfen",
   "3d6039f3e56f6448": "Warte auf Status des Hosts",
@@ -15387,10 +15404,24 @@
   "5f029a6440de2840": "Verknüpfte Elemente nicht verfügbar",
   "f4c3f09d10b451b3": "Die Umgebung des Threads ist nicht verfügbar.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " verknüpft"], "other": [["count"], " verknüpft"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " verknüpft"],
+        "other": [["count"], " verknüpft"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " offen"], "other": [["count"], " offen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offen"],
+        "other": [["count"], " offen"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Beobachtet: Der Agent wird geweckt, wenn Checks fertig sind, jemand kommentiert oder der Branch Konflikte hat",
   "15a560968264b0ed": "Öffnen",
@@ -16090,7 +16121,16 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Sekunde",
+        "other": "Sekunden"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
@@ -23798,8 +23838,21 @@
   "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "6bfbb7478e35f0f6": "Wörterbuch",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" über ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " über ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "c626556267b04869": "Das Diktat wurde nicht gesendet. Sichere oder entferne die Schlüssel im ursprünglichen Entwurf und sende ihn erneut.",
@@ -23823,11 +23876,21 @@
     " in den Versionskontrolle-Einstellungen."
   ],
   "a21254b9f28477f8": [["label"], " Konto für ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Diese Anmeldung ist nicht mehr angemeldet, daher verwendet ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " das Standardkonto."
   ],
   "4e1b110c75783939": "Überschreibung entfernen",
@@ -23843,10 +23906,6 @@
   "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
   "d474542c17ada902": "Überschreibung hinzufügen",
-  "fbcbbcdbe074e3ec": "„Älteste zuerst“ auf Standard zurücksetzen",
-  "174b12cbc39a09ab": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in den Posteingang zurück, sobald sie dich brauchen. Die schlichte Seitenleiste unter Labs hat keinen Bereich „In Arbeit“.",
-  "882861994bc0bc59": "Der Thread, der am längsten wartet, bleibt oben im Posteingang. Threads, die später zurückkommen, reihen sich unten ein.",
-  "78b633d3406ca2b2": "sortierung reihenfolge umkehren warteschlange posteingang threads seitenleiste neueste",
   "f3c43821748d8d06": "Nächster Thread nach dem Senden",
   "ad1b6f9d0ff06751": "„Nächster Thread nach dem Senden“ auf Standard zurücksetzen",
   "830cc9a63793f028": [
@@ -23863,7 +23922,6 @@
   "64a73feb37f5cf47": "Zeitfenster für schnelle Antworten",
   "e73178cfe1e3826f": "Zeitfenster für schnelle Antworten in Minuten",
   "477d41c9498a97ca": "Zeitfenster für schnelle Antworten auf Standard zurücksetzen",
-  "5d841096aaeb317d": "schnelle antwort frischer kontext braucht dich frage oben älteste zuerst minuten",
   "507976f1a62a7cfe": ["Testdateien und ", ["setting"], " ausblenden"],
   "3140a16809b6e264": [
     [
@@ -23913,7 +23971,6 @@
     " Min. nach deiner Nachricht geantwortet hat (Schnellantwort-Fenster). Längere Läufe, Fehler und Gastanfragen bleiben stumm."
   ],
   "f238d91a88839ac7": "„Nur wenn ein Thread dich braucht“ auf Standard zurücksetzen",
-  "bc343dee852a15e5": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, braucht dich jetzt, wie einer, der auf deine Antwort oder Freigabe wartet. „Älteste zuerst“ hebt ihn nach oben; „Nur wenn ein Thread dich braucht“ benachrichtigt. 0 schaltet das ab.",
   "9b4f4c60756ba95f": "Benachrichtigung Filter leise Schnellantwort Eingabe Freigabe braucht dich jetzt stumm",
   "ad21fe61f8994151": [["duration"], " gewartet"],
   "ba400c7c3881af91": "einen Thread",
@@ -23924,5 +23981,8 @@
   "c81509f352a9c95d": "Bis ein Thread erledigt ist…",
   "71c7e356f0d4f683": ["Zurückgestellt, bis „", ["title"], "“ erledigt ist"],
   "ae1659611f4e4f74": "Zurückstellen, bis erledigt",
-  "71cda472ec78c885": "Zurückgestellt, bis ein anderer Thread erledigt ist"
+  "71cda472ec78c885": "Zurückgestellt, bis ein anderer Thread erledigt ist",
+  "555f5bc0140771bf": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in den Posteingang zurück, sobald sie dich brauchen, die ältesten zuerst. Die schlichte Seitenleiste unter Labs hat keinen Bereich „In Arbeit“.",
+  "fa13bb202ea19359": "schnelle antwort frischer kontext braucht dich frage oben warteschlange minuten",
+  "0308d545ca6d3904": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, braucht dich jetzt, wie einer, der auf deine Antwort oder Freigabe wartet. Der Posteingang hebt ihn nach oben; „Nur wenn ein Thread dich braucht“ benachrichtigt. 0 schaltet das ab."
 }
