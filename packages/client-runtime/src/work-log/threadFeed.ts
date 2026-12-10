@@ -3,6 +3,7 @@ import { getProjectionArrayReplacementIndex } from "../state/orchestrationV2Proj
 import type { ThreadHistoryRow } from "../state/threadHistoryMerge.ts";
 import { linkRequestTargetName } from "../linkRequest.ts";
 import {
+  composedAnswerCopy,
   selectRetainedTurnFoldAssistantIds,
   turnItemFoldReplyEntry,
   type TurnFoldReplyEntry,
@@ -208,6 +209,8 @@ type RawThreadFeedEntry = (
       readonly id: string;
       readonly createdAt: string;
       readonly message: ThreadFeedMessage;
+      /** The whole answer when it is composed around embedded results, for Copy. */
+      readonly answerCopyText?: string;
     }
   | {
       readonly type: "activity";
@@ -1652,6 +1655,8 @@ function feedEntryToTurnFoldReplyEntries(entry: ThreadFeedEntry): TurnFoldReplyE
         : turnItemFoldReplyEntry(activity.projectedItem.item),
     );
   }
+  if (entry.type === "html-render" || entry.type === "mcp-app")
+    return [{ kind: "embedded-result" }];
   return [turnItemFoldReplyEntry(undefined)];
 }
 
@@ -1756,10 +1761,12 @@ function feedRunGroupStreamingRunIds(group: FeedRunGroup): ReadonlySet<RunId> {
  * Replies the shared fold rules keep visible in settled runs. Pass the feed
  * before tool visibility filtering: hidden tools still count as work.
  */
-function deriveFeedFoldRetainedAssistantIds(
-  groupsByRunId: ReadonlyMap<RunId, FeedRunGroup>,
-): ReadonlySet<string> {
+function deriveFeedFoldRetainedAssistantIds(groupsByRunId: ReadonlyMap<RunId, FeedRunGroup>): {
+  readonly retainedIds: ReadonlySet<string>;
+  readonly answerCopyTextByTerminalId: ReadonlyMap<string, string>;
+} {
   const retained = new Set<string>();
+  const answerCopyTextByTerminalId = new Map<string, string>();
   for (const group of groupsByRunId.values()) {
     const streamingRunIds = feedRunGroupStreamingRunIds(group);
     const steerIndexes = new Set(group.steerSegments.map((segment) => segment.startIndex));
@@ -1775,8 +1782,27 @@ function deriveFeedFoldRetainedAssistantIds(
       }
     }
     for (const id of selectRetainedTurnFoldAssistantIds(replies)) retained.add(id);
+    const answerCopy = composedAnswerCopy(replies);
+    if (answerCopy !== null) answerCopyTextByTerminalId.set(answerCopy.terminalId, answerCopy.text);
   }
-  return retained;
+  return { retainedIds: retained, answerCopyTextByTerminalId };
+}
+
+// Keeps the row's identity across rebuilds so memoized message rows don't re-render.
+const answerCopyEntriesCache = new WeakMap<
+  ThreadFeedEntry,
+  Extract<ThreadFeedEntry, { readonly type: "message" }>
+>();
+
+function withAnswerCopyText(
+  entry: Extract<ThreadFeedEntry, { readonly type: "message" }>,
+  answerCopyText: string,
+): Extract<ThreadFeedEntry, { readonly type: "message" }> {
+  const cached = answerCopyEntriesCache.get(entry);
+  if (cached?.answerCopyText === answerCopyText) return cached;
+  const next = { ...entry, answerCopyText };
+  answerCopyEntriesCache.set(entry, next);
+  return next;
 }
 
 /** A note the agent sent alongside its turn, which is never the turn's answer. */
@@ -2594,7 +2620,8 @@ export function deriveThreadFeedPresentation(
     start === 0 ? feed : feed.slice(start),
     responses,
   );
-  const foldRetainedAssistantIds = deriveFeedFoldRetainedAssistantIds(groupsByRunId);
+  const { retainedIds: foldRetainedAssistantIds, answerCopyTextByTerminalId } =
+    deriveFeedFoldRetainedAssistantIds(groupsByRunId);
   const zenAnswerIds = zen
     ? zenAnswerMessageIds(
         feed,
@@ -2672,6 +2699,11 @@ export function deriveThreadFeedPresentation(
       !zenAnswerIds.has(entry.message.id)
     ) {
       continue;
+    }
+    const answerCopyText =
+      entry.type === "message" ? answerCopyTextByTerminalId.get(entry.id) : undefined;
+    if (entry.type === "message" && answerCopyText !== undefined) {
+      entry = withAnswerCopyText(entry, answerCopyText);
     }
     retainedFeed.push(entry);
     retainedFeedIndices.push(index);

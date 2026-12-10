@@ -2208,6 +2208,7 @@ type AssistantMessageRowProps = {
   readonly threadTitle: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly showAssistantMeta: boolean;
+  readonly answerCopyText: string | undefined;
   readonly failedRun: boolean;
   readonly markdownContentWidth: number;
   readonly markdownStyles: MarkdownStyleSet;
@@ -2285,7 +2286,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
         <View className="mt-1 flex-row items-center gap-1">
           <CopyTextButton
             accessibilityLabel={m(msg("Copy message"))}
-            text={renderedText}
+            text={props.answerCopyText ?? renderedText}
             onBeforeCopy={props.onCancelPendingWorkRowCopy}
             tintColor={iconSubtleColor}
             buttonSize={props.replyActionSize.button}
@@ -3191,6 +3192,7 @@ function renderFeedEntry(
     return (
       <AssistantMessageRow
         message={message}
+        answerCopyText={entry.answerCopyText}
         detailRef={props.detailRef}
         environmentId={props.environmentId}
         threadId={props.threadId}

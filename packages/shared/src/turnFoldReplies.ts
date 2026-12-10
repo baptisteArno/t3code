@@ -1,5 +1,11 @@
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { looksLikeInterimNarration } from "./orchestrationV2Timeline.ts";
+import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
+import {
+  htmlRenderFromToolItem,
+  mcpAppFromToolItem,
+  SEND_TO_USER_TOOL_NAME,
+} from "./toolOutput.ts";
 
 type AssistantMessagePhase = Extract<
   OrchestrationV2TurnItem,
@@ -26,6 +32,8 @@ export type TurnFoldReplyEntry =
   | { readonly kind: "question-answer" }
   | { readonly kind: "interactive-pause" }
   | { readonly kind: "reasoning" }
+  /** An HTML render or MCP app card the agent showed, which can sit inside its answer. */
+  | { readonly kind: "embedded-result" }
   | {
       readonly kind: "work";
       readonly toolName?: string | undefined;
@@ -35,6 +43,7 @@ export type TurnFoldReplyEntry =
        * change their result, and the caller reads it and asks again.
        */
       readonly unread?: true;
+      readonly persistentOutput?: boolean;
     };
 
 /** Reports an unread work entry the result depends on. */
@@ -51,6 +60,8 @@ const INTERACTIVE_PAUSE_TOOL_RE =
 // Tools an agent calls to wait or tidy up after it has already answered.
 const HOUSEKEEPING_TOOL_RE =
   /(?:^|[._:/-])(?:watch_pull_request|unwatch_pull_request|link_pull_requests?|link_issue|t3_background_wait|taskstop|manage_task|t3_preview_close|preview_close|device_close|t3_thread_organize)$/i;
+// Loading a deferred tool's schema or checking HTML, which agents do right before a render.
+const RENDER_PREPARATION_TOOL_RE = /(?:^|[._:/-])(?:tool_?search|html_preview)$/i;
 const MAX_HOUSEKEEPING_TOOLS = 4;
 // A long answer stays visible across one real tool call before the sign-off, e.g. a notes edit.
 const MAX_WORK_AFTER_LONG_ANSWER = 1;
@@ -88,15 +99,37 @@ const INTERACTIVE_REQUEST_TYPES: ReadonlySet<OrchestrationV2TurnItem["type"]> = 
   "handoff_request",
 ]);
 
+function isEmbeddedResultToolItem(item: {
+  readonly toolName?: string | null | undefined;
+  readonly output?: unknown;
+  readonly persistentOutput?: boolean | undefined;
+}): boolean {
+  const { toolName } = item;
+  if (htmlRenderFromToolItem({ toolName, output: item.output }) !== undefined) return true;
+  if (mcpAppFromToolItem({ toolName, output: item.output }) !== undefined) return true;
+  // Server history rows carry no output, only whether it renders inline. Counting every such
+  // row but delegated tasks and sent messages keeps the server retaining at least what clients do.
+  if (item.persistentOutput !== true || !toolName) return false;
+  const t3Tool = resolveT3McpToolId(toolName);
+  return t3Tool !== SEND_TO_USER_TOOL_NAME && t3Tool !== "delegate_task";
+}
+
 /** How a non-reply turn item counts between two replies. Anything unlisted is work. */
 export function turnItemFoldReplyEntry(
   item:
-    | (Pick<OrchestrationV2TurnItem, "type"> & { readonly toolName?: string | null | undefined })
+    | (Pick<OrchestrationV2TurnItem, "type"> & {
+        readonly toolName?: string | null | undefined;
+        readonly output?: unknown;
+        readonly persistentOutput?: boolean | undefined;
+      })
     | undefined,
 ): TurnFoldReplyEntry {
   if (item?.type === "reasoning") return { kind: "reasoning" };
   if (item !== undefined && INTERACTIVE_REQUEST_TYPES.has(item.type)) {
     return { kind: "interactive-pause" };
+  }
+  if (item?.type === "dynamic_tool" && isEmbeddedResultToolItem(item)) {
+    return { kind: "embedded-result" };
   }
   return {
     kind: "work",
@@ -132,7 +165,9 @@ export function selectTurnFoldSteerAnswerIds(
   let awaitingReply = false;
   let candidate: string | null = null;
   for (const entry of entries) {
-    if (entry.kind === "reasoning" || isAsyncAssistantReply(entry)) continue;
+    if (entry.kind === "reasoning" || isAsyncAssistantReply(entry)) {
+      continue;
+    }
     const reply = entry.kind === "assistant" ? entry : null;
     if (candidate !== null && entry.kind === "work" && entry.unread === true) {
       options?.onUnread?.(entry);
@@ -165,7 +200,7 @@ function toolMatches(
   return entry.toolName !== undefined && pattern.test(entry.toolName);
 }
 
-/** The reply reached by walking back from `index` past reasoning and whatever `skip` accepts. */
+/** The reply reached by walking back from `index` past reasoning and what `skip` accepts. */
 function replyBefore(
   entries: ReadonlyArray<TurnFoldReplyEntry>,
   index: number,
@@ -185,11 +220,75 @@ export function isSubstantiveReply(reply: { readonly text: string }): boolean {
   return text.length >= 120 && !isShortInterimNarration(text);
 }
 
+function isTransparentInComposedAnswer(
+  entry: TurnFoldReplyEntry,
+  onUnread?: TurnFoldUnreadHandler,
+): boolean {
+  return (
+    entry.kind === "reasoning" ||
+    isAsyncAssistantReply(entry) ||
+    toolMatches(entry, HOUSEKEEPING_TOOL_RE, onUnread) ||
+    toolMatches(entry, RENDER_PREPARATION_TOOL_RE, undefined)
+  );
+}
+
+/**
+ * Replies before the terminal one that compose one answer with it, oldest first: those after
+ * the agent's last real work in its last run, when that stretch shows an embedded result.
+ * Without one it returns nothing, so a progress note above the answer still folds.
+ * Commentary counts: Codex marks every reply before its last one that way.
+ */
+export function selectComposedAnswerLeadingReplies(
+  entries: ReadonlyArray<TurnFoldReplyEntry>,
+  onUnread?: TurnFoldUnreadHandler,
+): ReadonlyArray<AssistantReply> {
+  if (
+    onUnread &&
+    !entries.some(
+      (entry) =>
+        entry.kind === "embedded-result" || (entry.kind === "work" && entry.persistentOutput),
+    )
+  )
+    return [];
+  const terminalIndex = findTerminalTurnFoldAssistantIndex(entries);
+  if (terminalIndex < 0) return [];
+  let showsResult = false;
+  for (let cursor = terminalIndex + 1; cursor < entries.length; cursor += 1) {
+    const entry = entries[cursor]!;
+    if (entry.kind === "embedded-result") showsResult = true;
+    else if (entry.kind === "wake") break;
+    // Real work after the last reply: that reply did not end the response.
+    else if (!isTransparentInComposedAnswer(entry, onUnread)) return [];
+  }
+  const replies: AssistantReply[] = [];
+  for (let cursor = terminalIndex - 1; cursor >= 0; cursor -= 1) {
+    const entry = entries[cursor]!;
+    if (entry.kind === "embedded-result") showsResult = true;
+    else if (entry.kind === "assistant" && !isAsyncAssistantReply(entry)) replies.unshift(entry);
+    else if (!isTransparentInComposedAnswer(entry, onUnread)) break;
+  }
+  return showsResult ? replies : [];
+}
+
+/** A composed answer's text for Copy, keyed by its terminal reply; null for a single reply. */
+export function composedAnswerCopy(
+  entries: ReadonlyArray<TurnFoldReplyEntry>,
+): { readonly terminalId: string; readonly text: string } | null {
+  const leading = selectComposedAnswerLeadingReplies(entries);
+  const terminal = entries[findTerminalTurnFoldAssistantIndex(entries)];
+  if (leading.length === 0 || terminal?.kind !== "assistant") return null;
+  const text = [...leading, terminal]
+    .map((reply) => reply.text.trimEnd())
+    .filter((replyText) => replyText.trim() !== "")
+    .join("\n\n");
+  return { terminalId: terminal.id, text };
+}
+
 /**
  * Replies a collapsed turn keeps visible besides its last one: mid-turn async
  * notifications, the reply before an answered question, the reply a steer
- * responded to, the answer a subagent wake followed, and the answer a short
- * sign-off followed.
+ * responded to, the answer before a wake, the other replies of an answer composed around embedded
+ * results, and the answer a short sign-off followed.
  */
 export function selectRetainedTurnFoldAssistantIds(
   entries: ReadonlyArray<TurnFoldReplyEntry>,
@@ -235,6 +334,7 @@ export function selectRetainedTurnFoldAssistantIds(
   const terminalIndex = findTerminalTurnFoldAssistantIndex(entries);
   const terminal = entries[terminalIndex];
   if (terminal?.kind !== "assistant") return retained;
+  for (const reply of selectComposedAnswerLeadingReplies(entries, onUnread)) retained.add(reply.id);
   const terminalText = terminal.text.trim();
   if (!isThinReply(terminalText)) return retained;
   let housekeepingTools = 0;

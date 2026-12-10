@@ -376,7 +376,7 @@ function rowToTurnFoldReplyEntry(row: HistoryRow): TurnFoldReplyEntry | null {
     item.workDetailsUnread === true &&
     (item.type === "dynamic_tool" || item.type === "command_execution")
   ) {
-    return { kind: "work", unread: true };
+    return { kind: "work", unread: true, persistentOutput: item.persistentOutput === true };
   }
   if (item.type === "user_message") {
     return item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer"
