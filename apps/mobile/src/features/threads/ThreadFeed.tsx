@@ -297,6 +297,7 @@ import {
   isFeedbackRequestActivityGroup,
   isHandoffRequestActivityGroup,
   isSecretRequestActivityGroup,
+  isTerminalFeedMessage,
   type ThreadFeedDisplay,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
@@ -2172,6 +2173,7 @@ type AssistantMessageRowProps = {
   readonly threadTitle: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly showAssistantMeta: boolean;
+  readonly answerCopyText: string | undefined;
   readonly failedRun: boolean;
   readonly markdownContentWidth: number;
   readonly markdownStyles: MarkdownStyleSet;
@@ -2247,7 +2249,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
         <View className="mt-1 flex-row items-center gap-1">
           <CopyTextButton
             accessibilityLabel={m(msg("Copy message"))}
-            text={renderedText}
+            text={props.answerCopyText ?? renderedText}
             onBeforeCopy={props.onCancelPendingWorkRowCopy}
             tintColor={iconSubtleColor}
             buttonSize={props.replyActionSize.button}
@@ -3090,6 +3092,7 @@ function renderFeedEntry(
     return (
       <AssistantMessageRow
         message={message}
+        answerCopyText={entry.answerCopyText}
         detailRef={props.detailRef}
         environmentId={props.environmentId}
         threadId={props.threadId}
@@ -4884,7 +4887,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const terminalAssistantMessageIds = (() => {
     const terminalIdsByTurn = new Map<RunId, string>();
     for (const entry of props.feed) {
-      if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId) {
+      if (
+        entry.type === "message" &&
+        entry.message.role === "assistant" &&
+        entry.message.runId &&
+        isTerminalFeedMessage(entry)
+      ) {
         terminalIdsByTurn.set(entry.message.runId, entry.message.id);
       }
     }

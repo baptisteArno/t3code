@@ -1,5 +1,7 @@
 export {
+  composedAnswerCopy,
   findTerminalTurnFoldAssistantIndex,
+  selectComposedAnswerLeadingReplies,
   selectRetainedTurnFoldAssistantIds,
   selectTurnFoldSteerAnswerIds,
   turnItemFoldReplyEntry,
