@@ -44,6 +44,7 @@ import {
   deriveThreadFeedPresentation,
   failedFeedRunIds,
   isContextCompactionActivityGroup,
+  isTerminalFeedMessage,
   type ThreadFeedEntry,
   type WorkRowCopyCoordinator,
   threadFeedRunIsUnsettled,
@@ -1329,7 +1330,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     const failedRunIds = failedFeedRunIds(feed, latestRun);
     const lastAnswerByRun = new Map<RunId, string>();
     for (const entry of feed) {
-      if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId)
+      if (
+        entry.type === "message" &&
+        entry.message.role === "assistant" &&
+        entry.message.runId &&
+        isTerminalFeedMessage(entry)
+      )
         lastAnswerByRun.set(entry.message.runId, entry.message.id);
     }
     const terminalAnswers = new Set(lastAnswerByRun.values());

@@ -124,6 +124,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             message={row.message}
             showCopyButton={row.showAssistantCopyButton}
             copyStreaming={row.assistantCopyStreaming}
+            copyText={row.assistantCopyText}
           />
         ) : null}
       </div>
@@ -250,6 +251,7 @@ export function AssistantMetaTimelineRow({
         message={row.message}
         showCopyButton={row.showAssistantCopyButton}
         copyStreaming={row.assistantCopyStreaming}
+        copyText={row.assistantCopyText}
         alwaysVisible
       />
     </div>
@@ -262,6 +264,7 @@ function AssistantMessageMeta({
   message,
   showCopyButton,
   copyStreaming,
+  copyText,
   alwaysVisible = false,
 }: {
   className?: string;
@@ -269,6 +272,7 @@ function AssistantMessageMeta({
   message: ChatMessage;
   showCopyButton: boolean;
   copyStreaming: boolean;
+  copyText: string | undefined;
   alwaysVisible?: boolean;
 }) {
   const ctx = use(TimelineRowCtx);
@@ -288,7 +292,7 @@ function AssistantMessageMeta({
         <AssistantStatusBadge status={projectedItem.item.status} />
       ) : null}
       <AssistantCopyButton
-        message={message}
+        text={copyText ?? message.text}
         showCopyButton={showCopyButton}
         streaming={copyStreaming}
       />
@@ -371,16 +375,16 @@ function AssistantStatusBadge({ status }: { status: string }) {
 }
 
 function AssistantCopyButton({
-  message,
+  text,
   showCopyButton,
   streaming,
 }: {
-  message: ChatMessage;
+  text: string | null | undefined;
   showCopyButton: boolean;
   streaming: boolean;
 }) {
   const assistantCopyState = resolveAssistantMessageCopyState({
-    text: message.text ?? null,
+    text: text ?? null,
     showCopyButton,
     streaming,
   });
