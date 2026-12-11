@@ -4048,6 +4048,8 @@
       }
     ]
   ],
+  "207d667d9366680c": "No projects selected",
+  "db154a50cc88c586": ["Projects (", ["count"], ")"],
   "12ebc88b678d7a97": "Issues cannot be browsed for this host yet.",
   "bee6095ec0820dd2": "Not connected. Add your personal API key to list its issues.",
   "6c9e9697e0097edd": "Not connected. Add your API token to list its issues.",
@@ -7116,6 +7118,7 @@
   "a49ef781dc54ea85": "Copy goal",
   "8a4854e7c82b6069": "Shows the goal objective and usage",
   "48be2e3b88eaa9d1": "Select",
+  "f7404903b8a2ed7a": "Select projects in the filter to see their threads.",
   "eef86042b35e9374": "Select threads",
   "e881e0167d419c25": [["title"], " (selected)"],
   "d94129ffe0e9924e": [["title"], " (not selected)"],

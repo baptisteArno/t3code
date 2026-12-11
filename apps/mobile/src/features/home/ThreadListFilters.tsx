@@ -5,18 +5,16 @@ import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type {
-  HomeListFilterMenuEnvironment,
-  HomeListFilterMenuProject,
-} from "./home-list-filter-menu";
+import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
+import type { HomeProjectFilterMenu } from "./homeThreadList";
 
 export function ThreadListFilters(props: {
   readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
-  readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
+  readonly projectMenu: HomeProjectFilterMenu;
   readonly selectedEnvironmentId: EnvironmentId | null;
-  readonly selectedProjectKey: string | null;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
-  readonly onProjectChange: (projectKey: string | null) => void;
+  readonly onProjectChange: (id: string) => void;
+  readonly onResetFilters: () => void;
   readonly selectionActive?: boolean;
   readonly onToggleSelectionMode?: () => void;
   /** List padding the scroller bleeds through so pills start where row content does. */
@@ -26,9 +24,6 @@ export function ThreadListFilters(props: {
   const { themeAppearance } = useAppearancePreferences();
   const selectedEnvironment = props.environments.find(
     (environment) => environment.environmentId === props.selectedEnvironmentId,
-  );
-  const selectedProject = props.projects.find(
-    (project) => project.key === props.selectedProjectKey,
   );
   return (
     <ScrollView
@@ -68,41 +63,26 @@ export function ThreadListFilters(props: {
           }
         }}
       />
-      <ListFilterMenu
-        label={selectedProject?.label ?? gt`All projects`}
-        accessibilityLabel={gt`Filter threads by project`}
-        active={selectedProject !== undefined}
-        actions={[
-          {
-            id: "all",
-            title: gt`All projects`,
-            state: props.selectedProjectKey === null ? "on" : "off",
-          },
-          ...props.projects.map((project) => ({
-            id: JSON.stringify(project.key),
-            title: project.label,
-            state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
-          })),
-        ]}
-        onSelect={(id) => {
-          if (id === "all") props.onProjectChange(null);
-          else {
-            const project = props.projects.find(
-              (candidate) => JSON.stringify(candidate.key) === id,
-            );
-            if (project) props.onProjectChange(project.key);
-          }
-        }}
-      />
-      {props.selectedEnvironmentId !== null || props.selectedProjectKey !== null ? (
+      {props.projectMenu.items.length > 0 ? (
+        <ListFilterMenu
+          label={props.projectMenu.label}
+          accessibilityLabel={gt`Filter threads by project`}
+          active={props.projectMenu.active}
+          actions={props.projectMenu.items.map(({ id, title, selected }) => ({
+            id,
+            title,
+            state: selected ? "on" : "off",
+            attributes: { keepsMenuPresented: true },
+          }))}
+          onSelect={props.onProjectChange}
+        />
+      ) : null}
+      {props.selectedEnvironmentId !== null || props.projectMenu.active ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Reset thread filters`}
           className="h-8 w-8 items-center justify-center"
-          onPress={() => {
-            props.onEnvironmentChange(null);
-            props.onProjectChange(null);
-          }}
+          onPress={props.onResetFilters}
         >
           <SymbolView name="xmark.circle.fill" size={18} tintColorClassName="accent-icon-muted" />
         </Pressable>

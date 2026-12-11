@@ -4067,6 +4067,8 @@
       }
     ]
   ],
+  "207d667d9366680c": "Ningún proyecto seleccionado",
+  "db154a50cc88c586": ["Proyectos (", ["count"], ")"],
   "12ebc88b678d7a97": "Todavía no se pueden explorar las issues de este host.",
   "bee6095ec0820dd2": "Sin conexión. Añade tu clave de API personal para listar sus issues.",
   "6c9e9697e0097edd": "Sin conexión. Añade tu token de API para listar sus issues.",
@@ -7604,6 +7606,7 @@
   "a49ef781dc54ea85": "Copiar objetivo",
   "8a4854e7c82b6069": "Muestra el objetivo y el uso",
   "48be2e3b88eaa9d1": "Seleccionar",
+  "f7404903b8a2ed7a": "Selecciona proyectos en el filtro para ver sus hilos.",
   "eef86042b35e9374": "Seleccionar hilos",
   "e881e0167d419c25": [["title"], " (seleccionado)"],
   "d94129ffe0e9924e": [["title"], " (no seleccionado)"],

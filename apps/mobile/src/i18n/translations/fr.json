@@ -4070,6 +4070,8 @@
       }
     ]
   ],
+  "207d667d9366680c": "Aucun projet sélectionné",
+  "db154a50cc88c586": ["Projets (", ["count"], ")"],
   "12ebc88b678d7a97": "Les tickets de cet hôte ne peuvent pas encore être consultés.",
   "bee6095ec0820dd2": "Non connecté. Ajoutez votre clé d’API personnelle pour lister ses tickets.",
   "6c9e9697e0097edd": "Non connecté. Ajoutez votre jeton d’API pour lister ses tickets.",
@@ -7628,6 +7630,7 @@
   "a49ef781dc54ea85": "Copier l’objectif",
   "8a4854e7c82b6069": "Affiche l’objectif et l’utilisation",
   "48be2e3b88eaa9d1": "Sélectionner",
+  "f7404903b8a2ed7a": "Sélectionnez des projets dans le filtre pour afficher leurs fils.",
   "eef86042b35e9374": "Sélectionner des fils",
   "e881e0167d419c25": [["title"], " (sélectionné)"],
   "d94129ffe0e9924e": [["title"], " (non sélectionné)"],

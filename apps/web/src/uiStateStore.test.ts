@@ -16,8 +16,8 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
   return {
     projectExpandedById: {},
     projectOrder: [],
-    sidebarProjectScopeKeys: [],
     sidebarExcludedEnvironmentIds: [],
+    sidebarProjectExcludedKeys: [],
     threadLastVisitedAtById: {},
     defaultAdvertisedEndpointKey: null,
     pullRequestMergeMethod: "merge",
@@ -90,8 +90,8 @@ describe("parsePersistedState", () => {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
-      sidebarProjectScopeKeys: [],
       sidebarExcludedEnvironmentIds: ["studio", "offline-host"],
+      sidebarProjectExcludedKeys: [],
       pullRequestMergeMethod: "merge",
     });
   });
@@ -139,6 +139,7 @@ describe("uiStateStore persistence", () => {
     const earlier = "2026-02-25T12:30:00.000Z";
     const later = "2026-02-25T12:35:00.000Z";
     local.setProjectExpanded("local", false);
+    local.setSidebarProjectExcludedKeys(["local:hidden"]);
     local.markThreadVisited("local", earlier);
     local.markThreadVisited("shared", earlier);
     local.markThreadUnread("unread", earlier);
@@ -155,6 +156,7 @@ describe("uiStateStore persistence", () => {
     expect(JSON.parse(localStorageStub.getItem(PERSISTED_STATE_KEY)!)).toMatchObject({
       pullRequestMergeMethod: "squash",
       projectExpandedById: { local: false, other: false },
+      sidebarProjectExcludedKeys: ["local:hidden"],
       threadLastVisitedAtById: {
         local: earlier,
         other: later,
@@ -179,13 +181,13 @@ describe("uiStateStore persistence", () => {
     const tabA = openTab();
     const tabB = openTab();
 
-    (await load(tabA)).getState().setSidebarProjectScopeKeys(["project-a"]);
+    (await load(tabA)).getState().setSidebarProjectExcludedKeys(["project-a"]);
     tabA.dispatchEvent(new Event("beforeunload"));
-    (await load(tabB)).getState().setSidebarProjectScopeKeys(["project-b"]);
+    (await load(tabB)).getState().setSidebarProjectExcludedKeys(["project-b"]);
     tabB.dispatchEvent(new Event("beforeunload"));
 
-    expect((await load(tabB)).getState().sidebarProjectScopeKeys).toEqual(["project-b"]);
-    expect((await load(tabA)).getState().sidebarProjectScopeKeys).toEqual(["project-a"]);
+    expect((await load(tabB)).getState().sidebarProjectExcludedKeys).toEqual(["project-b"]);
+    expect((await load(tabA)).getState().sidebarProjectExcludedKeys).toEqual(["project-a"]);
   });
 
   it("persists raw UI preferences including thread visit markers", () => {
@@ -215,9 +217,8 @@ describe("uiStateStore persistence", () => {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
-      sidebarProjectScopeKeys: [],
-      sidebarProjectScopeKey: null,
       sidebarExcludedEnvironmentIds: ["studio"],
+      sidebarProjectExcludedKeys: [],
       pullRequestMergeMethod: "merge",
     });
     expect(parsePersistedState(persisted)).toEqual({

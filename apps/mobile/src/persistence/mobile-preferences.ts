@@ -1,3 +1,4 @@
+import { ThreadListFilters } from "@t3tools/client-runtime/state/home-project-scopes";
 import { ThreadSwipePreferences } from "@t3tools/client-runtime/state/thread-list";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
@@ -64,11 +65,7 @@ const isIssueSavedView = Schema.is(IssueSavedView);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 const isReviewPromptHistory = Schema.is(ReviewPromptHistory);
 
-const ThreadListFilters = Schema.Struct({
-  environmentId: Schema.NullOr(EnvironmentId),
-  projectKey: Schema.NullOr(Schema.String),
-});
-export type ThreadListFilters = typeof ThreadListFilters.Type;
+export type { ThreadListFilters };
 
 const PullRequestListPreferences = Schema.Struct({
   environmentId: Schema.NullOr(Schema.String),

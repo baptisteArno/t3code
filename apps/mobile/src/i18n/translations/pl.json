@@ -4349,6 +4349,8 @@
       }
     ]
   ],
+  "207d667d9366680c": "Nie wybrano żadnych projektów",
+  "db154a50cc88c586": ["Projekty (", ["count"], ")"],
   "12ebc88b678d7a97": "Zgłoszeń nie można jeszcze przeglądać dla tego hosta.",
   "bee6095ec0820dd2": "Nie połączono. Dodaj swój osobisty klucz API, aby wyświetlić jego zgłoszenia.",
   "6c9e9697e0097edd": "Nie połączono. Dodaj swój token API, aby wyświetlić jego zgłoszenia.",
@@ -8119,6 +8121,7 @@
   "a49ef781dc54ea85": "Kopiuj cel",
   "8a4854e7c82b6069": "Pokazuje cel i zużycie",
   "48be2e3b88eaa9d1": "Zaznacz",
+  "f7404903b8a2ed7a": "Wybierz projekty w filtrze, aby zobaczyć ich wątki.",
   "eef86042b35e9374": "Zaznacz wątki",
   "e881e0167d419c25": [["title"], " (zaznaczony)"],
   "d94129ffe0e9924e": [["title"], " (niezaznaczony)"],

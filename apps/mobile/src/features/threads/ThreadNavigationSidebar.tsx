@@ -14,7 +14,6 @@ import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import {
   useAppearancePreferences,
   useAndroidFloatingTabs,
@@ -84,11 +83,8 @@ import {
   homeListFilterEnvironments,
 } from "../home/home-list-filter-menu";
 import {
-  buildHomeProjectScopes,
   homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
-  resolveHomeProjectFilterScope,
-  sortHomeProjectScopes,
 } from "../home/homeThreadList";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "../home/thread-swipe-actions";
 import { usePendingTaskListActions } from "../home/usePendingTaskListActions";
@@ -235,43 +231,26 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const availableEnvironmentIds = new Set(
     environments.map((environment) => environment.environmentId),
   );
-  const { options, setSelectedEnvironmentId, setSelectedProjectKey } =
-    useHomeListOptions(availableEnvironmentIds);
+  const {
+    selectedEnvironmentId,
+    setSelectedEnvironmentId,
+    projectScopes,
+    projectFilter,
+    projectMenu,
+    onProjectChange,
+  } = useHomeListOptions(availableEnvironmentIds, projects, threads);
   const searchEnvironmentIds =
-    options.selectedEnvironmentId === null
+    selectedEnvironmentId === null
       ? workspaceEnvironments
           .filter((environment) => environment.connectionState === "connected")
           .map((environment) => environment.environmentId)
       : workspaceEnvironments.some(
             (environment) =>
-              environment.environmentId === options.selectedEnvironmentId &&
+              environment.environmentId === selectedEnvironmentId &&
               environment.connectionState === "connected",
           )
-        ? [options.selectedEnvironmentId]
+        ? [selectedEnvironmentId]
         : [];
-  const projectScopes = useMemo(
-    () =>
-      buildHomeProjectScopes(
-        {
-          projects,
-          environmentId: options.selectedEnvironmentId,
-          projectGroupingMode: options.projectGroupingMode,
-        },
-        messages,
-      ),
-    [projects, options.selectedEnvironmentId, options.projectGroupingMode, messages],
-  );
-  const projectFilterOptions = pickableProjectGroups(
-    sortHomeProjectScopes({
-      scopes: projectScopes,
-      threads,
-      pendingTasks: [],
-      projectSortOrder: "updated_at",
-    }),
-  ).map((scope) => ({
-    key: scope.key,
-    label: scope.title,
-  }));
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
@@ -280,7 +259,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     () => homeProjectDisplayNamesByKey(projects, projectScopes),
     [projects, projectScopes],
   );
-  const selectedProjectScope = resolveHomeProjectFilterScope(projectScopes, projects, options);
   // This map reaches LegendList's extraData, which re-renders every row whenever it changes
   // identity; the hook keeps it stable.
   const {
@@ -293,11 +271,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projects,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
-    projectRefs: selectedProjectScope?.projectRefs ?? null,
+    projectRefs: projectFilter.projectRefs,
     query: props.searchQuery,
     selectedThreadKey,
   });
-  const selectedProjectKey = selectedProjectScope?.key ?? null;
   const projectByKey = useMemo(() => {
     const map = new Map<string, EnvironmentProject>();
     for (const project of projects) {
@@ -309,7 +286,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const [noticeClearance, setNoticeClearance] = useState(0);
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   const listActive = tabActive && props.visible;
-  const settledResetKey = `${options.selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${props.searchQuery.trim()}`;
+  const settledResetKey = `${selectedEnvironmentId ?? "all"}:${projectFilter.key ?? "all"}:${props.searchQuery.trim()}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   const resetSelection = lastSettledResetKey !== settledResetKey;
   if (resetSelection) {
@@ -352,7 +329,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     enabled: boringSidebarEnabled,
     projectScopes,
     threads: launchingThreads,
-    filterScope: selectedProjectScope,
+    filterScopes: projectFilter.scopes,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
   });
@@ -406,8 +383,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   } = useThreadList({
     threads: launchingThreads,
     pendingTasks,
-    environmentId: options.selectedEnvironmentId,
-    projectRefs: selectedProjectScope === null ? null : selectedProjectScope.projectRefs,
+    environmentId: selectedEnvironmentId,
+    projectRefs: projectFilter.projectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
     projectTitleByKey: searchProjectTitleByKey,
@@ -490,8 +467,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       pendingOrder === null &&
       activeNewTask === null &&
       shelfPreferencesLoaded,
-    options.selectedEnvironmentId,
-    selectedProjectKey,
+    selectedEnvironmentId,
+    projectFilter.key,
     () => listRef.current?.getState(),
   );
 
@@ -829,15 +806,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         accessibilityLabel: gt`Search threads`,
       }}
       filter={{
-        customized: options.selectedEnvironmentId !== null || selectedProjectKey !== null,
+        customized: selectedEnvironmentId !== null || projectMenu.active,
         items: buildHomeListFilterMenuItems(
           {
             environments,
-            projects: projectFilterOptions,
-            selectedEnvironmentId: options.selectedEnvironmentId,
-            selectedProjectKey,
+            projectMenu,
+            selectedEnvironmentId,
             onEnvironmentChange: setSelectedEnvironmentId,
-            onProjectChange: setSelectedProjectKey,
+            onProjectChange,
             ...(visibleThreads.length > 0 && !selectionMode
               ? { onSelectThreads: () => startSelection() }
               : {}),
@@ -869,15 +845,19 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           ? gt`Loading threads…`
           : showAddEnvironment
             ? gt`No environments connected`
-            : props.searchQuery.trim().length > 0
-              ? threadSearch.isPending
-                ? gt`Searching thread messages…`
-                : threadSearch.failed
-                  ? gt`Couldn't search thread messages`
-                  : gt`No matching threads`
-              : selectedProjectScope !== null
-                ? gt`No threads in ${{ project: selectedProjectScope.title }}`
-                : gt`No threads yet`}
+            : projectFilter.scopes?.length === 0
+              ? projectMenu.label
+              : props.searchQuery.trim().length > 0
+                ? threadSearch.isPending
+                  ? gt`Searching thread messages…`
+                  : threadSearch.failed
+                    ? gt`Couldn't search thread messages`
+                    : gt`No matching threads`
+                : projectFilter.singleProject
+                  ? gt`No threads in ${{ project: projectFilter.singleProject.title }}`
+                  : projectFilter.scopes !== null
+                    ? gt`No matching threads`
+                    : gt`No threads yet`}
       </Text>
       {showAddEnvironment ? (
         <View className={Platform.OS === "android" ? "self-center" : "px-2"}>

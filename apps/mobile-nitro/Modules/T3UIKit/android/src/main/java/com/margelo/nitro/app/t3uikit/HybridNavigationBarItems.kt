@@ -531,10 +531,12 @@ private constructor(
     AndroidNavigationChrome.setSearchActive(false)
   }
 
-  // A group narrows the list once its first choice, its "all", is off and another one is on.
-  // Settings also checks every environment while "all" is on.
   private fun isFilterCustomized(): Boolean =
-    filters.groupBy { it.group }.values.any { group -> !group.first().on && group.any { it.on } }
+    filters.groupBy { it.group }.values.any { group ->
+      val checklist = group.filter { it.keepsMenuOpen == true }
+      if (checklist.isNotEmpty()) checklist.any { !it.on }
+      else !group.first().on && group.any { it.on }
+    }
 
   private fun clearToolbar() {
     buttonMenu?.dismiss()

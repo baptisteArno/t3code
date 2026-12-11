@@ -29,6 +29,7 @@ function toNativeHeaderMenuItems(items: ReadonlyArray<AppBarMenuItem>): NativeHe
           icon: item.icon ? sfSymbolIcon(item.icon) : undefined,
           description: item.subtitle,
           onPress: item.onPress,
+          keepsMenuPresented: item.keepsMenuPresented,
           state: item.selected ? ("on" as const) : undefined,
         },
   );

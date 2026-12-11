@@ -4080,6 +4080,8 @@
       }
     ]
   ],
+  "207d667d9366680c": "Inga projekt valda",
+  "db154a50cc88c586": ["Projekt (", ["count"], ")"],
   "12ebc88b678d7a97": "Det går inte att bläddra bland ärenden för den här värden än.",
   "bee6095ec0820dd2": "Inte ansluten. Lägg till din personliga API-nyckel för att lista dess ärenden.",
   "6c9e9697e0097edd": "Inte ansluten. Lägg till din API-token för att lista dess ärenden.",
@@ -7368,6 +7370,7 @@
   "a49ef781dc54ea85": "Kopiera mål",
   "8a4854e7c82b6069": "Visar målbeskrivning och användning",
   "48be2e3b88eaa9d1": "Markera",
+  "f7404903b8a2ed7a": "Välj projekt i filtret för att se deras trådar.",
   "eef86042b35e9374": "Markera trådar",
   "e881e0167d419c25": [["title"], " (markerad)"],
   "d94129ffe0e9924e": [["title"], " (inte markerad)"],

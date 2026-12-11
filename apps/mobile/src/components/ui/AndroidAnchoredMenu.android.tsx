@@ -198,10 +198,14 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
     return true;
   });
 
-  const parent = path[path.length - 1] ?? null;
-  const levelActions = (parent?.subactions ?? props.actions).filter(
-    (action) => !(action.attributes?.hidden ?? false),
-  );
+  // Checkmarks can change while a submenu stays open. Read its latest actions by id.
+  let parent: MenuAction | null = null;
+  let actions = props.actions;
+  for (const step of path) {
+    parent = step.id === undefined ? step : (actions.find((item) => item.id === step.id) ?? step);
+    actions = parent.subactions ?? [];
+  }
+  const levelActions = actions.filter((action) => !(action.attributes?.hidden ?? false));
 
   const local =
     anchor === null || overlay === null
@@ -242,7 +246,7 @@ export function AndroidAnchoredMenu(props: AndroidAnchoredMenuProps) {
       setPath((current) => [...current, action]);
       return;
     }
-    close();
+    if (!action.attributes?.keepsMenuPresented) close();
     if (action.id !== undefined) {
       props.onPressAction?.({
         nativeEvent: { event: action.id },

@@ -1,10 +1,12 @@
 export {
   buildHomeProjectScopes,
-  findHomeProjectScope,
   homeProjectDisplayNamesByKey,
+  homeProjectFilterMenu,
+  homeProjectFilterOptions,
+  type HomeProjectFilter,
+  type HomeProjectFilterMenu,
   homeProjectIconFallbacksByKey,
-  resolveHomeProjectFilterScope,
+  resolveHomeProjectFilter,
   sortHomeProjectScopes,
   type HomeProjectScope,
-  type HomeProjectSortOrder,
 } from "@t3tools/client-runtime/state/home-project-scopes";

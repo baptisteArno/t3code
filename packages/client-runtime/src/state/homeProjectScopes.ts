@@ -1,12 +1,14 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type {
-  SidebarProjectGroupingMode,
-  SidebarProjectSortOrder,
+import {
+  DEFAULT_SIDEBAR_PROJECT_SORT_ORDER,
+  type SidebarProjectGroupingMode,
+  type SidebarProjectSortOrder,
 } from "@t3tools/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
-import { mSource, type M } from "gt-i18n";
+import * as Schema from "effect/Schema";
+import { mSource, msg, type M } from "gt-i18n";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import {
@@ -107,41 +109,116 @@ export function homeProjectDisplayNamesByKey(
   );
 }
 
-/** The scope the thread list's project filter shows; an archived or unknown key shows all projects. */
-export function resolveHomeProjectFilterScope(
+export const ThreadListFilters = Schema.Struct({
+  environmentId: Schema.NullOr(EnvironmentId),
+  // A single project saved before the checklist stays selected until the first edit.
+  projectKey: Schema.NullOr(Schema.String),
+  excludedProjectKeys: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+export type ThreadListFilters = typeof ThreadListFilters.Type;
+
+export function resolveHomeProjectFilter(
   scopes: ReadonlyArray<HomeProjectScope>,
   projects: ReadonlyArray<EnvironmentProject>,
-  options: {
-    readonly selectedProjectKey: string | null;
-    readonly projectGroupingMode: SidebarProjectGroupingMode;
-  },
-): HomeProjectScope | null {
-  // A legacy per-environment scratch key resolves here; the stored value is only
-  // rewritten when the user picks a filter.
-  const key = resolveScratchProjectScopeKey(options.selectedProjectKey, projects, {
-    sidebarProjectGroupingMode: options.projectGroupingMode,
+  filters: ThreadListFilters | undefined,
+  projectGroupingMode: SidebarProjectGroupingMode,
+) {
+  const legacyKey = resolveScratchProjectScopeKey(filters?.projectKey ?? null, projects, {
+    sidebarProjectGroupingMode: projectGroupingMode,
     sidebarProjectGroupingOverrides: {},
   });
-  return pickableProjectGroups(scopes).find((scope) => scope.key === key) ?? null;
+  const available = scopes.filter((scope) => !scope.archived);
+  const legacy =
+    legacyKey === null ? undefined : available.find((scope) => scope.key === legacyKey);
+  const excluded = new Set(
+    legacy
+      ? available.filter((scope) => scope !== legacy).map((scope) => scope.key)
+      : filters?.excludedProjectKeys,
+  );
+  const selected = available.filter((scope) => !excluded.has(scope.key));
+  // null includes everything, including archived folders. An empty array matches nothing.
+  const filtered = legacy !== undefined || selected.length < available.length ? selected : null;
+  return {
+    excluded,
+    scopes: filtered,
+    singleProject: filtered?.length === 1 ? filtered[0] : undefined,
+    projectRefs: filtered?.flatMap((scope) => scope.projectRefs) ?? null,
+    key: filtered === null ? null : JSON.stringify(filtered.map((scope) => scope.key).sort()),
+  };
 }
 
-export function findHomeProjectScope(
+export type HomeProjectFilter = ReturnType<typeof resolveHomeProjectFilter>;
+
+export function homeProjectFilterOptions(
   scopes: ReadonlyArray<HomeProjectScope>,
-  key: string | null,
-): HomeProjectScope | null {
-  if (key === null) {
-    return null;
-  }
-  return (
-    scopes.find((scope) => scope.key === key) ??
-    scopes.find((scope) =>
-      scope.projectRefs.some(
-        (projectRef) => projectKey(projectRef.environmentId, projectRef.projectId) === key,
-      ),
-    ) ??
-    null
-  );
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+) {
+  return pickableProjectGroups(
+    sortHomeProjectScopes({
+      scopes,
+      threads,
+      pendingTasks: [],
+      projectSortOrder:
+        DEFAULT_SIDEBAR_PROJECT_SORT_ORDER === "manual"
+          ? "updated_at"
+          : DEFAULT_SIDEBAR_PROJECT_SORT_ORDER,
+    }),
+  ).map(({ key, title }) => ({ id: `project:${JSON.stringify(key)}`, key, title }));
 }
+
+export function homeProjectFilterMenu(
+  options: ReturnType<typeof homeProjectFilterOptions>,
+  filter: HomeProjectFilter,
+  resolve: M,
+) {
+  const label =
+    filter.scopes === null
+      ? resolve(msg("All projects"))
+      : filter.scopes.length === 0
+        ? resolve(msg("No projects selected"))
+        : (filter.singleProject?.title ??
+          resolve(msg`Projects (${{ count: filter.scopes.length }})`));
+  const items =
+    options.length === 0
+      ? []
+      : [
+          { id: "project:all", title: resolve(msg("Select all")), selected: undefined },
+          { id: "project:none", title: resolve(msg("Deselect all")), selected: undefined },
+          ...options.map(({ id, title, key }) => ({
+            id,
+            title,
+            selected: !filter.excluded.has(key),
+          })),
+        ];
+  return {
+    label,
+    active: filter.scopes !== null,
+    items,
+    // Native menus can deliver several taps before the next render. Apply each to the latest save.
+    update(current: ThreadListFilters, id: string): ThreadListFilters {
+      const excluded = new Set(
+        current.projectKey === null ? current.excludedProjectKeys : filter.excluded,
+      );
+      if (id === "project:all" || id === "project:none") {
+        for (const scope of options) {
+          if (id === "project:all") excluded.delete(scope.key);
+          else excluded.add(scope.key);
+        }
+      } else {
+        const scope = options.find((option) => option.id === id);
+        if (!scope) return current;
+        if (!excluded.delete(scope.key)) excluded.add(scope.key);
+      }
+      return {
+        environmentId: current.environmentId,
+        projectKey: null,
+        excludedProjectKeys: [...excluded],
+      };
+    },
+  };
+}
+
+export type HomeProjectFilterMenu = ReturnType<typeof homeProjectFilterMenu>;
 
 export function sortHomeProjectScopes(input: {
   readonly scopes: ReadonlyArray<HomeProjectScope>;
@@ -239,11 +316,10 @@ export function homeProjectGroupOrder(
 export function buildBoringProjectFolderScopes(input: {
   readonly projectScopes: ReadonlyArray<HomeProjectScope>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly filterScope: HomeProjectScope | null;
+  readonly filterScopes: ReadonlyArray<HomeProjectScope> | null;
 }): ReadonlyArray<HomeProjectScope> {
-  if (input.filterScope !== null) return [input.filterScope];
   const sorted = sortHomeProjectScopes({
-    scopes: input.projectScopes,
+    scopes: input.filterScopes ?? input.projectScopes,
     threads: input.threads,
     pendingTasks: [],
     projectSortOrder: "updated_at",

@@ -4114,6 +4114,8 @@
       }
     ]
   ],
+  "207d667d9366680c": "Keine Projekte ausgewählt",
+  "db154a50cc88c586": ["Projekte (", ["count"], ")"],
   "12ebc88b678d7a97": "Issues dieses Hosts können noch nicht angezeigt werden.",
   "bee6095ec0820dd2": "Nicht verbunden. Füge deinen persönlichen API-Schlüssel hinzu, um die Issues aufzulisten.",
   "6c9e9697e0097edd": "Nicht verbunden. Füge dein API-Token hinzu, um die Issues aufzulisten.",
@@ -7764,6 +7766,7 @@
   "a49ef781dc54ea85": "Ziel kopieren",
   "8a4854e7c82b6069": "Zeigt die Zielvorgabe und die Nutzung an",
   "48be2e3b88eaa9d1": "Auswählen",
+  "f7404903b8a2ed7a": "Wähle im Filter Projekte aus, um ihre Threads zu sehen.",
   "eef86042b35e9374": "Threads auswählen",
   "e881e0167d419c25": [["title"], " (ausgewählt)"],
   "d94129ffe0e9924e": [["title"], " (nicht ausgewählt)"],

@@ -98,7 +98,7 @@ import {
   useWorkspaceTabsSelector,
 } from "./workspace/WorkspaceTabsContext";
 import { HomeListOptionsProvider } from "../home/home-list-options";
-import { buildHomeProjectScopes, resolveHomeProjectFilterScope } from "../home/homeThreadList";
+import { buildHomeProjectScopes, resolveHomeProjectFilter } from "../home/homeThreadList";
 import {
   newTaskDestination,
   newTaskFilteredProject,
@@ -645,11 +645,12 @@ function AdaptiveWorkspaceLayoutContent(
     const listFilters = saved?.threadListFilters;
     const environments = appAtomRegistry.get(workspaceConnections.environmentsAtom);
     const listEnvironmentId = newTaskListEnvironmentId(listFilters?.environmentId, environments);
-    const filteredScope = resolveHomeProjectFilterScope(
+    const filteredScope = resolveHomeProjectFilter(
       buildHomeProjectScopes({ projects, environmentId: listEnvironmentId, projectGroupingMode }),
       projects,
-      { selectedProjectKey: listFilters?.projectKey ?? null, projectGroupingMode },
-    );
+      listFilters,
+      projectGroupingMode,
+    ).singleProject;
     const connectedEnvironmentIds = new Set(
       environments
         .filter((environment) => environment.connectionState === "connected")

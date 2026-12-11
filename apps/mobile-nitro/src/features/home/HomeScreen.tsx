@@ -61,16 +61,14 @@ import {
   buildHomeProjectScopes,
   homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
-  resolveHomeProjectFilterScope,
+  homeProjectFilterMenu,
+  homeProjectFilterOptions,
+  resolveHomeProjectFilter,
   resolveProjectFolderNewThreadProject,
-  sortHomeProjectScopes,
   toProjectFolderGroups,
   type HomeProjectScope,
 } from "@t3tools/client-runtime/state/home-project-scopes";
-import {
-  pickableProjectGroups,
-  sameProjects,
-} from "@t3tools/client-runtime/state/project-grouping";
+import { sameProjects } from "@t3tools/client-runtime/state/project-grouping";
 import { createThreadRowProviderInstanceResolver } from "@t3tools/client-runtime/state/thread-provider-instance";
 import {
   MOBILE_DEFAULT_STORED_LAYOUT,
@@ -729,24 +727,19 @@ function ChatsContent() {
       ),
     [projects, environmentFilter, projectGroupingMode, m],
   );
+  const projectFilter = useMemo(
+    () => resolveHomeProjectFilter(projectScopes, projects, savedFilters, projectGroupingMode),
+    [projectScopes, projects, savedFilters, projectGroupingMode],
+  );
+  const { projectRefs } = projectFilter;
   const projectOptions = useMemo(
-    () =>
-      pickableProjectGroups(
-        sortHomeProjectScopes({
-          scopes: projectScopes,
-          threads,
-          pendingTasks: [],
-          projectSortOrder: "updated_at",
-        }),
-      ),
+    () => homeProjectFilterOptions(projectScopes, threads),
     [projectScopes, threads],
   );
-  const projectScope = resolveHomeProjectFilterScope(projectScopes, projects, {
-    selectedProjectKey: savedFilters.projectKey,
-    projectGroupingMode,
-  });
-  const projectFilter = projectScope?.key ?? "all";
-  const projectRefs = projectScope?.projectRefs ?? null;
+  const projectMenu = useMemo(
+    () => homeProjectFilterMenu(projectOptions, projectFilter, m),
+    [projectOptions, projectFilter, m],
+  );
   const saveFilters = useCallback(
     (patch: Partial<typeof savedFilters>) =>
       void savePreferences({
@@ -756,7 +749,7 @@ function ChatsContent() {
   );
   const machineByEnvironmentId = listEnvironments.machineByEnvironmentId;
   const { chipGroups, chipsKey } = useMemo(() => {
-    const chipGroups = [
+    const chipGroups: FilterGroup[] = [
       filterGroup(
         m(msg({ context: "filter menu heading" })`Environment`),
         [
@@ -771,26 +764,28 @@ function ChatsContent() {
         environmentFilter,
         (value) => saveFilters({ environmentId: value === "all" ? null : value }),
       ),
-      filterGroup(
-        m(msg({ context: "filter menu heading" })`Project`),
-        [
-          { value: "all", label: m(msg("All projects")) },
-          ...projectOptions.map((scope) => ({ value: scope.key, label: scope.title })),
-        ],
-        projectFilter,
-        (value) => saveFilters({ projectKey: value === "all" ? null : value }),
-      ),
     ];
+    if (projectMenu.items.length > 0) {
+      const group = m(msg({ context: "filter menu heading" })`Project`);
+      chipGroups.push({
+        label: projectMenu.label,
+        active: projectMenu.active,
+        items: projectMenu.items.map(({ id, title, selected }) => ({
+          group,
+          id,
+          title,
+          on: selected === true,
+          keepsMenuOpen: selected !== undefined,
+        })),
+        select: (id) => {
+          if (!projectMenu.items.some((item) => item.id === id)) return false;
+          saveFilters(projectMenu.update(readPreferences().threadListFilters, id));
+          return true;
+        },
+      });
+    }
     return { chipGroups, chipsKey: JSON.stringify(chipGroups.map((group) => group.items)) };
-  }, [
-    environmentFilter,
-    filterEnvironments,
-    m,
-    machineByEnvironmentId,
-    projectFilter,
-    projectOptions,
-    saveFilters,
-  ]);
+  }, [environmentFilter, filterEnvironments, m, machineByEnvironmentId, projectMenu, saveFilters]);
   const listChips: ReadonlyArray<FilterGroup | ChipButton> = chipGroups;
 
   const searchEnvironmentIds =
@@ -875,7 +870,7 @@ function ChatsContent() {
 
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
-  const settledResetKey = `${environmentFilter}:${projectFilter}:${searchQuery}`;
+  const settledResetKey = `${environmentFilter}:${projectFilter.key ?? "all"}:${searchQuery}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   const resetSelection = lastSettledResetKey !== settledResetKey;
   if (resetSelection) {
@@ -896,12 +891,12 @@ function ChatsContent() {
     const scopes = buildBoringProjectFolderScopes({
       projectScopes,
       threads,
-      filterScope: projectScope,
+      filterScopes: projectFilter.scopes,
     });
     return {
       folderScopeByKey: new Map(scopes.map((scope) => [scope.key, scope] as const)),
       projectFolders: {
-        groups: toProjectFolderGroups(scopes, projectScope !== null),
+        groups: toProjectFolderGroups(scopes, projectFilter.scopes !== null),
         collapsedKeys: new Set(preferences.threadListCollapsedProjectFolders),
         showAllKeys: showAllFolderKeys,
       } satisfies ThreadListProjectFolders,
@@ -910,7 +905,7 @@ function ChatsContent() {
     boringSidebarEnabled,
     projectScopes,
     threads,
-    projectScope,
+    projectFilter.scopes,
     preferences.threadListCollapsedProjectFolders,
     showAllFolderKeys,
   ]);
@@ -1398,40 +1393,47 @@ function ChatsContent() {
   const selectedEnvironmentLabel =
     environmentFilter === "all" ? null : (labelByEnvironmentId.get(environmentFilter) ?? null);
   const listEmpty =
-    searchQuery !== "" && threadSearch.isPending
+    projectFilter.scopes?.length === 0
       ? {
-          title: m(msg("Searching thread messages…")),
-          detail: m(msg`Looking for "${{ query: searchQuery }}" in messages.`),
+          title: projectMenu.label,
+          detail: m(msg("Select projects in the filter to see their threads.")),
         }
-      : searchQuery !== "" && threadSearch.failed
+      : searchQuery !== "" && threadSearch.isPending
         ? {
-            title: m(msg("Search failed")),
-            detail: m(
-              msg`Couldn't search messages for "${{ query: searchQuery }}". Change the search to try again.`,
-            ),
+            title: m(msg("Searching thread messages…")),
+            detail: m(msg`Looking for "${{ query: searchQuery }}" in messages.`),
           }
-        : searchQuery !== ""
+        : searchQuery !== "" && threadSearch.failed
           ? {
-              title: m(msg("No results")),
-              detail: m(msg`No threads matching "${{ query: searchQuery }}".`),
+              title: m(msg("Search failed")),
+              detail: m(
+                msg`Couldn't search messages for "${{ query: searchQuery }}". Change the search to try again.`,
+              ),
             }
-          : projectScope !== null
+          : searchQuery !== ""
             ? {
-                title: m(msg`No threads in ${{ name: projectScope.title }}`),
-                detail: m(msg("Choose another project or create a new task.")),
+                title: m(msg("No results")),
+                detail: m(msg`No threads matching "${{ query: searchQuery }}".`),
               }
-            : environmentFilter !== "all"
+            : projectFilter.scopes !== null
               ? {
-                  title:
-                    selectedEnvironmentLabel === null
-                      ? m(msg("No threads in this environment"))
-                      : m(msg`No threads in ${{ name: selectedEnvironmentLabel }}`),
-                  detail: m(msg("Choose another environment or create a new task.")),
+                  title: projectFilter.singleProject
+                    ? m(msg`No threads in ${{ name: projectFilter.singleProject.title }}`)
+                    : m(msg("No matching threads")),
+                  detail: m(msg("Choose another project or create a new task.")),
                 }
-              : {
-                  title: m(msg("No threads yet")),
-                  detail: m(msg("Create a task to start a new coding session.")),
-                };
+              : environmentFilter !== "all"
+                ? {
+                    title:
+                      selectedEnvironmentLabel === null
+                        ? m(msg("No threads in this environment"))
+                        : m(msg`No threads in ${{ name: selectedEnvironmentLabel }}`),
+                    detail: m(msg("Choose another environment or create a new task.")),
+                  }
+                : {
+                    title: m(msg("No threads yet")),
+                    detail: m(msg("Create a task to start a new coding session.")),
+                  };
 
   const [rows] = useState(() => new ListDataSource<Rows>({ isContentEqualByType: rowContent }));
   const [noticeClearance, setNoticeClearance] = useState(0);
@@ -1481,9 +1483,9 @@ function ChatsContent() {
     threads.some((thread) => thread.archivedAt === null) ||
     allPendingTasks.length > 0 ||
     layout.settledCount > 0 ||
+    projectFilter.scopes !== null ||
     (boringSidebarEnabled &&
       (projects.some((project) => project.pinnedAt != null && project.archivedAt == null) ||
-        projectScope !== null ||
         (layout.projectFolders?.length ?? 0) > 0));
   const preferredFolderProjectRef = useMemo(() => {
     if (selectedThreadKey === null) return null;
@@ -1756,7 +1758,7 @@ function ChatsContent() {
       environmentFilter === "all" ? null : environmentFilter,
     );
     if (next === null) return false;
-    saveFilters({ environmentId: next, projectKey: null });
+    saveFilters({ environmentId: next, projectKey: null, excludedProjectKeys: [] });
     return true;
   });
 

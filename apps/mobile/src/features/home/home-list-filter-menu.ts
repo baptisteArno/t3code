@@ -10,6 +10,7 @@ import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachine
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { MessageResolver } from "../../i18n/messages";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
+import type { HomeProjectFilterMenu } from "./homeThreadList";
 
 export interface HomeListFilterMenuEnvironment {
   readonly environmentId: EnvironmentId;
@@ -40,34 +41,18 @@ export function homeListFilterEnvironments(
   );
 }
 
-export interface HomeListFilterMenuProject {
-  readonly key: string;
-  readonly label: string;
-}
-
 export function buildHomeListFilterMenuItems(
   props: {
     readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
-    readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
+    readonly projectMenu: HomeProjectFilterMenu;
     readonly selectedEnvironmentId: EnvironmentId | null;
-    readonly selectedProjectKey: string | null;
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
-    readonly onProjectChange: (projectKey: string | null) => void;
+    readonly onProjectChange: (id: string) => void;
     readonly onSelectThreads?: () => void;
   },
   resolve: MessageResolver = mSource,
 ): AppBarMenuItem[] {
   const items: AppBarMenuItem[] = [
-    ...(props.onSelectThreads
-      ? [
-          {
-            id: "select-threads",
-            title: resolve(msg("Select threads")),
-            icon: "checkmark.circle",
-            onPress: props.onSelectThreads,
-          },
-        ]
-      : []),
     {
       id: "environment",
       title: resolve(msg({ context: "filter menu heading" })`Environment`),
@@ -89,24 +74,28 @@ export function buildHomeListFilterMenuItems(
     },
   ];
 
-  if (props.projects.length > 0) {
+  if (props.projectMenu.items.length > 0) {
     items.push({
       id: "project",
       title: resolve(msg({ context: "filter menu heading" })`Project`),
-      items: [
-        {
-          id: "project:all",
-          title: resolve(msg("All projects")),
-          selected: props.selectedProjectKey === null,
-          onPress: () => props.onProjectChange(null),
-        },
-        ...props.projects.map((project) => ({
-          id: `project:${project.key}`,
-          title: project.label,
-          selected: props.selectedProjectKey === project.key,
-          onPress: () => props.onProjectChange(project.key),
-        })),
-      ],
+      items: props.projectMenu.items.map(({ id, title, selected }) => ({
+        id,
+        title,
+        selected,
+        keepsMenuPresented: true,
+        onPress: () => props.onProjectChange(id),
+      })),
+    });
+  }
+
+  // The iOS header routes taps by index. Clearing all projects can remove this
+  // action while the project submenu is still open.
+  if (props.onSelectThreads) {
+    items.push({
+      id: "select-threads",
+      title: resolve(msg("Select threads")),
+      icon: "checkmark.circle",
+      onPress: props.onSelectThreads,
     });
   }
 

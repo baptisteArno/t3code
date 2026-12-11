@@ -5,8 +5,9 @@ import {
   buildPhysicalToLogicalProjectKeyMap,
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
-  filterSidebarProjectScopeKeysByEnvironment,
   resolveSidebarProjectScope,
+  showOnlySidebarProject,
+  toggleSidebarProjectExclusion,
 } from "./sidebarProjectGrouping";
 import type { Project } from "./types";
 
@@ -80,6 +81,11 @@ describe("environment grouping", () => {
       projects: [
         makeProject({ repositoryIdentity }),
         makeProject({ environmentId: remoteEnvironmentId, repositoryIdentity }),
+        makeProject({
+          id: ProjectId.make("other"),
+          environmentId: remoteEnvironmentId,
+          workspaceRoot: "/tmp/other",
+        }),
       ],
       settings: defaultGroupingSettings,
       primaryEnvironmentId,
@@ -91,30 +97,20 @@ describe("environment grouping", () => {
       excludedEnvironmentIds: new Set([remoteEnvironmentId]),
     });
     const keys = [groups[0]!.projectKey];
-    const change = { groups, keys, environmentIds, settings: defaultGroupingSettings };
-    expect(
-      filterSidebarProjectScopeKeysByEnvironment({
-        ...change,
-        excludedEnvironmentIds: new Set([primaryEnvironmentId]),
-      }),
-    ).toEqual([]);
-    const empty = new Set(environmentIds);
-    const saved = filterSidebarProjectScopeKeysByEnvironment({
-      ...change,
-      excludedEnvironmentIds: empty,
+    const empty = buildSidebarProjectSnapshots({
+      ...input,
+      excludedEnvironmentIds: new Set(environmentIds),
     });
-    expect(saved).toEqual(keys);
-    const hidden = buildSidebarProjectSnapshots({ ...input, excludedEnvironmentIds: empty });
-    const remoteOnly = new Set([primaryEnvironmentId]);
-    const restored = filterSidebarProjectScopeKeysByEnvironment({
-      ...change,
-      groups: hidden,
-      keys: saved,
-      excludedEnvironmentIds: remoteOnly,
+    expect(empty).toEqual([]);
+    const remote = buildSidebarProjectSnapshots({
+      ...input,
+      excludedEnvironmentIds: new Set([primaryEnvironmentId]),
     });
     const scope = resolveSidebarProjectScope({
-      groups: buildSidebarProjectSnapshots({ ...input, excludedEnvironmentIds: remoteOnly }),
-      keys: restored,
+      groups: remote,
+      excludedKeys: remote
+        .filter((group) => !keys.includes(group.projectKey))
+        .map((group) => group.projectKey),
     });
     expect(scope.projectScopeKeys).toEqual(keys);
     expect(scope.scopedProjectKeys).toEqual(new Set(["env-remote:project-1"]));
@@ -249,5 +245,46 @@ describe("environment grouping", () => {
       environmentId: primaryEnvironmentId,
       id: fallbackPrimary.id,
     });
+  });
+});
+
+describe("sidebar project scope", () => {
+  it("scopes the sidebar to every project not excluded", () => {
+    const groups = buildSidebarProjectSnapshots({
+      projects: ["one", "two", "three"].map((name) =>
+        makeProject({ id: ProjectId.make(name), title: name, workspaceRoot: `/repo/${name}` }),
+      ),
+      settings: defaultGroupingSettings,
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: () => null,
+    });
+    const [one, two, three] = groups.map((group) => group.projectKey) as [string, string, string];
+    const offline = "env-offline:/repo/elsewhere";
+    const update = (excludedKeys: string[], key: string) => ({
+      groups,
+      excludedKeys,
+      settings: defaultGroupingSettings,
+      key,
+    });
+    const scope = (excludedKeys: string[]) =>
+      resolveSidebarProjectScope({ groups, excludedKeys, settings: defaultGroupingSettings });
+
+    expect(scope([offline]).scopedProjectKeys).toBeNull();
+    const withoutOne = toggleSidebarProjectExclusion(update([offline], one));
+    expect(withoutOne).toEqual([offline, one]);
+    expect(scope(withoutOne).projectScopeKeys).toEqual([two, three]);
+    expect(toggleSidebarProjectExclusion(update(withoutOne, one))).toEqual([offline]);
+
+    const onlyTwo = showOnlySidebarProject(update([], two));
+    expect(scope(onlyTwo).projectScopeKeys).toEqual([two]);
+    const none = toggleSidebarProjectExclusion(update(onlyTwo, two));
+    expect(scope(none).projectScopeKeys).toEqual([]);
+    expect(scope(none).scopedProjectKeys).toEqual(new Set());
+    const onlyOne = toggleSidebarProjectExclusion(update(none, one));
+    expect(scope(onlyOne).projectScopeKeys).toEqual([one]);
+    expect(scope(toggleSidebarProjectExclusion(update(onlyOne, three))).projectScopeKeys).toEqual([
+      one,
+      three,
+    ]);
   });
 });
