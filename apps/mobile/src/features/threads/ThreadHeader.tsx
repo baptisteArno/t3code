@@ -1,3 +1,4 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
@@ -23,6 +24,7 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+import { useThreadStateButtons } from "./ThreadStateButtons";
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -37,6 +39,7 @@ export function ThreadHeader(props: {
   readonly onOpenFilesInspector: () => void;
   readonly hasSubagents?: boolean;
   readonly onOpenAgentsInspector?: () => void;
+  readonly thread?: EnvironmentThreadShell;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -51,16 +54,17 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const agentsVisible = props.inspectorMode === "agents" && panes.auxiliaryPaneVisible;
-  const actions: AppBarAction[] = [];
-  if (props.hasSubagents && props.onOpenAgentsInspector) {
-    actions.push({
-      accessibilityLabel: gt`Agents`,
-      icon: "person.2",
-      selected: agentsVisible,
-      separateBackground: false,
-      onPress: agentsVisible ? toggleAuxiliaryPane : props.onOpenAgentsInspector,
-    });
-  }
+  const agentsAction: AppBarAction | null =
+    props.hasSubagents && props.onOpenAgentsInspector
+      ? {
+          accessibilityLabel: gt`Agents`,
+          icon: "person.2",
+          selected: agentsVisible,
+          separateBackground: false,
+          onPress: agentsVisible ? toggleAuxiliaryPane : props.onOpenAgentsInspector,
+        }
+      : null;
+  const actions: AppBarAction[] = agentsAction ? [agentsAction] : [];
   if (props.hasThreadCwd) {
     actions.push({
       accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
@@ -92,8 +96,9 @@ export function ThreadHeader(props: {
     });
   }
   const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
+  const stateButtons = useThreadStateButtons(props.thread ?? null, props.hasThreadCwd);
 
-  return (
+  const bar = (
     <AppBar
       title={props.title}
       subtitle={props.subtitle}
@@ -108,9 +113,19 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={actions}
-      menus={menus}
+      actions={
+        stateButtons ? [...(agentsAction ? [agentsAction] : []), ...stateButtons.actions] : actions
+      }
+      menus={stateButtons?.menus ?? menus}
       hideBottomBorder
     />
+  );
+  return stateButtons?.sheet ? (
+    <>
+      {bar}
+      {stateButtons.sheet}
+    </>
+  ) : (
+    bar
   );
 }
