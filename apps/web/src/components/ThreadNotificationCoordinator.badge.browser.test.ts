@@ -239,7 +239,7 @@ function setup() {
   state.inApp = false;
   state.onlyWhenNeeded = false;
   state.settingsListeners.clear();
-  const unfiltered = { sidebarProjectScopeKeys: [], sidebarExcludedEnvironmentIds: [] };
+  const unfiltered = { sidebarProjectExcludedKeys: [], sidebarExcludedEnvironmentIds: [] };
   useUiStateStore.setState(unfiltered);
   stack.defer(() => useUiStateStore.setState(unfiltered));
   registry.set(environmentIdsAtom, ["one", "two"]);
@@ -679,12 +679,12 @@ it("follows this tab's project filter without replaying suppressed alerts", asyn
     shell({ latestTurn: { turnId, state: "completed", completedAt } });
   const titles = () => TestNotification.sent.map(({ title }) => title);
 
-  useUiStateStore.setState({ sidebarProjectScopeKeys: ["one:/repo/other"] });
+  useUiStateStore.setState({ sidebarProjectExcludedKeys: ["one:/repo/project"] });
   state.shells.set("one", completed("turn", "2026-09-13T07:00:01.000Z"));
   expect(titles()).toEqual([]);
   expect(state.sound).not.toHaveBeenCalled();
 
-  useUiStateStore.setState({ sidebarProjectScopeKeys: [] });
+  useUiStateStore.setState({ sidebarProjectExcludedKeys: [] });
   expect(titles()).toEqual([]);
 
   state.shells.set(
@@ -695,7 +695,7 @@ it("follows this tab's project filter without replaying suppressed alerts", asyn
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
   expect(titles()).toEqual(["Thread completed"]);
 
-  useUiStateStore.setState({ sidebarProjectScopeKeys: ["one:/repo/other"] });
+  useUiStateStore.setState({ sidebarProjectExcludedKeys: ["one:/repo/project"] });
   expect(TestNotification.sent[0]!.close).toHaveBeenCalled();
   expect(state.badge).toHaveBeenLastCalledWith(0);
 });
@@ -716,9 +716,9 @@ it("stays quiet for environments hidden in the sidebar", async () => {
   expect(state.badge).toHaveBeenLastCalledWith(0);
 });
 
-it("notifies like the sidebar when the filtered project has not loaded", async () => {
+it("notifies like the sidebar when the unchecked project has not loaded", async () => {
   await using app = setup();
-  useUiStateStore.setState({ sidebarProjectScopeKeys: ["offline:/repo/elsewhere"] });
+  useUiStateStore.setState({ sidebarProjectExcludedKeys: ["offline:/repo/elsewhere"] });
   app.start();
   state.shells.set(
     "one",

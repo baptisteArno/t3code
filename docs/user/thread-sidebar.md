@@ -25,6 +25,13 @@ For a missing workspace, restore it and choose **Check again**, **Choose folder*
 - Pin or drag threads to reorder them. On mobile use **Arrange threads**. **Settings → General → Working section** moves busy threads out of Active until they finish or need you. **Boring sidebar (group by project)** disables this and manual thread ordering.
 - Enable **Settings → Labs → Thread groups** on each machine. From the thread menu choose **Add to group**, **Move to group** or **Remove from group** (long-press → **More** on mobile). Use the group menu to start a thread, edit or ungroup. Reopen a settled member to find a fully settled group. Joining an entirely snoozed group can snooze the new member too.
 
+On web and desktop, open **Projects** beside Search. When every project is checked, click **All projects** to clear the selection, then check the projects you want to see. Click **All projects** again to show everything. To see just one project, `Shift`-click it.
+If you have multiple environments, expand **All environments** and uncheck the ones you want to hide. This also hides their drafts and search results. Check **All environments** to show them again.
+
+On mobile, open the project filter above the thread list or in the sidebar filter menu. Tap **Deselect all**, then check the projects you want. The list and search stay empty until you select a project. Tap **Select all** to show every project in the current environment filter.
+
+The app remembers hidden projects and environments on this device. New projects and environments appear by default.
+
 With **Working section** on, Active works as a queue: the thread that has waited longest stays at the top, and threads that come back later join at the bottom. On web and desktop, drag a thread to another place in the queue; it keeps that place until it works again. A thread dragged into Active from another section joins the end of the queue.
 
 Two kinds of thread skip the queue and go to the top: one waiting on your answer, approval, or

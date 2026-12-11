@@ -32,7 +32,7 @@ import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "..
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   buildSidebarProjectSnapshots,
-  resolveSidebarProjectScopeKeys,
+  resolveSidebarProjectScope,
 } from "../sidebarProjectGrouping";
 import { readProjects, readThreadShell } from "../state/entities";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
@@ -167,18 +167,16 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         void scratch.startScratchThread(environmentId);
       },
       "chat.new": (event) => {
-        const { sidebarExcludedEnvironmentIds, sidebarProjectScopeKeys } =
+        const { sidebarExcludedEnvironmentIds, sidebarProjectExcludedKeys } =
           useUiStateStore.getState();
         const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
         const groups = readProjectGroups(excludedEnvironmentIds);
         const settings = getClientSettings();
-        const scopeKeys = new Set(
-          resolveSidebarProjectScopeKeys({
-            groups,
-            keys: sidebarProjectScopeKeys,
-            settings: selectProjectGroupingSettings(settings),
-          }),
-        );
+        const scope = resolveSidebarProjectScope({
+          groups,
+          excludedKeys: sidebarProjectExcludedKeys,
+          settings: selectProjectGroupingSettings(settings),
+        });
         const { activeThread, activeDraftThread } = readThreadContext();
         const visibleGroups = pickableProjectGroups(groups);
         const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
@@ -189,7 +187,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
               ? visibleGroups
               : settings.boringSidebarEnabled
                 ? []
-                : visibleGroups.filter((group) => scopeKeys.has(group.projectKey)),
+                : scope.projectGroups,
           viewed: activeThread ?? activeDraftThread,
         });
         if (scopedProjectRef) {

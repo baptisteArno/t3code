@@ -764,7 +764,8 @@ export function startThreadNotifications(
   };
 
   const syncSidebarScope = () => {
-    const { sidebarExcludedEnvironmentIds, sidebarProjectScopeKeys } = useUiStateStore.getState();
+    const { sidebarExcludedEnvironmentIds, sidebarProjectExcludedKeys } =
+      useUiStateStore.getState();
     excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
     const settings = selectProjectGroupingSettings(getClientSettings());
     const groups = buildSidebarProjectSnapshots(
@@ -780,7 +781,7 @@ export function startThreadNotifications(
     );
     const scope = resolveSidebarProjectScope({
       groups,
-      keys: sidebarProjectScopeKeys,
+      excludedKeys: sidebarProjectExcludedKeys,
       settings,
     });
     scopedProjectKeys = scope.scopedProjectKeys;
@@ -788,7 +789,7 @@ export function startThreadNotifications(
   };
   const unsubscribeSidebarScope = useUiStateStore.subscribe((state, previous) => {
     if (
-      state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys ||
+      state.sidebarProjectExcludedKeys !== previous.sidebarProjectExcludedKeys ||
       state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds
     ) {
       syncSidebarScope();
