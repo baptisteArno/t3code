@@ -7768,6 +7768,14 @@
   "5e26a7ec14a66804": ["Delete thread \"", ["title"], "\"?"],
   "58be89b53188dea6": "This permanently clears conversation history for this thread.",
   "2713f967f437f01d": "Failed to delete thread",
+  "c3577f3366304d4e": ["All projects except ", ["projects"]],
+  "68a79c41255647c1": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " project hidden"], "other": [["count"], " projects hidden"] }
+    ]
+  ],
   "2a75a0477e58f02c": ["Projects: ", ["projects"]],
   "985e9f1dac7c604e": "Search projects",
   "c5411f9b4e5753a8": "Search projects...",

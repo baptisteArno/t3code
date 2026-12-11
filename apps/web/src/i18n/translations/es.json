@@ -7907,6 +7907,14 @@
   "5e26a7ec14a66804": ["¿Eliminar el hilo \"", ["title"], "\"?"],
   "58be89b53188dea6": "Esto borra de forma permanente el historial de conversación de este hilo.",
   "2713f967f437f01d": "No se pudo eliminar el hilo",
+  "c3577f3366304d4e": ["Todos los proyectos excepto ", ["projects"]],
+  "68a79c41255647c1": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " proyecto oculto"], "other": [["count"], " proyectos ocultos"] }
+    ]
+  ],
   "2a75a0477e58f02c": ["Proyectos: ", ["projects"]],
   "985e9f1dac7c604e": "Buscar proyectos",
   "c5411f9b4e5753a8": "Buscar proyectos...",
