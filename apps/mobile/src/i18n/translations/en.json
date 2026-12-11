@@ -11954,7 +11954,6 @@
   "2c1b72057929c0eb": ["Remove ", ["item"]],
   "c8c52fccfab3ed12": "Inactive days",
   "bd1801b4c1402c9f": "Auto-settle defaults differ",
-  "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "dd96626316161779": ["Download ", ["model"], "?"],
   "99efdf5c165f63db": [
@@ -13896,5 +13895,7 @@
   "a225a064cdcfc41a": [["target"], " has not approved this device yet."],
   "9a0dec0467a9d35e": ["Could not connect to ", ["target"], "."],
   "308d0f4d21435be5": [["target"], " is not online in T3 Code."],
-  "8b02d3cdb4d6ac64": "Start T3 Code there, then reconnect to link without a pairing code."
+  "8b02d3cdb4d6ac64": "Start T3 Code there, then reconnect to link without a pairing code.",
+  "0ddfb7eca1084462": "The thread that has waited longest stays at the top.",
+  "41fef89f7f92661f": "Fold working and monitoring threads into a Working section. They return to the list when they need you. While this is on, active threads are ordered by time and cannot be moved."
 }
