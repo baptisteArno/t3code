@@ -6335,7 +6335,6 @@
   "7a9aecbb0df4bf6b": ["Flytta ", ["item"], " till ", ["line"]],
   "2c1b72057929c0eb": ["Ta bort ", ["item"]],
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
-  "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
   "3a260203f2c67208": "Rapporter skickas till T3-teamet. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
   "99efdf5c165f63db": [["environment"], " laddar ned ", ["size"], " och använder den som transkriberingsmodell."],
@@ -8394,5 +8393,7 @@
   "57dc123a383c3d0f": [["count"], " arbetar"],
   "2489aef3d8315cca": "Visar dess begäran i kaptenens chatt",
   "883a983b7d95bde8": "Leder den här tråden",
-  "62231e7cc643ba4d": "Starta en vanlig tråd"
+  "62231e7cc643ba4d": "Starta en vanlig tråd",
+  "41fef89f7f92661f": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
+  "0ddfb7eca1084462": "Tråden som har väntat längst stannar överst."
 }

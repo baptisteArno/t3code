@@ -13441,5 +13441,9 @@
   "d5bca7e6f5971a0d": [["count", "plural", { "=1": "Confié,", "other": [["count"], " confiés,"] }]],
   "7c25781fb54f6d63": [["count", "plural", { "=1": "Retiré,", "other": [["count"], " retirés,"] }]],
   "40bd74cc95beb06e": "Impossible de retirer le fil au capitaine",
-  "5aabe752b834d77e": "Impossible de confier le fil au capitaine"
+  "5aabe752b834d77e": "Impossible de confier le fil au capitaine",
+  "882861994bc0bc59": "Le fil qui attend depuis le plus longtemps reste en haut de la boîte de réception. Les fils qui reviennent ensuite se placent en bas.",
+  "78b633d3406ca2b2": "tri ordre inverser file d’attente boîte de réception fils barre latérale plus récents",
+  "174b12cbc39a09ab": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent dans la boîte de réception quand ils ont besoin de vous. La barre latérale classique de Labs n’a pas de section En cours.",
+  "fbcbbcdbe074e3ec": "Rétablir Plus anciennes d’abord par défaut"
 }

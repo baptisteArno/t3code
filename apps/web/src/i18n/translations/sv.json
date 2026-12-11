@@ -13114,5 +13114,9 @@
   "d5bca7e6f5971a0d": [["count", "plural", { "=1": "Flyttad,", "other": ["Flyttade ", ["count"], ","] }]],
   "7c25781fb54f6d63": [["count", "plural", { "=1": "Borttagen,", "other": ["Borttagna ", ["count"], ","] }]],
   "40bd74cc95beb06e": "Det gick inte att ta bort tråden från kaptenen",
-  "5aabe752b834d77e": "Det gick inte att flytta tråden till kaptenen"
+  "5aabe752b834d77e": "Det gick inte att flytta tråden till kaptenen",
+  "882861994bc0bc59": "Tråden som har väntat längst stannar överst i inkorgen. Trådar som kommer tillbaka senare hamnar längst ned.",
+  "78b633d3406ca2b2": "sortering ordning omvänd kö inkorg trådar sidofält nyaste",
+  "174b12cbc39a09ab": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till inkorgen när de behöver dig. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
+  "fbcbbcdbe074e3ec": "Återställ Äldsta först till standard"
 }

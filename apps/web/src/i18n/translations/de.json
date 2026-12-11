@@ -13636,5 +13636,9 @@
   "d5bca7e6f5971a0d": [["count", "plural", { "=1": "Übergeben,", "other": [["count"], " übergeben,"] }]],
   "7c25781fb54f6d63": [["count", "plural", { "=1": "Zurückgenommen,", "other": [["count"], " zurückgenommen,"] }]],
   "40bd74cc95beb06e": "Der Thread konnte nicht vom Captain zurückgenommen werden",
-  "5aabe752b834d77e": "Der Thread konnte nicht an den Captain übergeben werden"
+  "5aabe752b834d77e": "Der Thread konnte nicht an den Captain übergeben werden",
+  "882861994bc0bc59": "Der Thread, der am längsten wartet, bleibt oben im Posteingang. Threads, die später zurückkommen, reihen sich unten ein.",
+  "78b633d3406ca2b2": "sortierung reihenfolge umkehren warteschlange posteingang threads seitenleiste neueste",
+  "174b12cbc39a09ab": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in den Posteingang zurück, sobald sie dich brauchen. Die schlichte Seitenleiste unter Labs hat keinen Bereich „In Arbeit“.",
+  "fbcbbcdbe074e3ec": "„Älteste zuerst“ auf Standard zurücksetzen"
 }
