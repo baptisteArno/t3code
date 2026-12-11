@@ -6236,7 +6236,6 @@
   "2c1b72057929c0eb": ["Remove ", ["item"]],
   "c8c52fccfab3ed12": "Inactive days",
   "bd1801b4c1402c9f": "Auto-settle defaults differ",
-  "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "f5b1b8a844c0bd76": "Endpoint URL",
   "49d25a72875dfca5": "Hub URL",
   "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
@@ -7784,5 +7783,7 @@
   "bb1270b2126e33f3": ["On ", ["count"], " environments"],
   "7411bdeb7cecff5d": ["Sign out all other clients on ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Sign out all other clients on ", ["count"], " environments?"],
-  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."]
+  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."],
+  "41fef89f7f92661f": "Fold working and monitoring threads into a Working section. They return to the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
+  "0ddfb7eca1084462": "The thread that has waited longest stays at the top."
 }
