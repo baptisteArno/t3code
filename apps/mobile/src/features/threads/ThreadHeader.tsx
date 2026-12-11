@@ -1,3 +1,5 @@
+import { useNavigation } from "@react-navigation/native";
+import { useAdvancingParkActions } from "./nextThreadAfterSend";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
@@ -65,7 +67,9 @@ export function ThreadHeader(props: {
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const thread = !denied && serverConfig ? props.thread : undefined;
-  const triage = useThreadListActions();
+  const navigation = useNavigation();
+  const listActions = useThreadListActions();
+  const triage = { ...listActions, ...useAdvancingParkActions(listActions) };
   const [customFor, setCustomFor] = useState<string | null>(null);
   const listNow = useThreadListNow(thread ? [thread] : []);
   const gateNow = useNowAfter(threadTitleDeadline(thread ?? null));
@@ -74,33 +78,53 @@ export function ThreadHeader(props: {
   const snoozeKey = thread && menu?.snooze ? `${environmentId}:${thread.id}` : null;
   if (customFor !== null && customFor !== snoozeKey) setCustomFor(null);
   const titleMenu: AppBarMenuItem[] = [];
+  const shortcuts: AppBarAction[] = [];
+  const shortcutMenus: AppBarMenu[] = [];
   if (thread && menu && serverConfig) {
+    shortcuts.push({
+      accessibilityLabel: gt`Review changes`,
+      icon: "plusminus",
+      disabled: !props.hasThreadCwd,
+      separateBackground: false,
+      onPress: () =>
+        navigation.navigate("ThreadReview", {
+          environmentId: thread.environmentId,
+          threadId: thread.id,
+        }),
+    });
     if (snoozeKey) {
       const date = new Date(now);
       const choices = threadTitleSnoozes(date, serverConfig.settings.snoozePresets, m);
+      const items: AppBarMenuItem[] = [
+        ...choices.map(({ pick, ...item }) => ({
+          ...item,
+          onPress: () => {
+            const until = pick();
+            if (until) void triage.snoozeThread(thread, until);
+            else
+              Dialog.alert(
+                gt`Could not snooze thread`,
+                gt`That snooze time has passed. Choose another time.`,
+              );
+          },
+        })),
+        {
+          id: "custom",
+          title: gt({ context: "custom snooze time" })`Custom…`,
+          onPress: () => setCustomFor(snoozeKey),
+        },
+      ];
       titleMenu.push({
         id: `${snoozeKey}:${date.toDateString()}`,
         title: gt`Snooze until`,
         icon: "clock",
-        items: [
-          ...choices.map(({ pick, ...item }) => ({
-            ...item,
-            onPress: () => {
-              const until = pick();
-              if (until) void triage.snoozeThread(thread, until);
-              else
-                Dialog.alert(
-                  gt`Could not snooze thread`,
-                  gt`That snooze time has passed. Choose another time.`,
-                );
-            },
-          })),
-          {
-            id: "custom",
-            title: gt({ context: "custom snooze time" })`Custom…`,
-            onPress: () => setCustomFor(snoozeKey),
-          },
-        ],
+        items,
+      });
+      shortcutMenus.push({
+        title: gt({ context: "verb, thread action" })`Snooze`,
+        icon: "clock",
+        separateBackground: false,
+        items,
       });
     }
     const id = menu.primary;
@@ -113,7 +137,15 @@ export function ThreadHeader(props: {
               icon: "arrow.uturn.backward",
             }
           : { title: gt({ context: "verb, thread action" })`Settle`, icon: "checkmark" };
-    titleMenu.push({ id, ...action, onPress: () => void triage[id](thread) });
+    const onPress = () => void triage[id](thread);
+    titleMenu.push({ id, ...action, onPress });
+    shortcuts.push({
+      accessibilityLabel: action.title,
+      icon: id === "unsnoozeThread" ? "alarm" : "checkmark.circle",
+      selected: id === "unsettleThread",
+      separateBackground: false,
+      onPress,
+    });
   }
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
@@ -171,8 +203,8 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={actions}
-      menus={menus}
+      actions={shortcuts.length ? shortcuts : actions}
+      menus={shortcuts.length ? shortcutMenus : menus}
       hideBottomBorder
     />
   );
