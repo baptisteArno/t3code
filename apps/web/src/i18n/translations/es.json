@@ -19209,7 +19209,6 @@
   "cbf6a6bbc17e75e1": "Muestra un aviso cuando otro hilo termina, falla o necesita una respuesta o aprobación mientras la app está en primer plano.",
   "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
   "609da998ca13521e": "Orden de los proyectos en el selector de la barra lateral y en la paleta de comandos.",
-  "b4c541137a76b351": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la bandeja de entrada cuando te necesitan. La barra lateral simple (en Experimentos) no tiene sección En curso.",
   "e815f49e5abedcfd": "Pregunta antes de desfijar un hilo de la sección de fijados.",
   "41210f99adeeba78": "Pide un segundo clic en la acción de archivar antes de archivar un hilo.",
   "84f3d2cefc8d2a74": "Pregunta antes de eliminar un hilo y su historial de chat.",
@@ -23410,5 +23409,9 @@
       }
     ],
     ")"
-  ]
+  ],
+  "fbcbbcdbe074e3ec": "Restablecer Más antiguas primero al valor predeterminado",
+  "174b12cbc39a09ab": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la bandeja de entrada cuando te necesitan. La barra lateral simple (en Experimentos) no tiene sección En curso.",
+  "882861994bc0bc59": "El hilo que lleva más tiempo esperando se queda arriba de la bandeja de entrada. Los hilos que vuelven después se colocan al final.",
+  "78b633d3406ca2b2": "orden ordenar invertir cola bandeja de entrada hilos barra lateral más recientes"
 }
