@@ -134,8 +134,10 @@ export function sortInboxThreadsByReturn<T extends InboxThreadInput>(
   threads: readonly T[],
   observedReturnAt?: (thread: T) => number | undefined,
   context?: readonly T[],
+  oldestFirst = false,
 ): T[] {
-  return sortActiveThreadsByOrderKey(threads, inboxActiveOrder(observedReturnAt), context);
+  const ordered = sortActiveThreadsByOrderKey(threads, inboxActiveOrder(observedReturnAt), context);
+  return oldestFirst ? ordered.reverse() : ordered;
 }
 
 type WorkingSortInput = Pick<
