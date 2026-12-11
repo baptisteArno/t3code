@@ -95,44 +95,33 @@ export function getSidebarProjectSettingsKey(
   );
 }
 
-function resolveSidebarProjectScopeKey(input: {
+interface SidebarProjectScopeInput {
   readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
-  readonly key: string | null;
-  readonly settings?: ProjectGroupingSettings;
-  readonly canClearMissingScope?: boolean;
-}): string | null {
-  if (input.key === null) return null;
-  const group =
-    input.groups.find((candidate) => candidate.projectKey === input.key) ??
-    input.groups.find(
-      (candidate) =>
-        candidate.isScratch &&
-        resolveScratchProjectScopeKey(input.key, candidate.memberProjects, input.settings) ===
-          candidate.projectKey,
-    );
-  return group?.projectKey ?? (input.canClearMissingScope ? null : input.key);
+  readonly excludedKeys: ReadonlyArray<string>;
+  readonly settings?: ProjectGroupingSettings | undefined;
 }
 
-export function resolveSidebarProjectScopeKeys(input: {
-  readonly groups: ReadonlyArray<SidebarProjectSnapshot>;
-  readonly keys: ReadonlyArray<string>;
-  readonly settings?: ProjectGroupingSettings;
-  readonly canClearMissingScope?: boolean;
-}): string[] {
-  return [
-    ...new Set(input.keys.flatMap((key) => resolveSidebarProjectScopeKey({ ...input, key }) ?? [])),
-  ];
+/** Maps each stored key to its listed project, or null when that project is not listed. */
+function sidebarProjectKeyResolver(input: SidebarProjectScopeInput) {
+  const listedKeys = new Set(input.groups.map((group) => group.projectKey));
+  const scratchGroups = input.groups.filter((group) => group.isScratch);
+  return (key: string): string | null =>
+    listedKeys.has(key)
+      ? key
+      : (scratchGroups.find(
+          (group) =>
+            resolveScratchProjectScopeKey(key, group.memberProjects, input.settings) ===
+            group.projectKey,
+        )?.projectKey ?? null);
 }
 
-export function resolveSidebarProjectScope(
-  input: Parameters<typeof resolveSidebarProjectScopeKeys>[0],
-) {
-  const projectScopeKeys = resolveSidebarProjectScopeKeys(input).filter(
-    (key) => !input.groups.some((group) => group.projectKey === key && group.archived),
-  );
-  const projectGroups = pickableProjectGroups(input.groups).filter((group) =>
-    projectScopeKeys.includes(group.projectKey),
-  );
+export function resolveSidebarProjectScope(input: SidebarProjectScopeInput) {
+  const resolve = sidebarProjectKeyResolver(input);
+  const excluded = new Set(input.excludedKeys.flatMap((key) => resolve(key) ?? []));
+  const pickable = pickableProjectGroups(input.groups);
+  const checked = pickable.filter((group) => !excluded.has(group.projectKey));
+  // Excluding every project would hide every thread, so it reads as all projects.
+  const projectGroups = checked.length > 0 && checked.length < pickable.length ? checked : [];
   const scopedProjectKeys =
     projectGroups.length === 0
       ? null
@@ -141,7 +130,51 @@ export function resolveSidebarProjectScope(
             group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
           ),
         );
-  return { projectScopeKeys, projectGroups, scopedProjectKeys };
+  return {
+    projectScopeKeys: projectGroups.map((group) => group.projectKey),
+    projectGroups,
+    scopedProjectKeys,
+  };
+}
+
+/**
+ * The stored exclusions under each listed project's current key. Exclusions of projects not
+ * listed, such as an offline environment's, are kept so they return with their project.
+ */
+function normalizeSidebarProjectExclusions(input: SidebarProjectScopeInput) {
+  const resolve = sidebarProjectKeyResolver(input);
+  const excluded = new Set(input.excludedKeys.map((key) => resolve(key) ?? key));
+  const pickableKeys = pickableProjectGroups(input.groups).map((group) => group.projectKey);
+  // With every project excluded the menu shows all checked, so edits start from there.
+  if (pickableKeys.every((key) => excluded.has(key))) {
+    for (const key of pickableKeys) excluded.delete(key);
+  }
+  return { excluded, pickableKeys };
+}
+
+/** Excludes or includes `key`; the last included project stays included. */
+export function toggleSidebarProjectExclusion(
+  input: SidebarProjectScopeInput & { readonly key: string },
+): string[] {
+  const { excluded, pickableKeys } = normalizeSidebarProjectExclusions(input);
+  if (excluded.has(input.key)) {
+    excluded.delete(input.key);
+  } else if (pickableKeys.some((key) => key !== input.key && !excluded.has(key))) {
+    excluded.add(input.key);
+  } else {
+    return [...input.excludedKeys];
+  }
+  return [...excluded];
+}
+
+/** Excludes every listed project but `key`. */
+export function showOnlySidebarProject(
+  input: SidebarProjectScopeInput & { readonly key: string },
+): string[] {
+  const { excluded, pickableKeys } = normalizeSidebarProjectExclusions(input);
+  for (const key of pickableKeys) excluded.add(key);
+  excluded.delete(input.key);
+  return [...excluded];
 }
 
 export function buildPhysicalToLogicalProjectKeyMap(input: {
