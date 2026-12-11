@@ -7954,6 +7954,14 @@
   "5e26a7ec14a66804": ["Supprimer le fil « ", ["title"], " » ?"],
   "58be89b53188dea6": "Cela efface définitivement l’historique de conversation de ce fil.",
   "2713f967f437f01d": "Échec de la suppression du fil",
+  "c3577f3366304d4e": ["Tous les projets sauf ", ["projects"]],
+  "68a79c41255647c1": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " projet masqué"], "other": [["count"], " projets masqués"] }
+    ]
+  ],
   "2a75a0477e58f02c": ["Projets : ", ["projects"]],
   "985e9f1dac7c604e": "Rechercher des projets",
   "c5411f9b4e5753a8": "Rechercher des projets...",

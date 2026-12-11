@@ -5,7 +5,7 @@ import type {
   EnvironmentMachineKind,
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import { CheckIcon, FolderIcon, FolderPlusIcon, SettingsIcon } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -27,6 +27,7 @@ import { ProjectFavicon } from "../ProjectFavicon";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
 import { ADD_PROJECT_SCOPE_ITEM_VALUE, reduceSidebarProjectScopeMenuState } from "../Sidebar.logic";
 import { useVirtualizedCombobox, VirtualizedComboboxList } from "../VirtualizedComboboxList";
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
   Combobox,
@@ -72,8 +73,9 @@ export interface SidebarProjectScopeMenuProps {
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly environmentMachineById: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
   readonly keybindings: ResolvedKeybindingsConfig;
-  readonly onSetProjectScopeKeys: (keys: readonly string[]) => void;
-  readonly onToggleProjectScopeKey: (key: string) => void;
+  readonly onShowAllProjects: () => void;
+  readonly onShowOnlyProject: (key: string) => void;
+  readonly onToggleProject: (key: string) => void;
   readonly onOpenProjectSettings: (projectGroup: SidebarProjectSnapshot) => void;
   readonly onOpenAddProject: () => void;
 }
@@ -90,8 +92,9 @@ export function SidebarProjectScopeMenu({
   primaryEnvironmentId,
   environmentMachineById,
   keybindings,
-  onSetProjectScopeKeys,
-  onToggleProjectScopeKey,
+  onShowAllProjects,
+  onShowOnlyProject,
+  onToggleProject,
   onOpenProjectSettings,
   onOpenAddProject,
 }: SidebarProjectScopeMenuProps) {
@@ -122,18 +125,31 @@ export function SidebarProjectScopeMenu({
   // Pinning from a row keeps rows in place while the menu is open.
   const orderedKeys = useOrderWhileOpen(baseKeys, identityKey, hasPopupContent);
 
+  const showsAllProjects = projectScopeKeys.length === 0;
   const projectScopeKeySet: ReadonlySet<string> = hasPopupContent
     ? new Set(projectScopeKeys)
     : EMPTY_STRING_SET;
-
-  const selectedKey =
-    projectScopeKeys.length > 1
-      ? null
-      : (orderedKeys.find((key) => key === (projectScopeKeys[0] ?? ALL_PROJECTS_SCOPE_VALUE)) ??
-        ALL_PROJECTS_SCOPE_VALUE);
-
-  const initialSelectedIndex =
-    hasPopupContent && projectScopeKeys.length > 0 ? orderedKeys.indexOf(projectScopeKeys[0]!) : -1;
+  const triggerLabel = () => {
+    if (showsAllProjects) return gt`Projects`;
+    if (scopedProjectGroups.length <= 2) {
+      return gt`Projects: ${{
+        projects: scopedProjectGroups.map((project) => project.displayName).join(", "),
+      }}`;
+    }
+    // Few unchecked projects read better by name; many read as a count.
+    const count = scopeGroups.length - scopedProjectGroups.length;
+    if (count > 3) {
+      return gt`${plural(
+        { count },
+        { one: part`${{ count }} project hidden`, other: part`${{ count }} projects hidden` },
+      )}`;
+    }
+    const checkedKeys = new Set(projectScopeKeys);
+    const uncheckedNames = scopeGroups
+      .filter((project) => !checkedKeys.has(project.projectKey))
+      .map((project) => project.displayName);
+    return gt`All projects except ${{ projects: uncheckedNames.join(", ") }}`;
+  };
 
   const normalizedQuery = hasPopupContent ? menuState.query.trim().normalize("NFC") : "";
   const filteredKeys: readonly string[] =
@@ -172,19 +188,6 @@ export function SidebarProjectScopeMenu({
     onOpenProjectSettings(projectGroup);
   };
 
-  const commitKeySelection = (key: string) => {
-    if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
-      dispatchMenu({ type: "open-changed", open: false });
-      onOpenAddProject();
-      return;
-    }
-    if (key === ALL_PROJECTS_SCOPE_VALUE) {
-      onSetProjectScopeKeys([]);
-    } else {
-      onSetProjectScopeKeys([key]);
-    }
-  };
-
   const listExtraData = {
     projectScopeKeys,
     showProjectEnvironments,
@@ -217,41 +220,37 @@ export function SidebarProjectScopeMenu({
       onItemHighlighted={(key, eventDetails) => {
         combobox.onItemHighlighted(menuState.open, key, eventDetails);
       }}
-      value={selectedKey}
+      // Rows show their own checks; a value would make Base UI skip a press on the same row.
+      value={null}
       onValueChange={(key, eventDetails) => {
         if (suppressNextScopeChangeRef.current) {
           suppressNextScopeChangeRef.current = false;
           return;
         }
         if (!key) return;
-        if (
-          key !== ADD_PROJECT_SCOPE_ITEM_VALUE &&
-          key !== ALL_PROJECTS_SCOPE_VALUE &&
-          eventDetails.event instanceof MouseEvent &&
-          eventDetails.event.shiftKey
-        ) {
-          // Canceling skips Base UI's commit, which would freeze the search query, and its close.
-          eventDetails.cancel();
-          onToggleProjectScopeKey(key);
+        if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
+          dispatchMenu({ type: "open-changed", open: false });
+          onOpenAddProject();
           return;
         }
-        commitKeySelection(key);
+        // Canceling skips Base UI's commit, which would freeze the search query, and its close.
+        eventDetails.cancel();
+        if (key === ALL_PROJECTS_SCOPE_VALUE) {
+          onShowAllProjects();
+        } else if (eventDetails.event instanceof MouseEvent && eventDetails.event.shiftKey) {
+          onShowOnlyProject(key);
+        } else {
+          onToggleProject(key);
+        }
       }}
     >
-      <ComboboxTrigger
-        render={
-          <SidebarHeaderIconButton
-            label={
-              scopedProjectGroups.length > 0
-                ? gt`Projects: ${{
-                    projects: scopedProjectGroups.map((project) => project.displayName).join(", "),
-                  }}`
-                : gt`Projects`
-            }
-          />
-        }
-      >
-        {scopedProjectGroups.length > 1 ? (
+      <ComboboxTrigger render={<SidebarHeaderIconButton label={triggerLabel()} />}>
+        {scopedProjectGroups.length > 2 ? (
+          <span className="relative flex shrink-0">
+            <FolderIcon className="size-4" />
+            <span className="pointer-events-none absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-primary ring-2 ring-sidebar" />
+          </span>
+        ) : scopedProjectGroups.length > 1 ? (
           <span className="flex shrink-0">
             {scopedProjectGroups.slice(0, 2).map((project, index) => (
               <span
@@ -316,7 +315,7 @@ export function SidebarProjectScopeMenu({
             if (event.shiftKey && event.key === "Enter") {
               if (!project) return;
               event.preventDefault();
-              onToggleProjectScopeKey(project.projectKey);
+              onShowOnlyProject(project.projectKey);
               return;
             }
             if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
@@ -338,7 +337,6 @@ export function SidebarProjectScopeMenu({
           items={filteredKeys}
           controller={combobox}
           extraData={listExtraData}
-          initialSelectedIndex={initialSelectedIndex}
           searchQuery={menuState.query}
           aria-multiselectable
           renderItem={(key, index) => {
@@ -361,9 +359,7 @@ export function SidebarProjectScopeMenu({
               );
             }
             const project = projectGroupByScopeKey.get(key) ?? null;
-            const isSelected = project
-              ? projectScopeKeySet.has(key)
-              : projectScopeKeys.length === 0;
+            const isSelected = showsAllProjects || projectScopeKeySet.has(key);
             return (
               <ComboboxItem
                 key={key}
@@ -384,7 +380,7 @@ export function SidebarProjectScopeMenu({
                     <ProjectFavicon
                       project={project}
                       fallbackProjects={groupIconFallbacks(project.memberProjects, project)}
-                      className="size-4 shrink-0"
+                      className={cn("size-4 shrink-0", !isSelected && "opacity-40")}
                       defer
                     />
                   ) : (
@@ -392,7 +388,7 @@ export function SidebarProjectScopeMenu({
                   )}
                 </ProjectScopeRowIcon>
                 <span
-                  className="min-w-0 truncate text-sm"
+                  className={cn("min-w-0 truncate text-sm", !isSelected && "text-muted-foreground")}
                   dir={project ? textDirection(label) : undefined}
                 >
                   {label}

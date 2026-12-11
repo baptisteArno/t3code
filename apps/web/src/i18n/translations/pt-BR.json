@@ -7907,6 +7907,14 @@
   "5e26a7ec14a66804": ["Excluir a thread \"", ["title"], "\"?"],
   "58be89b53188dea6": "Isso apaga permanentemente o histórico de conversa desta thread.",
   "2713f967f437f01d": "Falha ao excluir a thread",
+  "c3577f3366304d4e": ["Todos os projetos exceto ", ["projects"]],
+  "68a79c41255647c1": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " projeto oculto"], "other": [["count"], " projetos ocultos"] }
+    ]
+  ],
   "2a75a0477e58f02c": ["Projetos: ", ["projects"]],
   "985e9f1dac7c604e": "Pesquisar projetos",
   "c5411f9b4e5753a8": "Pesquisar projetos...",

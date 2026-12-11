@@ -314,9 +314,11 @@ describe("sidebar render isolation", () => {
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarProjectSortOrder: "manual" });
 
-    const previousScopeKeys = useUiStateStore.getState().sidebarProjectScopeKeys;
-    useUiStateStore.getState().setSidebarProjectScopeKeys([]);
-    stack.defer(() => useUiStateStore.getState().setSidebarProjectScopeKeys(previousScopeKeys));
+    const previousExcludedKeys = useUiStateStore.getState().sidebarProjectExcludedKeys;
+    useUiStateStore.getState().setSidebarProjectExcludedKeys([]);
+    stack.defer(() =>
+      useUiStateStore.getState().setSidebarProjectExcludedKeys(previousExcludedKeys),
+    );
 
     const projects = Array.from({ length: 120 }, (_, index) =>
       project(`project-${String(index).padStart(3, "0")}`),
@@ -391,7 +393,8 @@ describe("sidebar render isolation", () => {
     // Highlight an early option via keyboard before manually scrolling far away;
     // aria-activedescendant must keep resolving to that same mounted option.
     const searchInputEl = searchInput.element() as HTMLInputElement;
-    await userEvent.keyboard("{ArrowDown}");
+    // Add project, All projects, then the first project.
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
     let activeIdBeforeScroll = "";
     await vi.waitFor(() => {
       const activeId = searchInputEl.getAttribute("aria-activedescendant");
@@ -432,37 +435,28 @@ describe("sidebar render isolation", () => {
       ),
     ).toBe(false);
 
-    // Search stays isolated from thread rows, commits via Enter, and deep reopen skips row 0..5.
+    // Search stays isolated from thread rows; Enter unchecks a project and keeps the menu open.
     const beforeSearch = rowRenders();
     await userEvent.type(searchInput, "project-095");
     await expect.element(page.getByText("project-095")).toBeVisible();
     expect(rowRenders() - beforeSearch, "searching projects re-rendered thread rows").toBe(0);
     await userEvent.keyboard("{Enter}");
-    await expect.element(searchInput).not.toBeInTheDocument();
-    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([
-      "local:/projects/project-095",
-    ]);
-
-    vi.mocked(projectFaviconUrlAtom).mockClear();
-    await userEvent.click(screen.getByRole("combobox", { name: "Projects: project-095" }));
-    const reopenedSearch = page.getByPlaceholder("Search projects...");
-    await expect.element(page.getByText("project-095")).toBeVisible();
-    await vi.waitFor(() => expect(requestedMenuProjectCwds().size).toBeGreaterThan(0));
-    expect(requestedMenuProjectCwds().has("/projects/project-002")).toBe(false);
-
-    await userEvent.type(reopenedSearch, "project-001");
-    await expect.element(page.getByText("project-001")).toBeVisible();
-    await userEvent.clear(reopenedSearch);
-    await expect.element(page.getByText("project-095")).toBeVisible();
-
-    await userEvent.keyboard("{ArrowDown}{Shift>}{Enter}{/Shift}");
     await vi.waitFor(() =>
-      expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([
+      expect(useUiStateStore.getState().sidebarProjectExcludedKeys).toEqual([
         "local:/projects/project-095",
-        "local:/projects/project-096",
       ]),
     );
-    await expect.element(reopenedSearch).toBeVisible();
+    await expect.element(searchInput).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(useUiStateStore.getState().sidebarProjectExcludedKeys).toEqual([]),
+    );
+
+    // Shift+Enter keeps only the highlighted project.
+    await userEvent.keyboard("{Shift>}{Enter}{/Shift}{Escape}");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Projects: project-095" }))
+      .toBeInTheDocument();
   });
 
   it("only re-renders affected thread rows when switching threads", async () => {

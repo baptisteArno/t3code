@@ -3,6 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
+  resolveSidebarProjectScope,
+  showOnlySidebarProject,
+  toggleSidebarProjectExclusion,
 } from "./sidebarProjectGrouping";
 import type { Project } from "./types";
 
@@ -169,5 +172,42 @@ describe("environment grouping", () => {
       environmentId: primaryEnvironmentId,
       id: fallbackPrimary.id,
     });
+  });
+});
+
+describe("sidebar project scope", () => {
+  it("scopes the sidebar to every project not excluded", () => {
+    const groups = buildSidebarProjectSnapshots({
+      projects: ["one", "two", "three"].map((name) =>
+        makeProject({ id: ProjectId.make(name), title: name, workspaceRoot: `/repo/${name}` }),
+      ),
+      settings: defaultGroupingSettings,
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: () => null,
+    });
+    const [one, two, three] = groups.map((group) => group.projectKey) as [string, string, string];
+    const offline = "env-offline:/repo/elsewhere";
+    const update = (excludedKeys: string[], key: string) => ({
+      groups,
+      excludedKeys,
+      settings: defaultGroupingSettings,
+      key,
+    });
+    const scope = (excludedKeys: string[]) =>
+      resolveSidebarProjectScope({ groups, excludedKeys, settings: defaultGroupingSettings });
+
+    expect(scope([offline]).scopedProjectKeys).toBeNull();
+    const withoutOne = toggleSidebarProjectExclusion(update([offline], one));
+    expect(withoutOne).toEqual([offline, one]);
+    expect(scope(withoutOne).projectScopeKeys).toEqual([two, three]);
+    expect(toggleSidebarProjectExclusion(update(withoutOne, one))).toEqual([offline]);
+
+    const onlyTwo = showOnlySidebarProject(update([], two));
+    expect(scope(onlyTwo).projectScopeKeys).toEqual([two]);
+    // The last included project stays included.
+    expect(toggleSidebarProjectExclusion(update(onlyTwo, two))).toEqual(onlyTwo);
+    // Excluding every project reads as all, and excluding one starts from there.
+    expect(scope([one, two, three]).scopedProjectKeys).toBeNull();
+    expect(toggleSidebarProjectExclusion(update([one, two, three], one))).toEqual([one]);
   });
 });
