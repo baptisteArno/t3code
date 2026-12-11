@@ -1540,6 +1540,7 @@ function ThreadRouteContent(
               onOpenFilesInspector={handleOpenFilesInspector}
               hasSubagents={hasSubagents}
               onOpenAgentsInspector={handleOpenAgentsInspector}
+              thread={selectedThread}
               onReturnToThread={props.onReturnToThread}
             />
           )
