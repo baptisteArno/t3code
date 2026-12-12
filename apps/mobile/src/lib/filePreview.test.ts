@@ -193,6 +193,7 @@ vi.mock("../state/server", async () => {
   const noConfig = Atom.make(null);
   return { serverEnvironment: { configValueAtom: () => noConfig } };
 });
+vi.mock("../state/review", () => ({ reviewEnvironment: {} }));
 vi.mock("../state/session", () => ({
   readEnvironmentScope: () => true,
   usePreparedConnection: () => ({ _tag: "Some", value: { httpBaseUrl: "https://example.com" } }),
