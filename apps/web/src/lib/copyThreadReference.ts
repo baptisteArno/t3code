@@ -271,12 +271,9 @@ export function resolveActiveReferenceCopyTarget(
       }
       case "diff": {
         const selection = input.diffSelection;
-        if (
-          selection?.kind === "turn" &&
-          selection.filePath &&
-          selection.filePath.trim().length > 0
-        ) {
-          return filePathCopyTarget(selection.filePath, input.workspaceRoot, resolve);
+        const turnFilePath = selection?.kind === "turn" ? selection.reveal?.path : undefined;
+        if (turnFilePath && turnFilePath.trim().length > 0) {
+          return filePathCopyTarget(turnFilePath, input.workspaceRoot, resolve);
         }
         if (selection?.kind === "commit" && selection.sha.trim().length > 0) {
           return {
