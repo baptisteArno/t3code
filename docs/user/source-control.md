@@ -37,6 +37,7 @@ Install Git and authenticate on the machine running your T3 Code server (for rem
 A turn's diff shows only that turn's own edits, commits, and conflict fixes—excluding unrelated files brought in by a pull, merge, or rebase. Use the branch comparison to view everything changed against your base branch.
 
 - **Commits view** (web/desktop): Switch the Diff pane source picker to **Commits** to inspect the latest 100 local commits one by one.
+- **Files an agent mentions**: On web and desktop, clicking a changed file opens its diff. A link to a specific line highlights it in the branch diff. If the file or line is outside the diff, the link opens the file preview at the requested location. Right-click → **Preview file** always opens the whole file. On mobile, tapping it opens Review on **Changes** at that file; on iOS, touch and hold → **Open in file viewer**.
 - **Commit links**: Links to local commits open in the Diff pane (follows **Settings → Diffs → Open pull requests in T3 Code**; `Cmd/Ctrl+Click` opens in browser).
 - **Multi-repo projects**: Use the repository picker in the Diff pane and expand per-repo rows in thread details. See [Projects with several repositories](./multi-repo-projects.md).
 

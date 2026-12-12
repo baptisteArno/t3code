@@ -60,6 +60,8 @@ import {
   useDiffPanelSessionStore,
   useDiffPanelStore,
 } from "../diffPanelStore";
+import { useRightPanelStore } from "../rightPanelStore";
+import { isLineInFileDiff } from "./pullRequest/pullRequestDiff.logic";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
@@ -455,15 +457,16 @@ export default function DiffPanel({
   const rememberedBaseRef = useDiffPanelStore((state) =>
     selectThreadBranchBaseRef(state, panelThreadRef),
   );
+  const storedReveal = storedDiffSelection.reveal ? { reveal: storedDiffSelection.reveal } : {};
   const diffSelection: DiffPanelSelection =
     latestTurn !== undefined &&
     (storedDiffSelection.kind === "latest-turn" ||
       (turnDiffsOnly &&
         storedDiffSelection.kind !== "turn" &&
         storedDiffSelection.kind !== "tool-call"))
-      ? { kind: "turn", turnId: latestTurn.runId, filePath: null, revealRequestId: 0 }
+      ? { kind: "turn", turnId: latestTurn.runId, ...storedReveal }
       : storedDiffSelection.kind === "latest-turn"
-        ? { kind: "branch", baseRef: rememberedBaseRef }
+        ? { kind: "branch", baseRef: rememberedBaseRef, ...storedReveal }
         : storedDiffSelection;
   const toolCallSelection = diffSelection.kind === "tool-call" ? diffSelection : null;
   // Turn and git diffs name files from the repository root; a tool call's diff names them as
@@ -542,9 +545,9 @@ export default function DiffPanel({
     diffSelection.kind === "branch" || diffSelection.kind === "commit"
       ? diffSelection.baseRef
       : null;
-  const selectedFilePath = diffSelection.kind === "turn" ? (diffSelection.filePath ?? null) : null;
-  const selectedFileRevealRequestId =
-    diffSelection.kind === "turn" ? diffSelection.revealRequestId : 0;
+  const fileReveal = diffSelection.reveal ?? null;
+  const selectedFilePath = fileReveal?.path ?? null;
+  const selectedFileRevealRequestId = fileReveal?.requestId ?? 0;
   const selectedTurn =
     selectedRunId === null
       ? undefined
@@ -1065,7 +1068,9 @@ export default function DiffPanel({
     !isRefreshingDiff && remainingFileCount === 0,
     remainingFileCount > 0 ? loadNextFiles : null,
   );
+  const codeViewRef = useRef<AnnotatableCodeViewHandle | null>(null);
   const attachCodeView = useStableCallback((handle: AnnotatableCodeViewHandle | null) => {
+    codeViewRef.current = handle;
     codeViewScroll.attach(handle);
     codeViewReveal.attach(handle);
   });
@@ -1073,38 +1078,74 @@ export default function DiffPanel({
     codeViewScroll.flush();
     codeViewReveal.flush();
   });
-  const revealDiffFile = (filePath: string) => {
-    const index = renderableFileEntries.findIndex(
-      (candidate) => resolveFileDiffPath(candidate.fileDiff) === filePath,
-    );
-    const file = renderableFileEntries[index];
-    if (!file) return false;
+  // A loading, failed, or truncated diff cannot prove a file is absent.
+  const isRevealFileListComplete =
+    !isLoadingSelectedPatch &&
+    !selectedPatchError &&
+    !(isGitSelection && preview?.incomplete) &&
+    (lazySource !== null ||
+      (hasResolvedPatch && !isSelectedPatchTruncated && renderablePatch?.kind !== "raw") ||
+      (toolCallItem !== undefined && toolCallPreview?.patch === undefined));
+
+  // A chat link names a path relative to the thread's cwd; the diff and its tree name it from the repository root.
+  const revealDiffFile = (filePath: string, fromWorkspace = false, line?: number) => {
+    const file = renderableFileEntries.find((candidate) => {
+      const diffPath = resolveFileDiffPath(candidate.fileDiff);
+      return fromWorkspace
+        ? resolveDiffPathForWorkspace({
+            filePath: diffPath,
+            workspaceRoot: activeCwd,
+            repositoryRoot: activeRepositoryRoot,
+          }) === filePath
+        : diffPath === filePath;
+    });
+    if (!file) {
+      const unavailable =
+        selectedPatchError || renderablePatch?.kind === "raw" || isSelectedPatchTruncated;
+      if (isRevealFileListComplete || (line !== undefined && unavailable)) return null;
+      return;
+    }
+    const diffPath = resolveFileDiffPath(file.fileDiff);
+    if (lazySource) requestFile(diffPath);
+    if (line !== undefined) {
+      if (!workerPoolReady) return;
+      if (file.fileDiff.cacheKey?.endsWith(":pending") && !fileStates.get(diffPath)?.error) return;
+      if (!isLineInFileDiff(file.fileDiff, "right", line)) return null;
+    }
     codeViewScroll.discard();
     updateCollapsedDiffFiles((current) => {
       const next = new Set(current);
       next.delete(file.fileKey);
       return next;
     });
-    if (lazySource) requestFile(filePath);
-    codeViewReveal.request(file.fileKey);
-    return true;
+    const range =
+      line === undefined ? undefined : { start: line, end: line, side: "additions" as const };
+    if (range) codeViewRef.current?.setSelectedLines({ id: file.fileKey, range });
+    codeViewReveal.request(file.fileKey, range);
+    return diffPath;
   };
-
   // A file another view asked to reveal (a chat diff link): retried as the diff loads until it
   // holds the file, then not again until a new request, so it does not undo what the user did since.
   const externalRevealRef = useRef<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveals an externally requested file in the diff viewer, retrying as the diff DOM loads
   useEffect(() => {
-    if (!selectedFilePath) {
+    if (!fileReveal) {
       externalRevealRef.current = null;
       return;
     }
-    const key = JSON.stringify([collapseScopeKey, selectedFilePath, selectedFileRevealRequestId]);
-    if (externalRevealRef.current === key) return;
-    if (revealDiffFile(selectedFilePath)) {
-      externalRevealRef.current = key;
+    const { path, line, fallback, requestId } = fileReveal;
+    if (line !== undefined && !visible) return;
+    const key = (target: string) => JSON.stringify([collapseScopeKey, target, requestId]);
+    if (externalRevealRef.current === key(path)) return;
+    const foundPath = revealDiffFile(path, fallback, line);
+    if (foundPath === undefined) return;
+    if (foundPath !== null) externalRevealRef.current = key(foundPath);
+    if (!threadRef || !fallback) return;
+    useDiffPanelStore.getState().settleFileReveal(threadRef, requestId, foundPath);
+    if (foundPath === null && line !== undefined) {
+      useRightPanelStore.getState().openFile(threadRef, path, line);
     }
-  }, [collapseScopeKey, selectedFilePath, selectedFileRevealRequestId, revealDiffFile]);
+  }, [collapseScopeKey, fileReveal, revealDiffFile, threadRef, visible, externalRevealRef]);
 
   // A tracked repository's file is named from the thread's folder; on disk it belongs to the
   // repository's own folder, which may sit outside the thread's.
