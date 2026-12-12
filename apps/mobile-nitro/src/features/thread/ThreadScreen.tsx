@@ -2080,7 +2080,6 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         sourceId: jumpId,
         feed,
         presented,
-        latestRun,
         display: { toolCallVisibility, foldBackgroundUpdates, hasSubagents },
       });
       if (step._tag === "show") {

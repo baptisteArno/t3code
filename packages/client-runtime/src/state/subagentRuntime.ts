@@ -1,6 +1,5 @@
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
-import type { NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   type OrchestrationV2AppThread,
@@ -150,41 +149,6 @@ export function countSubagentTurnItems(
     count += workflowAgents?.get(item.subagentId)?.[scope] ?? 1;
   }
   return count;
-}
-
-/** A child can finish after another prompt. Only join a wake to a known launching turn. */
-export function createSubagentWakeMatcher() {
-  const tasks = new Map<NodeId, RunId>();
-  const threads = new Map<ThreadId, RunId>();
-  return {
-    record(item: OrchestrationV2TurnItem, runId: RunId) {
-      if (item.type !== "subagent") return;
-      tasks.set(item.subagentId, runId);
-      if (item.childThreadId != null) threads.set(item.childThreadId, runId);
-    },
-    matches(item: OrchestrationV2TurnItem | undefined, runId: RunId) {
-      if (
-        item?.type !== "notification" ||
-        item.outcome === "updated" ||
-        item.outcome === "unknown"
-      ) {
-        return false;
-      }
-      const { source } = item;
-      if (source.kind === "delegated_task") {
-        return source.taskIds.length > 0 && source.taskIds.every((id) => tasks.get(id) === runId);
-      }
-      return (
-        source.kind === "subagent" &&
-        (item.sourceRunId ?? (source.childThreadId && threads.get(source.childThreadId))) === runId
-      );
-    },
-  };
-}
-
-/** A pull request or monitor update. It names no launching turn, so it continues the one above. */
-export function isMonitorWake(item: OrchestrationV2TurnItem | undefined): boolean {
-  return item?.type === "notification" && item.source.kind === "monitor";
 }
 
 export function waitingOnSubagentsLabel(count: number, resolve: M = mSource): string {

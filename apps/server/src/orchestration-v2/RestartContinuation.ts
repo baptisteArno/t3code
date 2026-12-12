@@ -335,6 +335,7 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
           ? undefined
           : {
               source: { kind: "system" },
+              sourceRunId: input.sourceRunId,
               outcome: "updated",
               summary:
                 input.cause === "provider_exit"

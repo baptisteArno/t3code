@@ -24,6 +24,7 @@ import { mergeOlderHistoryIntoProjection } from "../state/threadHistoryMerge.ts"
 import { summarizeToolGroup } from "./presentation.ts";
 import { threadMessageJumpStep } from "../threadMessageJump.ts";
 import { getQuestionAnswerHistory } from "./userInput.ts";
+import { deriveRunSpans } from "../state/threadExecution.ts";
 import * as DateTime from "effect/DateTime";
 import { mSource } from "gt-i18n";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -190,7 +191,6 @@ it("finds a cited HTML preview by its tool item id", () => {
       sourceId,
       feed,
       presented: deriveThreadFeedPresentation(feed, null, new Set()),
-      latestRun: null,
       display: { toolCallVisibility: "showAll" },
     });
   expect(step(item.id)).toMatchObject({ _tag: "show", entry: { itemId: item.id } });
@@ -211,7 +211,6 @@ it("finds a cited HTML preview by its tool item id", () => {
       sourceId: "early",
       feed: longFeed,
       presented: deriveThreadFeedPresentation(longFeed, null, new Set()),
-      latestRun: null,
       display: { toolCallVisibility: "showAll" },
     }),
   ).toMatchObject({ _tag: "unfold", fold: { runId } });
@@ -472,8 +471,15 @@ it("folds settled subagent wakes into the response that launched them", () => {
   const settled = rowIds("completed");
   expect(settled.filter((id) => id.startsWith("run-fold:"))).toEqual(["run-fold:run-1"]);
   expect(settled.some((id) => id.includes("final"))).toBe(true);
-  expect(settled.some((id) => id.includes("command-notice"))).toBe(true);
-  for (const hidden of ["launched", "ack-a", "item-command", "wake-a", "wake-b"]) {
+  // A command finishing inside a wake belongs to the response's own work, so it folds too.
+  for (const hidden of [
+    "launched",
+    "ack-a",
+    "item-command",
+    "wake-a",
+    "command-notice",
+    "wake-b",
+  ]) {
     expect(settled.some((id) => id.includes(hidden))).toBe(false);
   }
   expect(
@@ -486,11 +492,11 @@ it("folds settled subagent wakes into the response that launched them", () => {
   for (const shown of ["launched", "ack-a", "wake-a", "wake-b", "final"]) {
     expect(expanded.some((id) => id.includes(shown))).toBe(true);
   }
-  // The wake still answering keeps its own rows until it settles.
+  // The wake still answering keeps its own rows until it settles; only its answer stays in view.
   const running = rowIds("running");
   expect(running.some((id) => id.includes("wake-b"))).toBe(true);
   expect(running.some((id) => id.includes("launched"))).toBe(false);
-  expect(running.some((id) => id.includes("ack-a"))).toBe(true);
+  expect(running.some((id) => id.includes("ack-a"))).toBe(false);
 
   const separated = feedFor([
     inRun("other", {
@@ -509,7 +515,16 @@ it("folds settled subagent wakes into the response that launched them", () => {
     inRun("watch", {
       ...base("watch-notice", at(12), 8),
       type: "notification",
-      source: { kind: "monitor" },
+      source: {
+        kind: "monitor",
+        pullRequest: {
+          host: "github.com",
+          repository: "owner/repo",
+          number: 1,
+          watchStartedAt: at(1),
+          headSha: null,
+        },
+      },
       outcome: "updated",
       summary: "#1: new comments",
     }),
@@ -594,11 +609,6 @@ it("keeps a long answer visible when a delegated task wakes the run after it", (
     },
     new Set(),
   ).map((entry) => entry.id);
-  expect(ids.filter((id) => id.startsWith("run-fold:"))).toEqual([
-    "run-fold:run-1",
-    "run-fold:wake",
-  ]);
-  expect(ids[ids.indexOf("run-fold:wake") - 1]).toContain("review-done");
   expect(ids.some((id) => id.includes("summary"))).toBe(true);
   expect(ids.some((id) => id.includes("status"))).toBe(true);
   expect(ids.some((id) => id.includes("read-logs"))).toBe(false);
@@ -883,6 +893,46 @@ describe("buildThreadFeed", () => {
       (entry) => entry.type === "run-fold",
     );
     expect(fold).toMatchObject({ label: "Worked for 1s", createdAt: "2026-06-20T00:00:02.000Z" });
+  });
+
+  it.each([
+    { responseMode: undefined, label: "Worked for 32m · waited 2h 6m" },
+    // The turn went on without this answer, so it worked the whole time.
+    { responseMode: "message" as const, label: "Worked for 2h 38m 0s" },
+  ])("counts the time a question waited apart: $label", ({ responseMode, label }) => {
+    const at = (time: string) => DateTime.makeUnsafe(`2026-06-20T${time}:00.000Z`);
+    const requestId = RuntimeRequestId.make("question");
+    const question: OrchestrationV2TurnItem = {
+      ...base("question", "2026-06-20T14:46:00.000Z", 2),
+      completedAt: at("16:52"),
+      updatedAt: at("16:52"),
+      type: "user_input_request",
+      requestId,
+      questions: [],
+      questionAnswer: { requestId, answers: { name: "Mine" }, attachmentsByQuestionId: {} },
+      ...(responseMode === undefined ? {} : { responseMode }),
+    };
+    const feed = buildThreadFeed([
+      projected(userMessage("2026-06-20T14:19:00.000Z"), 0),
+      projected(command(), 1),
+      projected(question, 2),
+      projected(assistantMessage("2026-06-20T16:57:00.000Z"), 3),
+    ]);
+    const runSpans = deriveRunSpans(
+      [{ id: runId, startedAt: at("14:19"), completedAt: at("16:57") }],
+      null,
+    );
+    const rows = deriveThreadFeedPresentation(
+      feed,
+      null,
+      new Set(),
+      new Set(),
+      null,
+      false,
+      undefined,
+      { toolCallVisibility: "showAll", revealedMessageId: null, runSpans },
+    );
+    expect(rows.find((entry) => entry.type === "run-fold")).toMatchObject({ label });
   });
 
   it("keeps async answers in question history instead of user bubbles", () => {
@@ -1402,6 +1452,73 @@ describe("buildThreadFeed", () => {
     expect(
       messageFoldRunId(buildThreadFeed([projected(userMessage(), 0)]), "message-user", []),
     ).toBe(null);
+
+    // A delegate reporting back starts a wake run that carries the prompt's response on: the
+    // message the first run ended on while it waited folds with the rest once the wake ends.
+    const wakeRunId = RunId.make("run-wake");
+    const wakeItems = [
+      projected(userMessage(), 0),
+      projected(command(), 1),
+      projected(middle, 2),
+      projected(
+        {
+          ...base("item-wake", "2026-06-20T00:00:04.000Z", 3),
+          runId: wakeRunId,
+          type: "notification",
+          source: { kind: "delegated_task", taskIds: [] },
+          outcome: "completed",
+          summary: "Review finished",
+        },
+        3,
+      ),
+    ];
+    const waking = deriveThreadFeedPresentation(
+      buildThreadFeed(wakeItems),
+      {
+        runId: wakeRunId,
+        status: "running",
+        startedAt: "2026-06-20T00:00:04.000Z",
+        completedAt: null,
+      },
+      new Set(),
+      new Set(),
+      "2026-06-20T00:00:04.000Z",
+    );
+    expect(waking.map((entry) => entry.id)).toEqual([
+      "message-user",
+      `run-fold:${runId}`,
+      "message-middle",
+      `run-fold:${wakeRunId}`,
+      "local:thread-1:item-wake",
+      "live-activity-row",
+    ]);
+    const wakeFeed = buildThreadFeed([
+      ...wakeItems,
+      projected({ ...assistantMessage("2026-06-20T00:00:05.000Z"), runId: wakeRunId }, 4),
+    ]);
+    const wakeRows = deriveThreadFeedPresentation(wakeFeed, null, new Set());
+    expect(wakeRows.map((entry) => entry.id)).toEqual([
+      "message-user",
+      `run-fold:${runId}`,
+      "message-assistant",
+    ]);
+    // With no run timestamps, count the visible 1.5s before the gap and 1s after it.
+    expect(wakeRows[1]).toMatchObject({ label: "Worked for 2s" });
+    expect(messageFoldRunId(wakeFeed, "message-middle", wakeRows)).toBe(runId);
+    // The second between the first run and its wake was spent waiting.
+    const span = (id: RunId, from: number, to: number) => ({
+      id,
+      startedAt: DateTime.makeUnsafe(`2026-06-20T00:00:0${from}.000Z`),
+      completedAt: DateTime.makeUnsafe(`2026-06-20T00:00:0${to}.000Z`),
+    });
+    const runSpans = deriveRunSpans([span(runId, 1, 3), span(wakeRunId, 4, 5)], null);
+    expect(
+      deriveThreadFeedPresentation(wakeFeed, null, new Set(), new Set(), null, false, undefined, {
+        toolCallVisibility: "showAll",
+        revealedMessageId: null,
+        runSpans,
+      })[1],
+    ).toMatchObject({ label: "Worked for 3s · waited 1s" });
   });
 
   it("folds progress messages while keeping the final assistant answer visible", () => {

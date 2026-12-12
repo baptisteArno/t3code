@@ -2597,10 +2597,15 @@ it.effect.each([
       let note: string | undefined;
       if (continues) {
         yield* worker.runOnce();
-        const { messages } = yield* orchestrator.getThreadProjection(threadId);
+        const { messages, turnItems } = yield* orchestrator.getThreadProjection(threadId);
         note = messages.find(
           (message) => message.id === `message:restart-continuation:${continuation.id}`,
         )?.text;
+        // Clients fold the resumed run into the response it cut by this id.
+        assert.include(
+          turnItems.findLast((item) => item.type === "notification"),
+          { sourceRunId: continuation.id },
+        );
       } else {
         const steps = makeStepRetention(yield* SqlClient.SqlClient);
         const deleted = yield* steps.deleteIdleSteps(
