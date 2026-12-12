@@ -214,7 +214,7 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScopeDenied } from "../../state/session";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
-import type { RunStopPresentation } from "@t3tools/client-runtime/state/thread-execution";
+import type { RunSpans, RunStopPresentation } from "@t3tools/client-runtime/state/thread-execution";
 import {
   buildThreadFeed,
   createThreadFeedCache,
@@ -315,6 +315,7 @@ export interface ThreadDetailScreenProps {
   readonly onDismissFeedback: (id: MessageId) => void;
   readonly selectedThreadFeed?: ReadonlyArray<ThreadFeedEntry>;
   readonly pendingCreationMessage?: QueuedThreadMessage | null;
+  readonly selectedThreadRunSpans?: RunSpans;
   readonly pendingHandoff?: HandoffEndpoints | null;
   readonly activityRun: ThreadFeedLatestRun | null;
   readonly activeWorkStartedAt: string | null;
@@ -1884,6 +1885,9 @@ function ThreadDetailBody(
   };
 
   const feedProps = {
+    ...(props.selectedThreadRunSpans === undefined
+      ? {}
+      : { runSpans: props.selectedThreadRunSpans }),
     toolCallVisibility,
     windowsHost: props.serverConfig?.environment.platform.os === "windows",
     environmentId: props.environmentId,

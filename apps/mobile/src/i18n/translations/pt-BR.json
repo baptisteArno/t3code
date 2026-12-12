@@ -8257,5 +8257,6 @@
   "a994d4e4accede16": "Excluído",
   "93cf7fee57331f1c": "Voltar aos arquivos",
   "523d2191e2413dec": "Depois de deslizar para baixo no botão de enviar, responder a uma solicitação de aprovação, segredo ou conexão ou concluir ou adiar a thread aberta, abre a primeira thread da caixa de entrada. Com a caixa de entrada vazia, inicia uma nova thread. Um toque em enviar mantém você na thread.",
-  "1cb25be99bf1762f": "Enviar e ir para a próxima thread"
+  "1cb25be99bf1762f": "Enviar e ir para a próxima thread",
+  "ad21fe61f8994151": ["esperou ", ["duration"]]
 }

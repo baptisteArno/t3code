@@ -8922,5 +8922,6 @@
   "a994d4e4accede16": "Deleted",
   "93cf7fee57331f1c": "Back to files",
   "523d2191e2413dec": "Po przesunięciu palcem w dół na przycisku wysyłania, odpowiedzi na prośbę o zatwierdzenie, sekret lub połączenie albo zamknięciu lub odłożeniu otwartego wątku otwórz pierwszy wątek w skrzynce. Jeśli jest pusta, rozpocznij nowy wątek. Stuknięcie przycisku wysyłania pozostawia bieżący wątek otwarty.",
-  "1cb25be99bf1762f": "Wyślij i przejdź do następnego wątku"
+  "1cb25be99bf1762f": "Wyślij i przejdź do następnego wątku",
+  "ad21fe61f8994151": ["waited ", ["duration"]]
 }

@@ -13418,5 +13418,6 @@
   "bc343dee852a15e5": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, braucht dich jetzt, wie einer, der auf deine Antwort oder Freigabe wartet. „Älteste zuerst“ hebt ihn nach oben; „Nur wenn ein Thread dich braucht“ benachrichtigt. 0 schaltet das ab.",
   "9b4f4c60756ba95f": "Benachrichtigung Filter leise Schnellantwort Eingabe Freigabe braucht dich jetzt stumm",
   "979ddb0cd28f7aec": ["Nur bei einem Thread benachrichtigen, der auf deine Antwort, Freigabe oder deinen Plan wartet, oder der innerhalb von ", ["minutes"], " Min. nach deiner Nachricht geantwortet hat (Schnellantwort-Fenster). Längere Läufe, Fehler und Gastanfragen bleiben stumm."],
-  "f238d91a88839ac7": "„Nur wenn ein Thread dich braucht“ auf Standard zurücksetzen"
+  "f238d91a88839ac7": "„Nur wenn ein Thread dich braucht“ auf Standard zurücksetzen",
+  "ad21fe61f8994151": [["duration"], " gewartet"]
 }

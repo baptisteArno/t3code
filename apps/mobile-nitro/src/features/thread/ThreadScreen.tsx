@@ -1902,7 +1902,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       setOpenAnchorKey(lastUserMessage.key);
     }
     if (jumpId !== null) {
-      const step = threadMessageJumpStep({ sourceId: jumpId, feed, presented, latestRun });
+      const step = threadMessageJumpStep({ sourceId: jumpId, feed, presented });
       if (step._tag === "show") {
         const { id: key } = step.entry;
         setOpenAnchorKey(null);

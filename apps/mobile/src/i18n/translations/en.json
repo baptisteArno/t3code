@@ -7801,5 +7801,6 @@
   "a994d4e4accede16": "Deleted",
   "93cf7fee57331f1c": "Back to files",
   "523d2191e2413dec": "After you swipe down on the send button, respond to an approval, secret, or link request, or settle or snooze the open thread, open the top thread of the inbox. With an empty inbox, start a new thread. A tap on send keeps you on the thread.",
-  "1cb25be99bf1762f": "Send and go to next thread"
+  "1cb25be99bf1762f": "Send and go to next thread",
+  "ad21fe61f8994151": ["waited ", ["duration"]]
 }

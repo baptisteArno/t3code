@@ -13974,5 +13974,6 @@
   "bc343dee852a15e5": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. Oldest first lifts it; Only when a thread needs you alerts. 0 turns this off.",
   "9b4f4c60756ba95f": "notification filter quiet quick reply input approval needs you now silent",
   "979ddb0cd28f7aec": ["Alert only for a thread waiting on your answer, approval or plan, or one that answered within ", ["minutes"], " min of your message (Quick reply window). Longer runs, failures and guest requests stay silent."],
-  "f238d91a88839ac7": "Reset only when a thread needs you to default"
+  "f238d91a88839ac7": "Reset only when a thread needs you to default",
+  "ad21fe61f8994151": ["waited ", ["duration"]]
 }

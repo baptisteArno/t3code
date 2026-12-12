@@ -12900,5 +12900,6 @@
   "bc343dee852a15e5": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. ”Äldst först” lyfter den; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det.",
   "9b4f4c60756ba95f": "avisering filter tyst snabbsvar inmatning godkännande behöver dig nu",
   "979ddb0cd28f7aec": ["Avisera bara för en tråd som väntar på ditt svar, godkännande eller din plan, eller som svarade inom ", ["minutes"], " min efter ditt meddelande (snabbsvarsfönster). Längre körningar, fel och gästförfrågningar förblir tysta."],
-  "f238d91a88839ac7": "Återställ ”Bara när en tråd behöver dig” till standard"
+  "f238d91a88839ac7": "Återställ ”Bara när en tråd behöver dig” till standard",
+  "ad21fe61f8994151": ["väntade i ", ["duration"]]
 }

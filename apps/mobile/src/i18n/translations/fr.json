@@ -8313,5 +8313,6 @@
   "a994d4e4accede16": "Supprimé",
   "93cf7fee57331f1c": "Retour aux fichiers",
   "523d2191e2413dec": "Après un glissement vers le bas sur le bouton d’envoi, la réponse à une demande d’approbation, de secret ou de connexion, ou la clôture ou le report du fil ouvert, ouvre le premier fil de la boîte de réception. Si la boîte de réception est vide, commence un nouveau fil. Un appui sur envoyer vous garde sur le fil.",
-  "1cb25be99bf1762f": "Envoyer et passer au fil suivant"
+  "1cb25be99bf1762f": "Envoyer et passer au fil suivant",
+  "ad21fe61f8994151": ["a attendu ", ["duration"]]
 }

@@ -39,11 +39,14 @@ import {
   deriveResumableRunId,
   deriveLatestThreadRun,
   deriveRunlessWorkStartedAt,
+  deriveRunSpans,
   deriveThreadActivityRun,
   deriveThreadStructureRuntime,
   threadRuntimeHasInterruptibleRun,
+  type RunSpans,
 } from "@t3tools/client-runtime/state/thread-execution";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 
 import {
   parseCodexFeedbackCommand,
@@ -167,6 +170,7 @@ function setKeepFullHistory(threadKey: string, keep: boolean) {
   appAtomRegistry.set(fullHistoryThreadKeysAtom, keep ? { ...rest, [threadKey]: true } : rest);
 }
 
+const EMPTY_RUNS: ReadonlyArray<OrchestrationV2Run> = [];
 const EMPTY_THREAD_SEQUENCE_ATOM = Atom.make(0);
 
 const selectRuntime = (structure: ThreadStructure | null) =>
@@ -423,6 +427,17 @@ export function useThreadComposerState(input: {
     ? detailActivityRun
     : (selectedThreadShell?.latestRun ?? null);
   const detailLatestRun = useThreadStructureValue(selectedThreadDetailRef, selectLatestRun);
+  // Run timestamps change per stream event; the spans change only when a run starts or settles.
+  const [runSpansState, setRunSpansState] = useState<{
+    readonly source: ReadonlyArray<OrchestrationV2Run> | null;
+    readonly value: RunSpans | null;
+  }>({ source: null, value: null });
+  const runs = selectedThreadProjection?.projection.runs ?? EMPTY_RUNS;
+  let selectedThreadRunSpans = runSpansState.value;
+  if (runSpansState.source !== runs || selectedThreadRunSpans === null) {
+    selectedThreadRunSpans = deriveRunSpans(runs, runSpansState.value);
+    setRunSpansState({ source: runs, value: selectedThreadRunSpans });
+  }
   const selectedThreadAnnouncedRun = announcedRun(
     selectedThreadActivityRun,
     selectedThreadProjection?.projection.runs ?? [],
@@ -1150,6 +1165,7 @@ export function useThreadComposerState(input: {
     promptSuggestion,
     feedbackSubmissions,
     dismissFeedback,
+    selectedThreadRunSpans,
     selectedThreadActivityRun,
     selectedThreadAnnouncedRun,
     selectedThreadDetailBehindShell,
