@@ -23524,5 +23524,6 @@
   "f3c43821748d8d06": "Fil suivant après l’envoi",
   "ad1b6f9d0ff06751": "Rétablir Fil suivant après l’envoi par défaut",
   "820c839cb80267e5": "Après l’envoi d’un message, la réponse à une demande, ou la clôture ou le report du fil ouvert, ouvre le premier fil de la boîte de réception, ou le fil depuis lequel vous en avez commencé un nouveau. Si la boîte de réception est vide, commence un nouveau fil.",
-  "1b99e5d3cbb32563": "avancer automatiquement sauter passer file d’attente boîte de réception fils barre latérale envoyer"
+  "1b99e5d3cbb32563": "avancer automatiquement sauter passer file d’attente boîte de réception fils barre latérale envoyer",
+  "5b0b2e00b2dee2be": "Aperçu du fichier"
 }
