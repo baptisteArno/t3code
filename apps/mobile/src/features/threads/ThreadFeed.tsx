@@ -71,6 +71,7 @@ import { KeyboardController } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
+import type { RunSpans } from "@t3tools/client-runtime/state/thread-execution";
 import {
   IDLE_COMPACTING_LABELS,
   resolveUserMessageFileCards,
@@ -474,6 +475,7 @@ export interface ThreadFeedProps {
   readonly threadTitle: string;
   readonly workspaceRoot?: string | null;
   readonly feed: ReadonlyArray<ThreadFeedEntry>;
+  readonly runSpans?: RunSpans;
   readonly pendingHandoff?: HandoffEndpoints | null;
   /** Thread states that close the feed: background work, then snooze or settle. */
   readonly statusLines?: ReadonlyArray<ThreadStatusLineModel>;
@@ -3212,6 +3214,7 @@ function useThreadFeedPresentation(
         toolCallVisibility: props.toolCallVisibility ?? "showAll",
         revealedMessageId,
         windowsHost: props.windowsHost ?? false,
+        ...(props.runSpans === undefined ? {} : { runSpans: props.runSpans }),
       },
       messages,
       locale,
@@ -4203,7 +4206,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const jumpRunId =
     jumpReady &&
     !presentedFeed.some((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
-      ? messageFoldRunId(props.feed, jumpToMessageId, presentedFeed, props.latestRun)
+      ? messageFoldRunId(props.feed, jumpToMessageId, presentedFeed)
       : null;
   if (jumpRunId && !expandedTurnIds.has(jumpRunId)) {
     setInteractionState((current) => ({
