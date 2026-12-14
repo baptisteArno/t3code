@@ -35,7 +35,12 @@ export function claudeSkillInvocation(
 }
 
 export function isJavaScriptReplTool(toolName: string | null | undefined): boolean {
-  return toolName === "js" || toolName === "cua_repl.js" || toolName === "node_repl.js";
+  return (
+    toolName === "js" ||
+    toolName === "bun_repl.js" ||
+    toolName === "cua_repl.js" ||
+    toolName === "node_repl.js"
+  );
 }
 
 export const COMPUTER_USE_TOOL_SOURCE = {
