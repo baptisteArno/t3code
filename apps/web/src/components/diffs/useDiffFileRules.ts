@@ -5,7 +5,7 @@ import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
 import { useEnvironmentQuery } from "~/state/query";
 
-/** The hidden-file patterns and folder order a checkout's t3.json sets for its diffs. */
+/** The file display rules a checkout's t3.json sets for its diffs. */
 export function useDiffFileRules(environmentId: EnvironmentId | null, cwd: string | null) {
   const { canReadFiles } = useFilesystemReadAccess(environmentId);
   const query = useEnvironmentQuery(
