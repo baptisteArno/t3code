@@ -1,5 +1,6 @@
 import type { GitStatusEntry } from "@pierre/trees";
 import { FileTree, useFileTree } from "@pierre/trees/react";
+import type { DiffFileRules } from "@t3tools/shared/diffFileRules";
 import { T, useGT } from "gt-react";
 import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -35,6 +36,7 @@ export type { DiffFileTreeEntry } from "./diffFileTree.logic";
 const collapsedDirectoriesByExpansionKey = new Map<string, ReadonlyArray<string>>();
 
 interface DiffFileTreeProps {
+  readonly iconTheme?: DiffFileRules["iconTheme"];
   readonly entries: ReadonlyArray<DiffFileTreeEntry>;
   readonly expansionKey?: string | undefined;
   readonly onSelectFile: (path: string) => void;
@@ -48,6 +50,7 @@ interface DiffFileTreeProps {
 
 export function DiffFileTree({
   entries,
+  iconTheme,
   expansionKey,
   onSelectFile,
   selectedPath = null,
@@ -60,7 +63,7 @@ export function DiffFileTree({
   const gt = useGT();
   const { resolvedTheme } = useTheme();
   const paths = entries.map((entry) => entry.path);
-  const presented = diffFileTreeModel(paths);
+  const presented = diffFileTreeModel(paths, iconTheme);
   const modelPaths = presented.paths;
   const icons = presented.icons;
   const directoryPaths = presented.directoryPaths;
