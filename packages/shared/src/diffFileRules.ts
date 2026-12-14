@@ -19,6 +19,7 @@ interface OrderRule {
 export interface DiffFileRules {
   /** Identity of the configuration, for caches keyed by string. */
   readonly key: string;
+  readonly iconTheme?: DiffFileConfig["iconTheme"];
   readonly hidden: ReadonlyArray<HiddenPattern>;
   readonly order: ReadonlyArray<OrderRule>;
 }
@@ -54,8 +55,9 @@ export function compileDiffFileRules(config: DiffFileConfig | undefined): DiffFi
       return matcher === null ? [] : [matcher];
     }),
   }));
-  if (hidden.length === 0 && order.length === 0) return BUILT_IN_DIFF_FILE_RULES;
-  return { key: JSON.stringify(config), hidden, order };
+  if (hidden.length === 0 && order.length === 0 && !config?.iconTheme)
+    return BUILT_IN_DIFF_FILE_RULES;
+  return { key: JSON.stringify(config), hidden, order, iconTheme: config?.iconTheme };
 }
 
 /** Built-in test detection, then the configured patterns; the last matching pattern wins. */
