@@ -28,6 +28,10 @@
       "types": "./src/changedFileKind.ts",
       "import": "./src/changedFileKind.ts"
     },
+    "./alchemyDiffIcons": {
+      "types": "./src/alchemyDiffIcons.ts",
+      "import": "./src/alchemyDiffIcons.ts"
+    },
     "./diffFileRules": {
       "types": "./src/diffFileRules.ts",
       "import": "./src/diffFileRules.ts"

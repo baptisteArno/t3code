@@ -5,6 +5,8 @@ import type {
   FileTreeSortComparator,
   GitStatus,
 } from "@pierre/trees";
+import { alchemyDiffIcons, alchemyDiffRole } from "@t3tools/shared/alchemyDiffIcons";
+import type { DiffFileRules } from "@t3tools/shared/diffFileRules";
 
 import { resolveFileDiffPath } from "~/lib/diffRendering";
 import { basenameOfPath, resolvePierreIconForEntry, T3_PIERRE_ICONS } from "~/pierre-icons";
@@ -41,14 +43,38 @@ export function diffFileTreeEntries(
   return [...statusByPath].map(([path, status]) => ({ path, status }));
 }
 
+const alchemyIcons = {
+  ...T3_PIERRE_ICONS,
+  byFileExtension: {
+    ...T3_PIERRE_ICONS.byFileExtension,
+    ...Object.fromEntries(
+      Object.keys(alchemyDiffIcons).map((role) => [`${role}.ts`, `alchemy-${role}`]),
+    ),
+  },
+  spriteSheet: T3_PIERRE_ICONS.spriteSheet.replace(
+    "</svg>",
+    Object.entries(alchemyDiffIcons)
+      .map(
+        ([role, icon]) => `<symbol id="alchemy-${role}" viewBox="0 0 24 24">
+      <path d="${icon.path}" fill="none" style="stroke:light-dark(${icon.light},${icon.dark})" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>`,
+      )
+      .join("") + "</svg>",
+  ),
+};
+
 // Pierre cannot store a file and a directory at the same path. Give only those
 // files an invisible suffix, keeping real paths at the diff/viewer boundary.
-export function diffFileTreeModel(paths: ReadonlyArray<string>) {
+export function diffFileTreeModel(
+  paths: ReadonlyArray<string>,
+  iconTheme?: DiffFileRules["iconTheme"],
+) {
+  const icons = iconTheme === "alchemy" ? alchemyIcons : T3_PIERRE_ICONS;
   const directories = new Set(collectDirectoryPaths(paths));
   let occupiedNames: Set<string> | undefined;
   const selectionByModelPath = new Map<string, string>();
   const modelBySelectionPath = new Map<string, string>();
-  const byFileName: FileTreeIconConfig["byFileName"] = { ...T3_PIERRE_ICONS.byFileName };
+  const byFileName: FileTreeIconConfig["byFileName"] = { ...icons.byFileName };
   const modelPaths = paths.map((path) => {
     if (!directories.has(`${path}/`)) return path;
     // Icon overrides match basenames case-insensitively, so aliases must also avoid
@@ -61,7 +87,8 @@ export function diffFileTreeModel(paths: ReadonlyArray<string>) {
     occupiedNames.add(basenameOfPath(modelPath).toLowerCase());
     selectionByModelPath.set(modelPath, path);
     modelBySelectionPath.set(path, modelPath);
-    const icon = resolvePierreIconForEntry(path, "file");
+    const role = iconTheme === "alchemy" ? alchemyDiffRole(path) : undefined;
+    const icon = role ? `alchemy-${role}` : resolvePierreIconForEntry(path, "file");
     if (icon !== null) byFileName[basenameOfPath(modelPath)] = icon;
     return modelPath;
   });
@@ -69,7 +96,7 @@ export function diffFileTreeModel(paths: ReadonlyArray<string>) {
     paths: modelBySelectionPath.size === 0 ? paths : modelPaths,
     selectionPath: (modelPath: string) => selectionByModelPath.get(modelPath) ?? modelPath,
     modelPath: (path: string) => modelBySelectionPath.get(path) ?? path,
-    icons: modelBySelectionPath.size === 0 ? T3_PIERRE_ICONS : { ...T3_PIERRE_ICONS, byFileName },
+    icons: modelBySelectionPath.size === 0 ? icons : { ...icons, byFileName },
   };
 }
 
