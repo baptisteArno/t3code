@@ -152,6 +152,13 @@ export const T3ProjectFile = Schema.Struct({
   // A malformed diff section decodes as empty so it never invalidates the file and its scripts.
   diff: Schema.optionalKey(
     Schema.Struct({
+      iconTheme: Schema.optionalKey(
+        Schema.Literal("alchemy")
+          .annotate({
+            description: "Use Alchemy Domain icons for TypeScript suffixes in diff file trees.",
+          })
+          .pipe(Schema.catchDecoding(() => Effect.succeedNone)),
+      ),
       hiddenFiles: Schema.optionalKey(
         Schema.Array(Schema.String)
           .annotate({

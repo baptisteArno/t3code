@@ -1,6 +1,25 @@
 {
   "customNotices": [
     {
+      "bundles": ["desktop", "mobile", "web"],
+      "license": "Apache-2.0",
+      "name": "Alchemy diagram icons (adapted for file trees)",
+      "sourceUrl": "https://github.com/alchemy-run/alchemy/blob/65c745a65fc463b6655c434ab42b16d010809e87/website/src/components/domain/kinds.ts",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "copyrights": ["Copyright 2026 Functionless Corp."]
+        }
+      ]
+    },
+    {
+      "bundles": ["desktop", "mobile", "web"],
+      "license": "ISC AND MIT",
+      "name": "Lucide file tree icons",
+      "sourceUrl": "https://github.com/lucide-icons/lucide/tree/0.564.0/icons",
+      "noticeFile": "third-party-licenses/lucide-icons.txt"
+    },
+    {
       "bundles": ["desktop", "mobile"],
       "license": "MIT",
       "name": "Apple Speech engine (adapted from @react-native-ai/apple)",

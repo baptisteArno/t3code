@@ -383,13 +383,20 @@ interface ReviewFileNavigatorHandle {
 }
 
 interface ReviewFileNavigatorProps {
+  readonly iconTheme: DiffFileRules["iconTheme"];
   readonly files: ReadonlyArray<ReviewTreeFile>;
   readonly sectionId: string | null;
   readonly onSelectFile: (fileId: string | null) => void;
   readonly ref?: Ref<ReviewFileNavigatorHandle>;
 }
 
-function ReviewFileNavigator({ files, sectionId, onSelectFile, ref }: ReviewFileNavigatorProps) {
+function ReviewFileNavigator({
+  files,
+  iconTheme,
+  sectionId,
+  onSelectFile,
+  ref,
+}: ReviewFileNavigatorProps) {
   const [fileSelection, setFileSelection] = useState<{
     readonly sectionId: string | null;
     readonly fileId: string | null;
@@ -441,6 +448,7 @@ function ReviewFileNavigator({ files, sectionId, onSelectFile, ref }: ReviewFile
       />
       <ScreenContent>
         <ReviewFileTree
+          iconTheme={iconTheme}
           key={sectionId}
           files={files}
           selectedFileId={selectedFileId}
@@ -701,6 +709,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   };
   const renderInspector = () => (
     <ReviewFileNavigator
+      iconTheme={fileFilter.rules.iconTheme}
       ref={reviewFileNavigatorRef}
       files={reviewTreeFiles}
       sectionId={selectedSection?.id ?? null}
@@ -904,6 +913,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
             >
               {listHeader}
               <ReviewFileTree
+                iconTheme={fileFilter.rules.iconTheme}
                 key={selectedSection?.id}
                 listKey={fallbackScrollViewKey}
                 files={reviewTreeFiles}

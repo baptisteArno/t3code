@@ -1,8 +1,11 @@
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+import { alchemyDiffIcons, alchemyDiffRole } from "@t3tools/shared/alchemyDiffIcons";
+import type { DiffFileRules } from "@t3tools/shared/diffFileRules";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
 import { useState, type ReactElement } from "react";
 import { Pressable, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -34,7 +37,8 @@ const INDENT = 14;
 function ReviewFileTreeRow(props: {
   readonly row: ReviewTreeRow;
   readonly selected: boolean;
-  readonly statusColors: Record<ReviewFileStatus, string>;
+  readonly appearance: "light" | "dark";
+  readonly iconTheme: DiffFileRules["iconTheme"];
   readonly onToggleDirectory: (path: string) => void;
   readonly onSelectFile: (fileId: string) => void;
 }) {
@@ -71,7 +75,9 @@ function ReviewFileTreeRow(props: {
   }
 
   const { file } = row;
-  const color = props.statusColors[file.status];
+  const color = STATUS_COLORS[props.appearance][file.status];
+  const role = props.iconTheme === "alchemy" ? alchemyDiffRole(row.name) : undefined;
+  const icon = role ? alchemyDiffIcons[role] : undefined;
   const statusLabel = {
     added: gt`Added`,
     modified: gt`Modified`,
@@ -90,7 +96,20 @@ function ReviewFileTreeRow(props: {
       )}
       style={{ height: ROW_HEIGHT, paddingLeft: paddingLeft + 10 + 6 }}
     >
-      <PierreEntryIcon path={file.path} kind="file" size={15} />
+      {icon ? (
+        <Svg width={15} height={15} viewBox="0 0 24 24">
+          <Path
+            d={icon.path}
+            fill="none"
+            stroke={icon[props.appearance]}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      ) : (
+        <PierreEntryIcon path={file.path} kind="file" size={15} />
+      )}
       <Text
         className={cn("min-w-0 flex-1 text-sm", props.selected ? "font-t3-bold" : "font-t3-medium")}
         style={{ color }}
@@ -113,6 +132,7 @@ function ReviewFileTreeRow(props: {
 
 /** The changed files as a tree, each with its git status, like the web diff panel's tree. */
 export function ReviewFileTree(props: {
+  readonly iconTheme: DiffFileRules["iconTheme"];
   readonly files: ReadonlyArray<ReviewTreeFile>;
   readonly selectedFileId: string | null;
   readonly onSelectFile: (fileId: string) => void;
@@ -132,7 +152,6 @@ export function ReviewFileTree(props: {
       return next;
     });
   };
-  const statusColors = STATUS_COLORS[themeAppearance];
 
   return (
     <LegendList
@@ -141,7 +160,7 @@ export function ReviewFileTree(props: {
       className="flex-1"
       data={rows}
       keyExtractor={(row) => (row.kind === "directory" ? `dir:${row.path}` : row.file.id)}
-      extraData={[props.selectedFileId, statusColors, props.onSelectFile]}
+      extraData={[props.selectedFileId, themeAppearance, props.iconTheme, props.onSelectFile]}
       estimatedItemSize={ROW_HEIGHT}
       getFixedItemSize={() => ROW_HEIGHT}
       recycleItems
@@ -159,7 +178,8 @@ export function ReviewFileTree(props: {
         <ReviewFileTreeRow
           row={item}
           selected={item.kind === "file" && item.file.id === props.selectedFileId}
-          statusColors={statusColors}
+          appearance={themeAppearance}
+          iconTheme={props.iconTheme}
           onToggleDirectory={toggleDirectory}
           onSelectFile={props.onSelectFile}
         />

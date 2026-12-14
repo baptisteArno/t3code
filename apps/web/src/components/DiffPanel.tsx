@@ -2162,6 +2162,7 @@ export default function DiffPanel({
                     resizeLabel={gt`Resize Changes files`}
                   >
                     <DiffFileTree
+                      iconTheme={diffFileRules.iconTheme}
                       ariaLabel={gt`${{ section: reviewSectionTitle }} files`}
                       entries={fileTreeEntries}
                       selectedPath={selectedFilePath}
