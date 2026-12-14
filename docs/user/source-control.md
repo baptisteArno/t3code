@@ -28,6 +28,11 @@ request reads the project's local checkout, so a pull request cannot change its 
 While the toggle is on, hidden files also stay out of the line counts in the Diff pane and in the
 thread's **Changes** row.
 
+For Alchemy Domain projects, set `"iconTheme": "alchemy"` inside `diff` in `t3.json`.
+The Diff and pull request file trees on web and desktop and the mobile Review tree then show
+a file's role, such as a paper plane for `Publish.command.ts` or a lightning bolt for
+`Published.event.ts`. Other files keep their usual icons. Remove `iconTheme` to restore the defaults.
+
 ## Connect an account
 
 Install Git and sign in on the machine running your agents. Enable the host in **Settings → Source control & issues** and choose **Rescan**. Git clone, fetch and push need their own SSH or HTTPS credentials.

@@ -2306,6 +2306,7 @@ export default function DiffPanel({
                     resizeLabel={gt`Resize Changes files`}
                   >
                     <DiffFileTree
+                      iconTheme={diffFileRules.iconTheme}
                       ariaLabel={gt`${{ section: reviewSectionTitle }} files`}
                       entries={fileTreeEntries}
                       // Per thread, not per scope, so changing scope keeps folders collapsed.

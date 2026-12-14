@@ -2267,6 +2267,7 @@ function PullRequestCodeTab({
             resizeLabel={gt`Resize PR Code files`}
           >
             <DiffFileTree
+              iconTheme={diffFileRules.iconTheme}
               ariaLabel={gt`${select(
                 { term },
                 {
