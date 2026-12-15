@@ -448,6 +448,7 @@ export default defineConfig(({ command, mode }) => {
         "effect/Array",
         "effect/Order",
         "react-dom/client",
+        "typescript",
       ],
     },
     define: {
