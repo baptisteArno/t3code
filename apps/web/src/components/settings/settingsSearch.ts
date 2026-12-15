@@ -336,6 +336,7 @@ const SETTINGS_SEARCH_ITEMS = [
       msg("Checkouts"),
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),
+      msg("Default machine"),
       msg("name icon emoji image checkout remove delete"),
     ],
   },

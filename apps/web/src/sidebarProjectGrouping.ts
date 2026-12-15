@@ -288,6 +288,7 @@ export function buildSidebarProjectSnapshots(
 export function buildSidebarProjectPickerEntries(input: {
   groups: ReadonlyArray<SidebarProjectSnapshot>;
   preferredProjectRef: ScopedProjectRef | null;
+  defaultEnvironmentByProject?: Readonly<Record<string, EnvironmentId>>;
   /** Moves an entry off a machine that has no provider when another of its machines has one. */
   hasReadyProvider?: (project: SidebarProjectGroupMember) => boolean | null;
 }) {
@@ -311,16 +312,23 @@ export function buildSidebarProjectPickerEntries(input: {
           members.filter((project) => project.environmentId === preferredProjectRef.environmentId),
         ))
       : null;
+    const defaultId = input.defaultEnvironmentByProject?.[group.projectKey];
     const defaultProject =
+      (defaultId && defaultId !== preferredProject?.environmentId
+        ? selectGroupDefaultProject(
+            members.filter((project) => project.environmentId === defaultId),
+          )
+        : undefined) ??
       preferredProject ??
       members.find(
         (project) => project.environmentId === group.environmentId && project.id === group.id,
       ) ??
       members[0];
     if (!defaultProject) return [];
-    const targetProject = input.hasReadyProvider
-      ? selectProjectWithProvider(defaultProject, members, input.hasReadyProvider)
-      : defaultProject;
+    const targetProject =
+      defaultProject.environmentId !== defaultId && input.hasReadyProvider
+        ? selectProjectWithProvider(defaultProject, members, input.hasReadyProvider)
+        : defaultProject;
 
     return [{ group, targetProject, isPreferred }];
   });

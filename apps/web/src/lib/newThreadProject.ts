@@ -3,7 +3,12 @@ import {
   projectHasReadyProvider,
   resolveNewThreadProject,
 } from "@t3tools/client-runtime/state/new-thread-project";
-import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
+import {
+  deriveLogicalProjectKeyFromSettings,
+  isPickableProjectMember,
+  selectGroupDefaultProject,
+  selectProjectGroupingSettings,
+} from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
@@ -17,12 +22,29 @@ import { readEnvironmentScope } from "../state/session";
 
 /** Where a new thread opens when the user named `project` but not a machine. */
 export function readNewThreadProject(project: EnvironmentProject): EnvironmentProject {
+  const clientSettings = getClientSettings();
+  const settings = selectProjectGroupingSettings(clientSettings);
+  const projects = readProjects();
+  const key = deriveLogicalProjectKeyFromSettings(project, settings);
+  const defaultId = clientSettings.defaultEnvironmentByProject?.[key];
+  if (defaultId === project.environmentId) return project;
+  if (defaultId) {
+    const target = selectGroupDefaultProject(
+      projects.filter(
+        (candidate) =>
+          candidate.environmentId === defaultId &&
+          isPickableProjectMember(candidate) &&
+          deriveLogicalProjectKeyFromSettings(candidate, settings) === key,
+      ),
+    );
+    if (target) return target;
+  }
   const configs = appAtomRegistry.get(environmentServerConfigsAtom);
   const connectedIds = appAtomRegistry.get(environmentSummaries.connectedEnvironmentIdsAtom);
   return resolveNewThreadProject({
     project,
-    projects: readProjects(),
-    settings: selectProjectGroupingSettings(getClientSettings()),
+    projects,
+    settings,
     hasReadyProvider: ({ environmentId, id }) =>
       projectHasReadyProvider(
         connectedIds.includes(environmentId) &&
