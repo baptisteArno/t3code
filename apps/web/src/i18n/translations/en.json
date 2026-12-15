@@ -17768,6 +17768,9 @@
     " more. Keep typing to narrow the list."
   ],
   "f08b0edca3adb547": "This connection cannot browse folders. Enter an absolute path.",
+  "c53a265b6fc88071": "Default machine",
+  "8112b77716325788": "Where new threads in this project start on this device. You can switch machines before sending.",
+  "6eeb80e6d9b793a0": "Could not save default machine",
   "0aed6e958d5fffcd": "Could not save grouping rule",
   "15acc9e2fc4d0919": ["Grouping rule for ", ["path"], " on ", ["environment"]],
   "078a838cc1bfe7d2": ["Default (", ["mode"], ")"],

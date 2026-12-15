@@ -321,9 +321,11 @@ function DraftHeroProjectPicker({
   const combobox = useVirtualizedCombobox();
   const { canPinProjectGroup, toggleProjectGroupPin } = useProjectPin();
 
+  const defaultEnvironmentByProject = useClientSettings((s) => s.defaultEnvironmentByProject);
   const projectPickerEntries = hasPopupContent
     ? buildSidebarProjectPickerEntries({
         groups: pickableGroups,
+        defaultEnvironmentByProject,
         preferredProjectRef: activeProjectRef,
       })
     : [];

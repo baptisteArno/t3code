@@ -19454,6 +19454,9 @@
     " więcej. Pisz dalej, aby zawęzić listę."
   ],
   "f08b0edca3adb547": "To połączenie nie może przeglądać folderów. Podaj ścieżkę bezwzględną.",
+  "c53a265b6fc88071": "Domyślna maszyna",
+  "8112b77716325788": "Na tym urządzeniu nowe wątki tego projektu będą uruchamiane na wybranej maszynie. Możesz ją zmienić przed wysłaniem.",
+  "6eeb80e6d9b793a0": "Nie udało się zapisać domyślnej maszyny",
   "0aed6e958d5fffcd": "Nie udało się zapisać reguły grupowania",
   "15acc9e2fc4d0919": ["Reguła grupowania dla ", ["path"], " na ", ["environment"]],
   "078a838cc1bfe7d2": ["Domyślnie (", ["mode"], ")"],

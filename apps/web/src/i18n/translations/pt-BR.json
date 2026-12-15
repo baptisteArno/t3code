@@ -18018,6 +18018,9 @@
     ". Continue digitando para filtrar a lista."
   ],
   "f08b0edca3adb547": "Esta conexão não pode navegar por pastas. Informe um caminho absoluto.",
+  "c53a265b6fc88071": "Máquina padrão",
+  "8112b77716325788": "Neste dispositivo, as novas conversas deste projeto começam nesta máquina. Você pode trocá-la antes de enviar.",
+  "6eeb80e6d9b793a0": "Não foi possível salvar a máquina padrão",
   "0aed6e958d5fffcd": "Não foi possível salvar a regra de agrupamento",
   "15acc9e2fc4d0919": ["Regra de agrupamento de ", ["path"], " em ", ["environment"]],
   "078a838cc1bfe7d2": ["Padrão (", ["mode"], ")"],

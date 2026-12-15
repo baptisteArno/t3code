@@ -18070,6 +18070,9 @@
     " de plus. Continuez à taper pour affiner la liste."
   ],
   "f08b0edca3adb547": "Cette connexion ne peut pas parcourir les dossiers. Saisissez un chemin absolu.",
+  "c53a265b6fc88071": "Machine par défaut",
+  "8112b77716325788": "Sur cet appareil, les nouveaux threads de ce projet démarrent sur cette machine. Vous pouvez en changer avant l’envoi.",
+  "6eeb80e6d9b793a0": "Impossible d’enregistrer la machine par défaut",
   "0aed6e958d5fffcd": "Impossible d’enregistrer la règle de regroupement",
   "15acc9e2fc4d0919": ["Règle de regroupement de ", ["path"], " sur ", ["environment"]],
   "078a838cc1bfe7d2": ["Par défaut (", ["mode"], ")"],

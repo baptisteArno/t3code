@@ -17879,6 +17879,9 @@
     " till. Fortsätt skriva för att begränsa listan."
   ],
   "f08b0edca3adb547": "Den här anslutningen kan inte bläddra bland mappar. Ange en absolut sökväg.",
+  "c53a265b6fc88071": "Standardmaskin",
+  "8112b77716325788": "På den här enheten startar nya trådar i projektet på den valda maskinen. Du kan byta maskin innan du skickar.",
+  "6eeb80e6d9b793a0": "Det gick inte att spara standardmaskinen",
   "0aed6e958d5fffcd": "Kunde inte spara grupperingsregeln",
   "15acc9e2fc4d0919": ["Grupperingsregel för ", ["path"], " på ", ["environment"]],
   "078a838cc1bfe7d2": ["Standard (", ["mode"], ")"],

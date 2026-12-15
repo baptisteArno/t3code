@@ -18070,6 +18070,9 @@
     " weitere. Tippe weiter, um die Liste einzugrenzen."
   ],
   "f08b0edca3adb547": "Diese Verbindung kann keine Ordner durchsuchen. Gib einen absoluten Pfad ein.",
+  "c53a265b6fc88071": "Standardrechner",
+  "8112b77716325788": "Auf diesem Gerät starten neue Threads für dieses Projekt auf dem gewählten Rechner. Du kannst ihn vor dem Senden wechseln.",
+  "6eeb80e6d9b793a0": "Standardrechner konnte nicht gespeichert werden",
   "0aed6e958d5fffcd": "Gruppierungsregel konnte nicht gespeichert werden",
   "15acc9e2fc4d0919": ["Gruppierungsregel für ", ["path"], " auf ", ["environment"]],
   "078a838cc1bfe7d2": ["Standard (", ["mode"], ")"],

@@ -17979,6 +17979,9 @@
     " más. Sigue escribiendo para acotar la lista."
   ],
   "f08b0edca3adb547": "Esta conexión no puede explorar carpetas. Introduce una ruta absoluta.",
+  "c53a265b6fc88071": "Máquina predeterminada",
+  "8112b77716325788": "En este dispositivo, los nuevos hilos de este proyecto se inician en esta máquina. Puedes cambiarla antes de enviar.",
+  "6eeb80e6d9b793a0": "No se pudo guardar la máquina predeterminada",
   "0aed6e958d5fffcd": "No se pudo guardar la regla de agrupación",
   "15acc9e2fc4d0919": ["Regla de agrupación de ", ["path"], " en ", ["environment"]],
   "078a838cc1bfe7d2": ["Predeterminado (", ["mode"], ")"],

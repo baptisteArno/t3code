@@ -164,6 +164,21 @@ describe("environment grouping", () => {
     );
     const fallback = entries.find((entry) => entry.group.displayName === "fallback");
 
+    const withDefaults = buildSidebarProjectPickerEntries({
+      groups,
+      preferredProjectRef: { environmentId: remoteEnvironmentId, projectId: currentRemote.id },
+      defaultEnvironmentByProject: {
+        [repositoryIdentity.canonicalKey]: EnvironmentId.make("removed"),
+        [destinationRepositoryIdentity.canonicalKey]: primaryEnvironmentId,
+      },
+    });
+    expect(withDefaults[0]?.targetProject.id).toBe(currentRemote.id);
+    expect(
+      withDefaults.find(
+        (entry) => entry.group.projectKey === destinationRepositoryIdentity.canonicalKey,
+      )?.targetProject.id,
+    ).toBe(destinationPrimary.id);
+
     expect(destination?.targetProject).toMatchObject({
       environmentId: remoteEnvironmentId,
       id: destinationRemote.id,
