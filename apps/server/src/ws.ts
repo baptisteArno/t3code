@@ -1875,6 +1875,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     readonly compactShell?: boolean;
     readonly compactIds?: boolean;
     readonly acceptShellDeltas?: boolean;
+    readonly acceptAgentNotifications?: boolean;
   }) {
     const sql = yield* SqlClient.SqlClient;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -2220,7 +2221,21 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     const deduped = (
       input.acceptShellDeltas === true ? guarded : skipUnchangedThreadShells(guarded)
     ).pipe(dedupeShellEnrichment);
-    return applyShellStreamWireOptions(deduped, {
+    // Keep alerts outside cursor filtering and coalescing. A snapshot-required stream must still end.
+    const live = input.acceptAgentNotifications
+      ? Stream.merge(
+          deduped,
+          threadManagement.notifications.pipe(
+            Stream.map((agentNotification) => ({
+              kind: "cursor" as const,
+              sequence: 0,
+              agentNotification,
+            })),
+          ),
+          { haltStrategy: "left" },
+        )
+      : deduped;
+    return applyShellStreamWireOptions(live, {
       compactShell: input.compactShell === true,
       compactIds: input.compactIds === true,
       acceptShellDeltas: input.acceptShellDeltas === true,

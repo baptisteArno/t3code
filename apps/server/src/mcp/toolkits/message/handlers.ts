@@ -37,6 +37,11 @@ const makeHandlers = Effect.sync(() => {
   // Handed to the agent once: the message itself also reaches it, and a second refusal would loop.
   const returned = new Map<ThreadId, ReadonlySet<MessageId>>();
   return {
+    send_notification: McpToolAccess.actsAsCaller((input, { threads, caller }) =>
+      caller === undefined
+        ? Effect.succeed({ published: false })
+        : threads.sendNotification(caller, input).pipe(Effect.map((published) => ({ published }))),
+    ),
     send_to_user: McpToolAccess.actsAsCaller((input) =>
       Effect.succeed({
         sentMessage: input.message,

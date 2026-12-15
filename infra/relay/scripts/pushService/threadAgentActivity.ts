@@ -18,6 +18,7 @@ import * as DateTime from "effect/DateTime";
 export type NeedsYouThread = Parameters<typeof threadNeedsYouNow>[0];
 
 export interface ThreadAgentActivity {
+  readonly pinned: boolean;
   readonly state: RelayAgentActivityState | null;
   /** The subagent request behind the state's wait, when the thread isn't waiting itself. */
   readonly subagentRequestId: string | null;
@@ -130,6 +131,7 @@ export function environmentAgentActivity(input: {
     const published = snoozedCompletion(thread, state) ? null : state;
     const unsettledCompletion = unsettled?.phase === "completed" ? unsettled : null;
     activity.set(thread.id, {
+      pinned: thread.pinnedAt != null,
       state: published,
       subagentRequestId: childDrivesWait ? subagentRequest.requestId : null,
       unsettledCompletion,

@@ -32,6 +32,7 @@ const activity = (
   extra: Partial<ThreadAgentActivity> = {},
 ): ThreadAgentActivity => ({
   state: value,
+  pinned: false,
   subagentRequestId: null,
   unsettledCompletion: null,
   completedThread: null,

@@ -30,12 +30,14 @@ import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as McpServer from "effect/ai/McpServer";
@@ -558,6 +560,43 @@ it.effect("only the invocation event distinguishes an HTML preview install failu
     ),
   );
 });
+
+it.effect("publishes an alert for the calling thread without ending its run", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const listening = yield* threads.notifications.pipe(
+      Stream.runHead,
+      Effect.forkChild({ startImmediately: true }),
+    );
+    const content = { title: "Deploy ready", message: "Health checks passed." };
+    const result = yield* server
+      .callTool({ name: "send_notification", arguments: content })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+    expect(result.isError).not.toBe(true);
+    expect(yield* Fiber.join(listening)).toMatchObject({ value: { ...content, threadId } });
+    expect((yield* threads.getThreadShell(threadId))?.activeRunId).toBe("mcp-alert-run");
+  }).pipe(
+    Effect.provide(
+      McpHttpServer.layerMessageToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(McpProviderSessions.layer),
+        Layer.provideMerge(
+          layerCoreSupport({
+            seedThreads: [
+              McpToolAccessTestkit.liveThreadShell(threadId, {
+                activeRunId: RunId.make("mcp-alert-run"),
+              }),
+            ],
+          }),
+        ),
+      ),
+    ),
+  ),
+);
 
 it.effect("captures send_to_user results for providers that drop MCP outputs", () =>
   Effect.gen(function* () {

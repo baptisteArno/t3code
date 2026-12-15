@@ -1,4 +1,5 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { AgentNotificationContent } from "@t3tools/contracts/orchestrationV2";
 import {
   MESSAGE_USER_TOOL_NAME,
   SEND_TO_USER_MAX_LENGTH,
@@ -114,4 +115,28 @@ const UserStatusUpdateTool = Tool.make(USER_STATUS_UPDATE_TOOL_NAME, {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.captainsOnly)
   .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
 
-export const MessageToolkit = Toolkit.make(SendToUserTool, MessageUserTool, UserStatusUpdateTool);
+const SendNotificationTool = Tool.make("send_notification", {
+  description:
+    "Alert the user about this thread without waiting for a reply. Use for requested alerts or important time-sensitive milestones, not routine progress or automatic completion alerts. Keep it plain text and safe for a lock screen. Delivery depends on connected clients and notification settings.",
+  parameters: AgentNotificationContent,
+  success: Schema.Struct({ published: Schema.Boolean }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+  ],
+})
+  .annotate(Tool.Title, "Send a notification")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+export const MessageToolkit = Toolkit.make(
+  SendToUserTool,
+  MessageUserTool,
+  UserStatusUpdateTool,
+  SendNotificationTool,
+);

@@ -965,6 +965,12 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("notification toast popup completion input approval failure")],
   },
   {
+    id: "agent-notifications-only",
+    title: msg("Only notifications sent by agents"),
+    to: "/settings/general",
+    searchTerms: ["send_notification"],
+  },
+  {
     id: "notifications-only-when-needed",
     title: msg("Only when a thread needs you"),
     to: "/settings/general",
@@ -1877,6 +1883,7 @@ const SETTINGS_SUBSECTIONS = {
     title: msg("Notifications"),
     rows: [
       "thread-notifications",
+      "agent-notifications-only",
       "notifications-only-when-needed",
       "phone-alert-hold",
       "in-app-notifications",
