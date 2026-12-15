@@ -390,6 +390,8 @@ function registrationSignature(body: RelayDeviceRegistrationRequest): string {
     body.preferences.notifyOnInput,
     body.preferences.notifyOnCompletion,
     body.preferences.notifyOnFailure,
+    body.preferences.notifyOnAgentMessage ?? "",
+    body.preferences.notifyOnPinned ?? "",
     body.preferences.needsYouQuickReplyMinutes ?? "",
   ].join("|");
 }

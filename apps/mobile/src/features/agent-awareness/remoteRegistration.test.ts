@@ -33,7 +33,7 @@ import {
 } from "../../persistence/mobile-preferences";
 import { MobileSecureStorageError } from "../../persistence/mobile-secure-storage";
 import * as MobileStorage from "../../persistence/mobile-storage";
-import { makeRelayDeviceRegistrationRequest } from "./registrationPayload";
+import { focusedNotifications, makeRelayDeviceRegistrationRequest } from "./registrationPayload";
 import {
   __resetAgentAwarenessRemoteRegistrationForTest,
   agentAwarenessNotificationsReady,
@@ -358,11 +358,8 @@ describe("makeRelayDeviceRegistrationRequest", () => {
     environmentConfigsMock.configs.clear();
   });
 
-  it("asks the push service for quick replies only when notifications wait for need", () => {
-    const preferencesFor = (preferences: {
-      readonly notificationsOnlyWhenNeeded?: boolean;
-      readonly inboxQuickReplyMinutes?: number;
-    }) =>
+  it("preserves previous notification filters until the device selects categories", () => {
+    const preferencesFor = (preferences: Preferences) =>
       makeRelayDeviceRegistrationRequest({
         deviceId: "device-1",
         label: "iPhone",
@@ -372,6 +369,32 @@ describe("makeRelayDeviceRegistrationRequest", () => {
         preferences,
       }).preferences;
 
+    const focused = preferencesFor({
+      notificationCategories: focusedNotifications,
+      notificationsOnlyWhenNeeded: true,
+    });
+    expect(focused).toMatchObject({
+      notifyOnAgentMessage: true,
+      notifyOnApproval: false,
+      notifyOnInput: true,
+      notifyOnPinned: true,
+      notifyOnCompletion: false,
+      notifyOnFailure: false,
+    });
+    expect(focused).not.toHaveProperty("needsYouQuickReplyMinutes");
+
+    const agentOnly = preferencesFor({
+      agentNotificationsOnly: true,
+      notificationsOnlyWhenNeeded: true,
+    });
+    expect(agentOnly).toMatchObject({
+      notifyOnAgentMessage: true,
+      notifyOnApproval: false,
+      notifyOnInput: false,
+      notifyOnCompletion: false,
+      notifyOnFailure: false,
+    });
+    expect(agentOnly).not.toHaveProperty("needsYouQuickReplyMinutes");
     expect(
       preferencesFor({ notificationsOnlyWhenNeeded: true, inboxQuickReplyMinutes: 10 }),
     ).toMatchObject({

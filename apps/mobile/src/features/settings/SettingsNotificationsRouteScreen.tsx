@@ -24,6 +24,7 @@ import { Linking, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 import { NumberField } from "../../components/ui/NumberField";
 import {
   DEFAULT_INBOX_QUICK_REPLY_MINUTES,
@@ -37,6 +38,10 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import {
+  focusedNotifications,
+  notificationCategories,
+} from "../agent-awareness/registrationPayload";
 import { supportsAgentAwarenessPush } from "../agent-awareness/capabilities";
 import {
   openAndroidLiveUpdateSettings,
@@ -258,7 +263,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     ? preferencesResult.value.liveActivitiesEnabled !== false
     : true;
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const [savingOnlyWhenNeeded, setSavingOnlyWhenNeeded] = useState(false);
+  const [savingAlertPreferences, setSavingAlertPreferences] = useState(false);
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
   const notificationsOnlyWhenNeeded =
     AsyncResult.isSuccess(preferencesResult) &&
@@ -270,10 +275,13 @@ function ConfiguredSettingsNotificationsRouteScreen() {
   const deviceNotificationsOn =
     agentAwarenessPushAvailable && notificationStatus === "enabled" && notificationsReady;
   // Only the fork's push service, which serves iOS, can tell a quick reply from any completion.
-  const needsYouFilterAvailable = Platform.OS === "ios" && resolvePushServiceConfig() !== null;
+  const usesPushService = Platform.OS === "ios" && resolvePushServiceConfig() !== null;
   const savedPreferences = AsyncResult.isSuccess(preferencesResult)
     ? preferencesResult.value
     : null;
+  const categories = notificationCategories(savedPreferences ?? {});
+  const alertsDisabled =
+    !agentAwarenessPushAvailable || !preferencesReady || savingAlertPreferences;
   const quickReplyMinutes =
     savedPreferences?.inboxQuickReplyMinutes ?? DEFAULT_INBOX_QUICK_REPLY_MINUTES;
   const connections = Object.values(savedConnectionsById);
@@ -335,7 +343,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
   };
 
   const saveAlertPreferences = async (patch: Partial<Preferences>) => {
-    setSavingOnlyWhenNeeded(true);
+    setSavingAlertPreferences(true);
     const saved = await savePreferences(patch);
     if (saved._tag === "Success") {
       const registered = await runtime.runPromiseExit(
@@ -348,7 +356,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         );
       }
     }
-    setSavingOnlyWhenNeeded(false);
+    setSavingAlertPreferences(false);
   };
 
   const promptSignIn = () => {
@@ -611,42 +619,17 @@ function ConfiguredSettingsNotificationsRouteScreen() {
             value={deviceNotificationsOn}
             onValueChange={handleDeviceNotificationsChange}
           />
-          <SettingsSwitchRow
-            icon="person.badge.clock"
-            label={gt`Only when a thread needs you`}
-            subtitle={
-              needsYouFilterAvailable
-                ? gt`Alert only for a thread waiting on your answer, approval or plan, or one that answered within ${{ minutes: quickReplyMinutes }} min of your message (Quick reply window). Longer runs, failures and guest requests stay silent.`
-                : gt`Approvals, questions and failures. Finished turns stay quiet.`
-            }
-            disabled={
-              !agentAwarenessPlatform.supported ||
-              !agentAwarenessPushAvailable ||
-              !preferencesReady ||
-              savingOnlyWhenNeeded
-            }
-            value={notificationsOnlyWhenNeeded}
-            onValueChange={(value) =>
-              void saveAlertPreferences({ notificationsOnlyWhenNeeded: value })
-            }
-          />
-          {needsYouFilterAvailable && deviceNotificationsOn && notificationsOnlyWhenNeeded ? (
-            <View className="flex-row items-center gap-4 px-4 py-4">
-              <View className="w-[22px]" />
-              <Text className="flex-1 text-foreground text-lg">
-                <T>Quick reply window</T>
-              </Text>
-              <NumberField
-                value={quickReplyMinutes}
-                min={0}
-                max={MAX_INBOX_QUICK_REPLY_MINUTES}
-                label={gt`Quick reply window`}
-                formatValue={(value) => `${value} min`}
-                onValueChange={(value) =>
-                  void saveAlertPreferences({ inboxQuickReplyMinutes: value })
-                }
-              />
-            </View>
+          {!usesPushService ? (
+            <SettingsSwitchRow
+              icon="person.badge.clock"
+              label={gt`Only when a thread needs you`}
+              subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
+              disabled={!agentAwarenessPlatform.supported || alertsDisabled}
+              value={notificationsOnlyWhenNeeded}
+              onValueChange={(value) =>
+                void saveAlertPreferences({ notificationsOnlyWhenNeeded: value })
+              }
+            />
           ) : null}
           <SettingsSwitchRow
             disabled={
@@ -697,6 +680,67 @@ function ConfiguredSettingsNotificationsRouteScreen() {
             />
           ) : null}
         </SettingsSection>
+        {usesPushService ? (
+          <SettingsSection title={gt`Alert me about`}>
+            {(
+              [
+                ["notifyOnAgentMessage", "text.bubble", gt`Agent notifications`],
+                ["notifyOnInput", "questionmark.bubble", gt`Input requests`],
+                [
+                  "notifyOnPinned",
+                  "pin",
+                  gt`Pinned threads`,
+                  gt`All alerts from pinned threads, even when a category is off.`,
+                ],
+                ["notifyOnApproval", "person.fill.checkmark", gt`Approval requests`],
+                ["notifyOnCompletion", "checkmark.circle", gt`Completed tasks`],
+                ["notifyOnFailure", "exclamationmark.circle", gt`Failures`],
+                ["quickReplies", "clock", gt`Quick replies and plans`],
+              ] as const
+            ).map(([key, icon, label, subtitle]) => (
+              <SettingsSwitchRow
+                key={key}
+                icon={icon}
+                label={label}
+                subtitle={subtitle}
+                disabled={alertsDisabled}
+                value={categories[key]}
+                onValueChange={(value) =>
+                  void saveAlertPreferences({
+                    notificationCategories: { ...categories, [key]: value },
+                  })
+                }
+              />
+            ))}
+            {categories.quickReplies ? (
+              <View className="flex-row items-center gap-4 px-4 py-4">
+                <View className="w-[22px]" />
+                <Text className="flex-1 text-foreground text-lg">
+                  <T>Quick reply window</T>
+                </Text>
+                <NumberField
+                  value={quickReplyMinutes}
+                  min={0}
+                  max={MAX_INBOX_QUICK_REPLY_MINUTES}
+                  label={gt`Quick reply window`}
+                  formatValue={(value) => `${value} min`}
+                  onValueChange={(value) =>
+                    void saveAlertPreferences({ inboxQuickReplyMinutes: value })
+                  }
+                />
+              </View>
+            ) : null}
+            <ListActionRow
+              icon="line.3.horizontal.decrease.circle"
+              label={gt`Use focused preset`}
+              description={gt`Only agent notifications, input requests and pinned threads.`}
+              disabled={alertsDisabled}
+              onPress={() =>
+                void saveAlertPreferences({ notificationCategories: focusedNotifications })
+              }
+            />
+          </SettingsSection>
+        ) : null}
       </ScrollView>
     </SettingsScreen>
   );

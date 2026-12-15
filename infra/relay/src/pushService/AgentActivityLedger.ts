@@ -1,7 +1,7 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { RelayAgentActivityState } from "@t3tools/contracts/relay";
 
-import type { NeedsYouThread, ThreadAgentActivity } from "./threadAgentActivity.ts";
+import type { ThreadAgentActivity } from "./threadAgentActivity.ts";
 
 // Same window as the server's relay publisher: a run can end moments before its
 // continuation starts, and a removed card may only be a transient gap.
@@ -45,8 +45,8 @@ export class AgentActivityLedger {
     return [...this.rows.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
-  completedThread(environmentId: EnvironmentId, threadId: ThreadId): NeedsYouThread | null {
-    return this.latest.get(environmentId)?.get(threadId)?.completedThread ?? null;
+  activity(environmentId: EnvironmentId, threadId: ThreadId): ThreadAgentActivity | undefined {
+    return this.latest.get(environmentId)?.get(threadId);
   }
 
   /** A lost connection voids its pending confirmations; the reconnect snapshot opens new ones. */

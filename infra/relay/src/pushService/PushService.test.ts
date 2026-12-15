@@ -65,12 +65,14 @@ const state = (
 const activityOf = (
   states: ReadonlyArray<RelayAgentActivityState>,
   completedThread: (state: RelayAgentActivityState) => NeedsYouThread | null = () => null,
+  pinned: ReadonlyArray<ThreadId> = [],
 ) =>
   new Map<ThreadId, ThreadAgentActivity>(
     states.map((value) => [
       value.threadId,
       {
         state: value,
+        pinned: pinned.includes(value.threadId),
         subagentRequestId: null,
         unsettledCompletion: null,
         completedThread: completedThread(value),
@@ -170,6 +172,179 @@ const withPushService = <A, E>(
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 describe("PushService", () => {
+  it.effect.each([200, 500])(
+    "only suppresses a duplicate completion after a successful agent alert (APNs %i)",
+    (status) =>
+      withPushService(status, (requests) =>
+        Effect.gen(function* () {
+          const push = yield* PushService.PushService;
+          const phone = device("push-token");
+          yield* push.registerDevice(phone);
+          const alert = {
+            id: "deploy",
+            runId: RunId.make("run-deploy/preview"),
+            threadId: ThreadId.make("deploy/preview"),
+            title: "Preview ready",
+            message: "Open the thread to review.",
+          };
+          yield* push.reportPresence({ clientId: "mac", active: true });
+          yield* push.notify(homeServer, { ...alert, id: "desktop" });
+          yield* push.reportPresence({ clientId: "mac", active: false });
+          yield* push.notify(homeServer, alert);
+          yield* push.notify(homeServer, alert);
+          expect((yield* push.snapshot).aggregate).toBeNull();
+
+          expect(requests).toHaveLength(1);
+          const running = state(homeServer, alert.threadId, "running");
+          yield* push.ingest({
+            source: "home server",
+            environmentId: homeServer,
+            activity: activityOf([running]),
+            replace: true,
+          });
+          yield* push.ingest({
+            source: "home server",
+            environmentId: homeServer,
+            activity: activityOf(
+              [{ ...running, phase: "completed" }],
+              answeredAfter({ [alert.threadId]: 1 }),
+            ),
+            replace: false,
+          });
+          yield* TestClock.adjust(PUBLISH_CONFIRM_MS);
+          expect(requests).toHaveLength(status === 200 ? 1 : 2);
+          yield* push.registerDevice({
+            ...phone,
+            preferences: { ...phone.preferences, notifyOnCompletion: false },
+          });
+          yield* push.notify(homeServer, { ...alert, id: "only-when-needed" });
+          expect(requests).toHaveLength(status === 200 ? 1 : 2);
+          expect(requests[0]).toMatchObject({
+            pushType: "alert",
+            payload: {
+              aps: { alert: { title: alert.title, body: alert.message } },
+              body: {
+                environmentId: homeServer,
+                threadId: alert.threadId,
+                deepLink: "/threads/env-home/deploy%2Fpreview",
+              },
+            },
+          });
+        }),
+      ),
+  );
+
+  it.effect("alerts only for agent messages even when a thread needs approval", () =>
+    withPushService(200, (requests) =>
+      Effect.gen(function* () {
+        const push = yield* PushService.PushService;
+        const phone = device("push-token");
+        yield* push.registerDevice({
+          ...phone,
+          preferences: {
+            ...phone.preferences,
+            notifyOnApproval: false,
+            notifyOnInput: false,
+            notifyOnCompletion: false,
+            notifyOnFailure: false,
+            notifyOnAgentMessage: true,
+          },
+        });
+        const running = state(homeServer, "Checkout", "running");
+        yield* push.ingest({
+          source: "home server",
+          environmentId: homeServer,
+          activity: activityOf([running]),
+          replace: true,
+        });
+        yield* push.ingest({
+          source: "home server",
+          environmentId: homeServer,
+          activity: activityOf([{ ...running, phase: "waiting_for_approval" }]),
+          replace: false,
+        });
+        yield* push.notify(homeServer, {
+          id: "agent-message",
+          runId: null,
+          threadId: running.threadId,
+          title: "Preview ready",
+          message: "Ready to review.",
+        });
+        expect(requests.map((request) => request.payload.aps.alert?.title)).toEqual([
+          "Preview ready",
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("alerts for questions and pinned threads on both push and Live Activities", () =>
+    withPushService(200, (requests) =>
+      Effect.gen(function* () {
+        const push = yield* PushService.PushService;
+        for (const id of ["phone", "tablet"]) {
+          const base = device(id);
+          yield* push.registerDevice({
+            ...base,
+            deviceId: id,
+            preferences: {
+              ...base.preferences,
+              notifyOnAgentMessage: true,
+              notifyOnPinned: true,
+              notifyOnApproval: false,
+              notifyOnCompletion: false,
+              notifyOnFailure: false,
+            },
+          });
+        }
+        const watch = state(homeServer, "Watch", "running");
+        const other = state(homeServer, "Other", "running");
+        const send = (states: ReadonlyArray<RelayAgentActivityState>, replace = false) =>
+          push.ingest({
+            source: "home server",
+            environmentId: homeServer,
+            activity: activityOf(states, undefined, [watch.threadId]),
+            replace,
+          });
+        yield* send([watch, other], true);
+        yield* push.ingest({
+          source: "macbook",
+          environmentId: macbook,
+          activity: activityOf([]),
+          replace: true,
+        });
+        yield* push.registerLiveActivity({ deviceId: "tablet", activityPushToken: "card" });
+        yield* send([{ ...other, phase: "waiting_for_approval" }]);
+        yield* send([{ ...other, phase: "waiting_for_input" }]);
+        yield* send([{ ...other, phase: "failed" }]);
+        yield* send([{ ...watch, phase: "waiting_for_approval" }]);
+        yield* send([{ ...watch, phase: "failed" }]);
+        const busy = Array.from({ length: 5 }, (_, i) => state(homeServer, String(i), "running"));
+        yield* send([watch, other, ...busy]);
+        yield* send([
+          { ...other, phase: "completed" },
+          { ...watch, phase: "completed" },
+        ]);
+        yield* TestClock.adjust(PUBLISH_CONFIRM_MS);
+        // Wait for the confirmation to release the service lock after delivering both publications.
+        yield* send([]);
+        expect(
+          requests.flatMap(({ url, payload }) =>
+            payload.aps.alert ? [[url.split("/").at(-1), payload.aps.alert.title]] : [],
+          ),
+        ).toEqual([
+          ["phone", "Other"],
+          ["card", "Other"],
+          ["phone", "Watch"],
+          ["card", "Watch"],
+          ["phone", "Watch"],
+          ["card", "Watch"],
+          ["phone", "Watch"],
+          ["tablet", "Watch"],
+        ]);
+      }),
+    ),
+  );
+
   it.effect("notifies a device without a Live Activity under its own bundle", () =>
     withPushService(200, (requests) =>
       Effect.gen(function* () {

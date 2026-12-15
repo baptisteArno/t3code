@@ -132,6 +132,18 @@ const ThreadProject = Schema.Struct({
 });
 const isThreadProject = Schema.is(ThreadProject);
 
+const NotificationCategories = Schema.Struct({
+  notifyOnAgentMessage: Schema.Boolean,
+  notifyOnInput: Schema.Boolean,
+  notifyOnPinned: Schema.Boolean,
+  notifyOnApproval: Schema.Boolean,
+  notifyOnCompletion: Schema.Boolean,
+  notifyOnFailure: Schema.Boolean,
+  quickReplies: Schema.Boolean,
+});
+export type NotificationCategories = typeof NotificationCategories.Type;
+const isNotificationCategories = Schema.is(NotificationCategories);
+
 export interface Preferences {
   readonly readAloud?: ReadAloudSettings;
   readonly navigationTabOrder?: readonly string[];
@@ -144,7 +156,8 @@ export interface Preferences {
   readonly pullRequestActivityVisibility?: PullRequestActivityVisibility;
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly liveActivitiesEnabled?: boolean;
-  /** Filter notifications to threads needing attention. */
+  readonly notificationCategories?: NotificationCategories;
+  readonly agentNotificationsOnly?: boolean;
   readonly notificationsOnlyWhenNeeded?: boolean;
   readonly themeId?: MobileThemeId;
   readonly lightThemeId?: MobileThemeId;
@@ -280,6 +293,8 @@ function sanitizePreferences(
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
     pullRequestMergeMethod?: PullRequestMergeMethod;
     liveActivitiesEnabled?: boolean;
+    notificationCategories?: NotificationCategories;
+    agentNotificationsOnly?: boolean;
     notificationsOnlyWhenNeeded?: boolean;
     themeId?: MobileThemeId;
     lightThemeId?: MobileThemeId;
@@ -378,6 +393,12 @@ function sanitizePreferences(
 
   if (typeof parsed.liveActivitiesEnabled === "boolean") {
     preferences.liveActivitiesEnabled = parsed.liveActivitiesEnabled;
+  }
+  if (isNotificationCategories(parsed.notificationCategories)) {
+    preferences.notificationCategories = parsed.notificationCategories;
+  }
+  if (typeof parsed.agentNotificationsOnly === "boolean") {
+    preferences.agentNotificationsOnly = parsed.agentNotificationsOnly;
   }
   const onlyWhenNeeded = parsed.notificationsOnlyWhenNeeded ?? parsed.notifyOnlyWhenNeeded;
   if (typeof onlyWhenNeeded === "boolean") {
