@@ -19099,6 +19099,7 @@
   "4289aa2fe13992f5": "Idioma",
   "3ac964c639e5b2de": "Formato de hora",
   "6a994710fa6038b8": "Notificaciones en la app",
+  "32174986070f1fd5": "Solo notificaciones enviadas por agentes",
   "34e6a30e96e3a25c": "Agrupación de proyectos",
   "c1ad7ceaf68ebad5": "Orden de proyectos",
   "557a6e22489fb58d": "Sección En curso",
@@ -23692,6 +23693,7 @@
   "5b0b2e00b2dee2be": "Vista previa del archivo",
   "64a73feb37f5cf47": "Ventana de respuesta rápida",
   "e73178cfe1e3826f": "Ventana de respuesta rápida en minutos",
+  "e7fe79b0e4ebe2c8": "Silencia los avisos automáticos, incluidos los de aprobaciones, preguntas, errores y tareas completadas.",
   "477d41c9498a97ca": "Restablecer la ventana de respuesta rápida al valor predeterminado",
   "507976f1a62a7cfe": ["Ocultar archivos de prueba y ", ["setting"]],
   "3140a16809b6e264": [

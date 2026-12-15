@@ -7,6 +7,7 @@ import {
   ThreadHistoryController,
 } from "@t3tools/client-runtime/state/threads";
 import { PullRequestDiffLoader } from "@t3tools/client-runtime/state/pull-requests";
+import type { AgentNotification, EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
@@ -38,7 +39,18 @@ export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
 
 const layerProvidedConnectionPlatform = ConnectionPlatform.layer.pipe(Layer.provide(Runtime.layer));
 
+type NotificationListener = (environmentId: EnvironmentId, alert: AgentNotification) => void;
+const notificationListeners = new Set<NotificationListener>();
+
+export function subscribeAgentNotifications(listener: NotificationListener) {
+  notificationListeners.add(listener);
+  return () => notificationListeners.delete(listener);
+}
+
 const layerSnapshotLoader = Layer.mergeAll(
+  Layer.succeed(ClientCapabilities.AgentNotificationListener, (environmentId, alert) => {
+    for (const listener of notificationListeners) listener(environmentId, alert);
+  }),
   BoundedThreadSnapshotLoader.layer,
   ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,

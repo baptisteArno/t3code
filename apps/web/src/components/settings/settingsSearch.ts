@@ -891,6 +891,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification toast popup completion input approval failure")],
   },
   {
+    id: "agent-notifications-only",
+    title: msg("Only notifications sent by agents"),
+    to: "/settings/general",
+    searchTerms: ["send_notification"],
+  },
+  {
     id: "notify-only-when-needed",
     title: msg("Only when a thread needs you"),
     to: "/settings/general",

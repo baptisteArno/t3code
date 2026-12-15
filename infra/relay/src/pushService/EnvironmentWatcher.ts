@@ -41,8 +41,11 @@ const watchOnce = Effect.fn("EnvironmentWatcher.watch")(function* (
     environmentId,
   });
 
-  yield* rpc[ORCHESTRATION_V2_WS_METHODS.subscribeShell]({}).pipe(
+  yield* rpc[ORCHESTRATION_V2_WS_METHODS.subscribeShell]({ acceptAgentNotifications: true }).pipe(
     Stream.runForEach((item) => {
+      if (item.kind === "cursor" && item.agentNotification !== undefined) {
+        return push.notify(environmentId, item.agentNotification);
+      }
       const change = shell.apply(item);
       return change === null
         ? Effect.void

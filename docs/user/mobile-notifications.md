@@ -8,6 +8,14 @@ Get push alerts, Live Activities, and home-screen widgets on iOS and Android whe
 - Enable **Publish agent activity** in **Settings → Sharing & access** on the host.
 - Enable **Device Notifications** in **Settings → Notifications** on mobile (Android requires Android 7.0+ and Google Play services).
 
+## Ask for a notification during a run
+
+In the personal fork, ask the agent to notify you at a milestone, for example “Let me know when the preview is ready, then keep running the tests.” The agent can use `send_notification` without pausing its work. Tap the alert to open the thread. Keep sensitive details out of the message because it can appear on your lock screen.
+
+To silence all automatic alerts, including approval requests and errors, turn on **Only notifications sent by agents**. On web and desktop, enable system or in-app notifications under **Settings → General → Notifications** first. On iPhone, use **Settings → Notifications** in a build connected to the fork’s push service. The two filters are mutually exclusive. Live Activities still update silently.
+
+Alerts are live only. A snoozed thread or the **Only when a thread needs you** filter can silence them. While you are active in the desktop app, the iPhone stays quiet.
+
 ## Live updates and widgets
 
 - **Live progress**: Enable **Live Activity Updates** (iOS), **Agent Live Updates** (Android 16+, check **Live Update Settings** if missing), or **Ongoing Agent Activity** (older Android). Finished results stay visible for up to 15 minutes.

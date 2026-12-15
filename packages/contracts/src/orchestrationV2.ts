@@ -3031,6 +3031,18 @@ export const OrchestrationV2ShellResumable = Schema.Struct({
 });
 export type OrchestrationV2ShellResumable = typeof OrchestrationV2ShellResumable.Type;
 
+export const AgentNotificationContent = Schema.Struct({
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
+  message: TrimmedNonEmptyString.check(Schema.isMaxLength(240)),
+});
+export const AgentNotification = Schema.Struct({
+  ...AgentNotificationContent.fields,
+  runId: Schema.NullOr(RunId),
+  threadId: ThreadId,
+  id: Schema.String,
+});
+export type AgentNotification = typeof AgentNotification.Type;
+
 export const OrchestrationV2ShellStreamItemBase = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("synchronized"),
@@ -3047,6 +3059,8 @@ export const OrchestrationV2ShellStreamItemBase = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("cursor"),
     sequence: NonNegativeInt,
+    /** Live only. A zero cursor carries the alert without advancing the replay position. */
+    agentNotification: Schema.optionalKey(AgentNotification),
   }),
   Schema.Struct({
     kind: Schema.Literal("snapshot"),
@@ -4659,6 +4673,7 @@ export const OrchestrationV2SubscribeShellInput = Schema.Struct({
   compactIds: Schema.optionalKey(Schema.Boolean),
   /** Accepts `cursor` sequence heartbeats and sparse `thread.patched` deltas on the stream. */
   acceptShellDeltas: Schema.optionalKey(Schema.Boolean),
+  acceptAgentNotifications: Schema.optionalKey(Schema.Boolean),
 });
 export type OrchestrationV2SubscribeShellInput = typeof OrchestrationV2SubscribeShellInput.Type;
 

@@ -1,4 +1,5 @@
 import {
+  type AgentNotification,
   type AuthClientPresentationMetadata,
   type DesktopSshEnvironmentBootstrap,
   type DesktopSshEnvironmentTarget,
@@ -61,6 +62,12 @@ export class TimelineHistoryGaps extends Context.Reference<boolean>(
   "@t3tools/client-runtime/platform/capabilities/TimelineHistoryGaps",
   { defaultValue: () => false },
 ) {}
+
+export class AgentNotificationListener extends Context.Reference<
+  ((environmentId: EnvironmentId, alert: AgentNotification) => void) | undefined
+>("@t3tools/client-runtime/platform/capabilities/AgentNotificationListener", {
+  defaultValue: () => undefined,
+}) {}
 
 export class ClientPresentation extends Context.Service<
   ClientPresentation,

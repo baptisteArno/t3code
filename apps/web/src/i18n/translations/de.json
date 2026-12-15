@@ -19172,6 +19172,7 @@
   "4289aa2fe13992f5": "Sprache",
   "3ac964c639e5b2de": "Uhrzeitformat",
   "6a994710fa6038b8": "In-App-Benachrichtigungen",
+  "32174986070f1fd5": "Nur von Agenten gesendete Benachrichtigungen",
   "34e6a30e96e3a25c": "Projektgruppierung",
   "c1ad7ceaf68ebad5": "Projektreihenfolge",
   "557a6e22489fb58d": "Bereich „In Arbeit“",
@@ -23766,6 +23767,7 @@
   "5b0b2e00b2dee2be": "Dateivorschau",
   "64a73feb37f5cf47": "Zeitfenster für schnelle Antworten",
   "e73178cfe1e3826f": "Zeitfenster für schnelle Antworten in Minuten",
+  "e7fe79b0e4ebe2c8": "Automatische Hinweise zu Genehmigungen, Fragen, Fehlern und abgeschlossenen Aufgaben stummschalten.",
   "477d41c9498a97ca": "Zeitfenster für schnelle Antworten auf Standard zurücksetzen",
   "507976f1a62a7cfe": ["Testdateien und ", ["setting"], " ausblenden"],
   "3140a16809b6e264": [

@@ -532,6 +532,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
+    ...(settings.agentNotificationsOnly !== DEFAULT_UNIFIED_SETTINGS.agentNotificationsOnly
+      ? [gt`Only notifications sent by agents`]
+      : []),
     ...(settings.notifyOnlyWhenNeeded !== DEFAULT_UNIFIED_SETTINGS.notifyOnlyWhenNeeded
       ? [gt`Only when a thread needs you`]
       : []),
@@ -736,6 +739,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
+      agentNotificationsOnly: DEFAULT_UNIFIED_SETTINGS.agentNotificationsOnly,
       notifyOnlyWhenNeeded: DEFAULT_UNIFIED_SETTINGS.notifyOnlyWhenNeeded,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
@@ -959,6 +963,21 @@ export function GeneralSettingsPanel() {
         />
         {notificationsOn ? (
           <SettingsRow
+            {...setting("agent-notifications-only")}
+            description={gt`Mute automatic alerts, including approvals, questions, errors and completed tasks.`}
+            control={
+              <Switch
+                checked={settings.agentNotificationsOnly}
+                onCheckedChange={(checked) =>
+                  updateSettings({ agentNotificationsOnly: checked, notifyOnlyWhenNeeded: false })
+                }
+                aria-label={gt`Only notifications sent by agents`}
+              />
+            }
+          />
+        ) : null}
+        {notificationsOn ? (
+          <SettingsRow
             {...setting("notify-only-when-needed")}
             description={gt`Alert only for a thread waiting on your answer, approval or plan, or one that answered within ${{ minutes: settings.sidebarInboxQuickReplyMinutes }} min of your message (Quick reply window). Longer runs, failures and guest requests stay silent.`}
             resetAction={
@@ -977,7 +996,7 @@ export function GeneralSettingsPanel() {
               <Switch
                 checked={settings.notifyOnlyWhenNeeded}
                 onCheckedChange={(checked) =>
-                  updateSettings({ notifyOnlyWhenNeeded: Boolean(checked) })
+                  updateSettings({ notifyOnlyWhenNeeded: checked, agentNotificationsOnly: false })
                 }
                 aria-label={gt`Only when a thread needs you`}
               />

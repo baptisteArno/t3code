@@ -6,6 +6,7 @@ import {
   RelayApnsEnvironment,
   type RelayAgentActivityState,
 } from "@t3tools/contracts/relay";
+import type { RecentAgentNotifications } from "@t3tools/shared/agentAwareness";
 import * as Schema from "effect/Schema";
 
 import { statusForPhase } from "../agentActivity/agentActivityAggregate.ts";
@@ -69,6 +70,7 @@ export type ChosenDelivery =
 
 interface DeliveryInput {
   readonly device: PushDevice;
+  readonly recent: RecentAgentNotifications;
   readonly aggregate: RelayAgentActivityAggregateState | null;
   readonly state?: RelayAgentActivityState | null;
   readonly nowMs: number;
@@ -91,14 +93,21 @@ function alertPreferences(input: DeliveryInput) {
   const { preferences } = input.device;
   const minutes = preferences.needsYouQuickReplyMinutes;
   const silent = (row: ActivityRow): boolean => {
-    if (minutes === undefined || row.phase !== "completed") return false;
+    if (row.phase !== "completed") return false;
     const thread = input.completedThread(row.environmentId, row.threadId);
-    return thread === null || !threadNeedsYouNow(thread, minutes);
+    if (minutes !== undefined) return thread === null || !threadNeedsYouNow(thread, minutes);
+    return input.recent.covers(
+      row.environmentId,
+      row.threadId,
+      thread?.latestRun?.runId ?? null,
+      input.nowMs,
+      input.device.deviceId,
+    );
   };
-  const alertable = (aggregate: RelayAgentActivityAggregateState) =>
-    minutes === undefined
-      ? aggregate
-      : { ...aggregate, activities: aggregate.activities.filter((row) => !silent(row)) };
+  const alertable = (aggregate: RelayAgentActivityAggregateState) => ({
+    ...aggregate,
+    activities: aggregate.activities.filter((row) => !silent(row)),
+  });
   return {
     preferences: minutes === undefined ? preferences : { ...preferences, notifyOnCompletion: true },
     silent,

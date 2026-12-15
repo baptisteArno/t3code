@@ -24,9 +24,11 @@ import {
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { McpSchema, McpServer } from "effect/ai";
 
@@ -375,6 +377,43 @@ it.effect("returns an HTML render reference that Codex and Claude tool rows both
               McpToolAccessTestkit.liveThreadShell(fullAccessThreadId, {
                 runtimeMode: "full-access",
                 activeRunId: RunId.make("mcp-core-full-run"),
+              }),
+            ],
+          }),
+        ),
+      ),
+    ),
+  ),
+);
+
+it.effect("publishes an alert for the calling thread without ending its run", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const listening = yield* threads.notifications.pipe(
+      Stream.runHead,
+      Effect.forkChild({ startImmediately: true }),
+    );
+    const content = { title: "Deploy ready", message: "Health checks passed." };
+    const result = yield* server
+      .callTool({ name: "send_notification", arguments: content })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+    expect(result.isError).not.toBe(true);
+    expect(yield* Fiber.join(listening)).toMatchObject({ value: { ...content, threadId } });
+    expect((yield* threads.getThreadShell(threadId))?.activeRunId).toBe("mcp-alert-run");
+  }).pipe(
+    Effect.provide(
+      McpHttpServer.layerMessageToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(McpProviderSessions.layer),
+        Layer.provideMerge(
+          layerCoreSupport({
+            seedThreads: [
+              McpToolAccessTestkit.liveThreadShell(threadId, {
+                activeRunId: RunId.make("mcp-alert-run"),
               }),
             ],
           }),

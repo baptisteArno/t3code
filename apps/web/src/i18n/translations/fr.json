@@ -19200,6 +19200,7 @@
   "4289aa2fe13992f5": "Langue",
   "3ac964c639e5b2de": "Format de l’heure",
   "6a994710fa6038b8": "Notifications dans l’app",
+  "32174986070f1fd5": "Uniquement les notifications envoyées par les agents",
   "34e6a30e96e3a25c": "Regroupement des projets",
   "c1ad7ceaf68ebad5": "Ordre des projets",
   "557a6e22489fb58d": "Section En cours",
@@ -23800,6 +23801,7 @@
   "5b0b2e00b2dee2be": "Aperçu du fichier",
   "64a73feb37f5cf47": "Délai de réponse rapide",
   "e73178cfe1e3826f": "Délai de réponse rapide en minutes",
+  "e7fe79b0e4ebe2c8": "Coupe les alertes automatiques, y compris les demandes d’approbation, les questions, les erreurs et les fins de tâche.",
   "477d41c9498a97ca": "Rétablir le délai de réponse rapide par défaut",
   "507976f1a62a7cfe": ["Masquer les fichiers de test et ", ["setting"]],
   "3140a16809b6e264": [

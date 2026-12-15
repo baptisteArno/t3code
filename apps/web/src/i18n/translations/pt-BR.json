@@ -19130,6 +19130,7 @@
   "4289aa2fe13992f5": "Idioma",
   "3ac964c639e5b2de": "Formato de horário",
   "6a994710fa6038b8": "Notificações no app",
+  "32174986070f1fd5": "Somente notificações enviadas por agentes",
   "34e6a30e96e3a25c": "Agrupamento de projetos",
   "c1ad7ceaf68ebad5": "Ordem dos projetos",
   "557a6e22489fb58d": "Seção Trabalhando",
@@ -23701,6 +23702,7 @@
   "5b0b2e00b2dee2be": "Pré-visualizar arquivo",
   "64a73feb37f5cf47": "Janela de resposta rápida",
   "e73178cfe1e3826f": "Janela de resposta rápida em minutos",
+  "e7fe79b0e4ebe2c8": "Silencia os alertas automáticos, incluindo pedidos de aprovação, perguntas, erros e tarefas concluídas.",
   "477d41c9498a97ca": "Redefinir a janela de resposta rápida para o padrão",
   "507976f1a62a7cfe": ["Ocultar arquivos de teste e ", ["setting"]],
   "3140a16809b6e264": [

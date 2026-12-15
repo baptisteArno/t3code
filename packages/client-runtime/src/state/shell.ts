@@ -33,6 +33,7 @@ import { connectionProjectionPhase, type PreparedConnection } from "../connectio
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as ConnectionWakeups from "../connection/wakeups.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
+import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { runCachePersistence } from "./cachePersistence.ts";
 import {
@@ -252,6 +253,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   const cache = yield* Persistence.EnvironmentCacheStore;
   const snapshotLoader = yield* ShellSnapshotLoader.ShellSnapshotLoader;
+  const onNotification = yield* ClientCapabilities.AgentNotificationListener;
   const wakeups = yield* Effect.serviceOption(ConnectionWakeups.ConnectionWakeups);
   const registry = yield* Effect.serviceOption(EnvironmentRegistry.EnvironmentRegistry);
   const environmentId = supervisor.target.environmentId;
@@ -595,6 +597,10 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       deltas = [];
     };
     for (const item of items) {
+      if (item.kind === "cursor" && item.agentNotification !== undefined) {
+        onNotification?.(environmentId, item.agentNotification);
+        continue;
+      }
       if (item.kind === "snapshot-required") {
         snapshotRequired = true;
         deltas = [];
@@ -1177,6 +1183,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
           compactShell: true as const,
           compactIds: true as const,
           acceptShellDeltas: true as const,
+          ...(onNotification ? { acceptAgentNotifications: true as const } : {}),
         };
         if (attemptId === null) {
           return { ...omission, requestCompletionMarker: true as const };

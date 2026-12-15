@@ -20592,6 +20592,7 @@
   "4289aa2fe13992f5": "Język",
   "3ac964c639e5b2de": "Format czasu",
   "6a994710fa6038b8": "Powiadomienia w aplikacji",
+  "32174986070f1fd5": "Tylko powiadomienia wysłane przez agentów",
   "34e6a30e96e3a25c": "Grupowanie projektów",
   "c1ad7ceaf68ebad5": "Kolejność projektów",
   "557a6e22489fb58d": "Sekcja robocza",
@@ -25398,6 +25399,7 @@
   "5b0b2e00b2dee2be": "Preview file",
   "64a73feb37f5cf47": "Quick reply window",
   "e73178cfe1e3826f": "Quick reply window in minutes",
+  "e7fe79b0e4ebe2c8": "Wycisz automatyczne powiadomienia, w tym prośby o zatwierdzenie, pytania, błędy i informacje o ukończeniu zadań.",
   "477d41c9498a97ca": "Reset quick reply window to default",
   "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
   "3140a16809b6e264": [

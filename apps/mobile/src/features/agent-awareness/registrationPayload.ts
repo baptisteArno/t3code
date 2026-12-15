@@ -34,11 +34,10 @@ export function makeRelayDeviceRegistrationRequest(
   ),
 ): RelayDeviceRegistrationRequest {
   const pushAvailable = supportsAgentAwarenessPush();
-  // Only the fork's push service, which serves iOS, tells a quick reply from any completion.
+  const usesPushService = input.platform !== "android" && input.usesPushService === true;
+  const agentOnly = usesPushService && input.preferences.agentNotificationsOnly === true;
   const quickReplies =
-    input.platform !== "android" &&
-    input.usesPushService === true &&
-    input.preferences.notificationsOnlyWhenNeeded === true;
+    usesPushService && !agentOnly && input.preferences.notificationsOnlyWhenNeeded === true;
   const liveActivitiesEnabled =
     pushAvailable &&
     input.preferences.liveActivitiesEnabled !== false &&
@@ -59,10 +58,11 @@ export function makeRelayDeviceRegistrationRequest(
     preferences: {
       liveActivitiesEnabled,
       notificationsEnabled: pushAvailable && input.notificationsEnabled,
-      notifyOnApproval: true,
-      notifyOnInput: true,
-      notifyOnCompletion: input.preferences.notificationsOnlyWhenNeeded !== true,
-      notifyOnFailure: !quickReplies,
+      notifyOnApproval: !agentOnly,
+      notifyOnInput: !agentOnly,
+      notifyOnCompletion: !agentOnly && input.preferences.notificationsOnlyWhenNeeded !== true,
+      notifyOnFailure: !agentOnly && !quickReplies,
+      ...(agentOnly ? { notifyOnAgentMessage: true } : {}),
       ...(quickReplies
         ? {
             needsYouQuickReplyMinutes:
