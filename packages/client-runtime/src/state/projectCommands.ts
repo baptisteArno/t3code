@@ -25,6 +25,7 @@ import type { EnvironmentProject } from "./models.ts";
 import {
   createAtomCommandScheduler,
   createEnvironmentCommand,
+  createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "./runtime.ts";
@@ -168,6 +169,26 @@ export function createProjectEnvironmentAtoms<R, E>(
           request(WS_METHODS.projectsListEntries, input),
           (result, isCurrent) => fileMetadata.rememberEntries(input.cwd, result.entries, isCurrent),
         ),
+    }),
+    diffSiblingFiles: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:projects:diff-sibling-files",
+      idleTtlMs: 0,
+      execute: ({ cwd, directories }: { cwd: string; directories: ReadonlyArray<string> }) =>
+        Effect.forEach(
+          directories,
+          (directoryPath) =>
+            request(WS_METHODS.projectsListEntries, { cwd, directoryPath }).pipe(
+              Effect.map(({ entries }) =>
+                entries
+                  .filter((entry) => entry.kind === "file" && !entry.ignored)
+                  .map((entry) => entry.path)
+                  .sort((a, b) => a.localeCompare(b)),
+              ),
+              // A removed directory can still have changes in the diff.
+              Effect.orElseSucceed(() => []),
+            ),
+          { concurrency: 4 },
+        ).pipe(Effect.map((groups) => groups.flat())),
     }),
     listIgnoredFiles: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:projects:list-ignored-files",

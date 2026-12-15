@@ -3,10 +3,11 @@ import { alchemyDiffIcons, alchemyDiffRole } from "@t3tools/shared/alchemyDiffIc
 import type { DiffFileRules } from "@t3tools/shared/diffFileRules";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
-import { useState, type ReactElement } from "react";
+import { use, useState, type ReactElement } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
+import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
@@ -17,6 +18,7 @@ import {
   flattenReviewFileTree,
   type ReviewFileStatus,
   type ReviewTreeFile,
+  type ReviewTreeEntry,
   type ReviewTreeRow,
 } from "./reviewFileTreeRows";
 
@@ -41,6 +43,7 @@ function ReviewFileTreeRow(props: {
   readonly iconTheme: DiffFileRules["iconTheme"];
   readonly onToggleDirectory: (path: string) => void;
   readonly onSelectFile: (fileId: string) => void;
+  readonly onOpenSibling: (path: string) => void;
 }) {
   const { row } = props;
   const gt = useGT();
@@ -75,21 +78,30 @@ function ReviewFileTreeRow(props: {
   }
 
   const { file } = row;
-  const color = STATUS_COLORS[props.appearance][file.status];
+  const color = file.status === null ? undefined : STATUS_COLORS[props.appearance][file.status];
   const role = props.iconTheme === "alchemy" ? alchemyDiffRole(row.name) : undefined;
   const icon = role ? alchemyDiffIcons[role] : undefined;
-  const statusLabel = {
-    added: gt`Added`,
-    modified: gt`Modified`,
-    deleted: gt`Deleted`,
-    renamed: gt`Renamed`,
-  }[file.status];
+  const statusLabel =
+    file.status === null
+      ? null
+      : {
+          added: gt`Added`,
+          modified: gt`Modified`,
+          deleted: gt`Deleted`,
+          renamed: gt`Renamed`,
+        }[file.status];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${file.path}, ${statusLabel}, +${file.additions}, -${file.deletions}`}
+      accessibilityLabel={
+        file.status === null
+          ? file.path
+          : `${file.path}, ${statusLabel}, +${file.additions}, -${file.deletions}`
+      }
       accessibilityState={{ selected: props.selected }}
-      onPress={() => props.onSelectFile(file.id)}
+      onPress={() =>
+        file.status === null ? props.onOpenSibling(file.workspacePath) : props.onSelectFile(file.id)
+      }
       className={cn(
         "mx-2 flex-row items-center gap-1.5 rounded-[10px] pr-2 active:bg-subtle",
         props.selected && "bg-thread-selected",
@@ -111,21 +123,29 @@ function ReviewFileTreeRow(props: {
         <PierreEntryIcon path={file.path} kind="file" size={15} />
       )}
       <Text
-        className={cn("min-w-0 flex-1 text-sm", props.selected ? "font-t3-bold" : "font-t3-medium")}
+        className={cn(
+          "min-w-0 flex-1 text-sm",
+          file.status === null && "text-foreground-secondary",
+          props.selected ? "font-t3-bold" : "font-t3-medium",
+        )}
         style={{ color }}
         numberOfLines={1}
       >
         {row.name}
       </Text>
-      <Text className="text-2xs font-t3-bold text-adaptive-emerald-700-300">
-        +{formatDiffCount(file.additions)}
-      </Text>
-      <Text className="text-2xs font-t3-bold text-adaptive-rose-700-300">
-        -{formatDiffCount(file.deletions)}
-      </Text>
-      <Text className="w-3 text-center text-xs font-t3-bold" style={{ color }}>
-        {STATUS_LETTERS[file.status]}
-      </Text>
+      {file.status !== null && (
+        <>
+          <Text className="text-2xs font-t3-bold text-adaptive-emerald-700-300">
+            +{formatDiffCount(file.additions)}
+          </Text>
+          <Text className="text-2xs font-t3-bold text-adaptive-rose-700-300">
+            -{formatDiffCount(file.deletions)}
+          </Text>
+          <Text className="w-3 text-center text-xs font-t3-bold" style={{ color }}>
+            {STATUS_LETTERS[file.status]}
+          </Text>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -134,8 +154,10 @@ function ReviewFileTreeRow(props: {
 export function ReviewFileTree(props: {
   readonly iconTheme: DiffFileRules["iconTheme"];
   readonly files: ReadonlyArray<ReviewTreeFile>;
+  readonly siblings: ReadonlyMap<string, string>;
   readonly selectedFileId: string | null;
   readonly onSelectFile: (fileId: string) => void;
+  readonly onOpenSibling: (path: string) => void;
   /** Full-screen use: the bar insets the list sits under. Without it, the pane adjusts itself. */
   readonly contentInset?: { readonly top: number; readonly bottom: number };
   readonly refreshControl?: ReactElement;
@@ -144,7 +166,16 @@ export function ReviewFileTree(props: {
 }) {
   const { themeAppearance } = useAppearancePreferences();
   const [collapsedPaths, setCollapsedPaths] = useState<ReadonlySet<string>>(() => new Set());
-  const rows = flattenReviewFileTree(props.files, collapsedPaths);
+  const closeSheet = use(InspectorSheetContext);
+  const openSibling = (path: string) => {
+    if (closeSheet) closeSheet(() => props.onOpenSibling(path));
+    else props.onOpenSibling(path);
+  };
+  const entries: ReviewTreeEntry[] = [...props.files];
+  for (const [path, workspacePath] of props.siblings) {
+    entries.push({ id: `sibling:${path}`, path, workspacePath, status: null });
+  }
+  const rows = flattenReviewFileTree(entries, collapsedPaths);
   const toggleDirectory = (path: string) => {
     setCollapsedPaths((current) => {
       const next = new Set(current);
@@ -182,6 +213,7 @@ export function ReviewFileTree(props: {
           iconTheme={props.iconTheme}
           onToggleDirectory={toggleDirectory}
           onSelectFile={props.onSelectFile}
+          onOpenSibling={openSibling}
         />
       )}
       ListFooterComponent={<View className="h-2" />}

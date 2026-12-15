@@ -20,6 +20,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   Columns2Icon,
+  FilesIcon,
   FlaskConicalOffIcon,
   FolderTreeIcon,
   PilcrowIcon,
@@ -34,6 +35,8 @@ import { memo, type MouseEvent, useContext, useEffect, useRef, useState } from "
 import { useDiffDefinition } from "./diffs/useDiffDefinition";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
+import { diffSiblingFolders } from "@t3tools/client-runtime/review-changed-file";
+import { projectEnvironment } from "~/state/projects";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { useFileContextMenuHandler } from "../fileContextMenu";
@@ -317,6 +320,7 @@ export default function DiffPanel({
     false,
     Schema.Boolean,
   );
+  const [showSiblings, setShowSiblings] = useState(true);
   const [hideTestFiles, setHideTestFiles] = useHideTestFiles();
   const [baseRefQuery, setBaseRefQuery] = useState("");
   const [baseRefPickerOpen, setBaseRefPickerOpen] = useState(false);
@@ -762,6 +766,7 @@ export default function DiffPanel({
       });
     }
     refreshPreviewQuery();
+    if (siblingFolders) siblingQuery.refresh();
   };
 
   const threadFolderName = activeProject?.title ?? gt`Project folder`;
@@ -1197,6 +1202,37 @@ export default function DiffPanel({
       )?.cwd,
     };
   };
+  const siblingFolders =
+    showSiblings && visible && canReadFiles && fileTreeOpen
+      ? diffSiblingFolders(fileTreeEntries, (filePath) => {
+          const repositoryFile = repositoryFileTarget(filePath);
+          return repositoryFile
+            ? repositoryFile.threadPath
+            : resolveDiffPathForWorkspace({
+                filePath,
+                workspaceRoot: activeCwd,
+                repositoryRoot: diffPathRepositoryRoot,
+              });
+        })
+      : null;
+  const siblingQuery = useEnvironmentQuery(
+    activeThread && activeCwd && siblingFolders?.directories.length
+      ? projectEnvironment.diffSiblingFiles({
+          environmentId: activeThread.environmentId,
+          input: { cwd: activeCwd, directories: siblingFolders.directories },
+        })
+      : null,
+  );
+  const siblings = siblingFolders?.siblings(
+    siblingQuery.data ?? [],
+    (path) => !hidablePaths.has(path),
+  );
+  const siblingPaths = siblings ? [...siblings.keys()] : [];
+  const hidableTreeFileCount =
+    hidableFileCount + siblingPaths.filter((path) => isHiddenDiffFile(diffFileRules, path)).length;
+  const siblingLabel = showSiblings
+    ? gt`Hide other files in the same folders`
+    : gt`Show other files in the same folders`;
   // Only uncommitted and branch changes end at the working tree, the one version that can be shown.
   const workingTreeImagePath = (filePath: string) => {
     if (
@@ -1916,7 +1952,7 @@ export default function DiffPanel({
         >
           <PilcrowIcon className="size-3.5" />
         </SharedTooltipTrigger>
-        {hidableFileCount > 0 && (
+        {hidableTreeFileCount > 0 && (
           <SharedTooltipTrigger
             render={
               <Toggle
@@ -1930,8 +1966,8 @@ export default function DiffPanel({
             label={
               hideTestFiles
                 ? diffFileRules.hidden.length > 0
-                  ? gt`${plural({ count: hidableFileCount }, { one: part`Show ${{ count: hidableFileCount }} hidden file`, other: part`Show ${{ count: hidableFileCount }} hidden files` })}`
-                  : gt`${plural({ count: hidableFileCount }, { one: part`Show ${{ count: hidableFileCount }} hidden test file`, other: part`Show ${{ count: hidableFileCount }} hidden test files` })}`
+                  ? gt`${plural({ count: hidableTreeFileCount }, { one: part`Show ${{ count: hidableTreeFileCount }} hidden file`, other: part`Show ${{ count: hidableTreeFileCount }} hidden files` })}`
+                  : gt`${plural({ count: hidableTreeFileCount }, { one: part`Show ${{ count: hidableTreeFileCount }} hidden test file`, other: part`Show ${{ count: hidableTreeFileCount }} hidden test files` })}`
                 : hideFilesLabel
             }
           >
@@ -2184,7 +2220,38 @@ export default function DiffPanel({
                       entries={fileTreeEntries}
                       selectedPath={selectedFilePath}
                       revealRequestId={selectedFileRevealRequestId}
-                      onSelectFile={revealDiffFile}
+                      siblingPaths={siblingPaths.filter(isPathShown)}
+                      headerAccessory={
+                        canReadFiles && activeCwd ? (
+                          <SharedTooltipTrigger
+                            label={siblingLabel}
+                            render={
+                              <Toggle
+                                aria-label={siblingLabel}
+                                aria-busy={siblingQuery.isPending}
+                                pressed={showSiblings}
+                                onPressedChange={setShowSiblings}
+                                variant="ghost"
+                                size="xs"
+                              />
+                            }
+                          >
+                            {siblingQuery.isPending ? (
+                              <Spinner size="sm" />
+                            ) : (
+                              <FilesIcon className="size-3.5" />
+                            )}
+                          </SharedTooltipTrigger>
+                        ) : null
+                      }
+                      onSelectFile={(path) => {
+                        const workspacePath = siblings?.get(path);
+                        if (workspacePath && panelThreadRef) {
+                          useRightPanelStore.getState().openFile(panelThreadRef, workspacePath);
+                        } else {
+                          revealDiffFile(path);
+                        }
+                      }}
                     />
                   </FileExplorerPane>
                 ) : null}

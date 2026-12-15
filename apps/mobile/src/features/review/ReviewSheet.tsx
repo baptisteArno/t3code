@@ -80,7 +80,13 @@ import { resolveSelectedReviewFileId } from "./reviewPaneSelection";
 import { buildReviewSectionMenu } from "./review-section-menu";
 import { reportShowcaseSceneRendered } from "../showcase/showcaseRenderSignal";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import type { DiffFileRules } from "@t3tools/shared/diffFileRules";
+import {
+  diffSiblingFolders,
+  resolveDiffPathForWorkspace,
+} from "@t3tools/client-runtime/review-changed-file";
+import { projectEnvironment } from "../../state/projects";
+import { useEnvironmentQuery } from "../../state/query";
+import { isHiddenDiffFile, type DiffFileRules } from "@t3tools/shared/diffFileRules";
 import type { useHideTestFilesPreference } from "../pull-requests/usePullRequestFileFilter";
 
 function ReviewHeader(
@@ -93,6 +99,8 @@ function ReviewHeader(
     readonly fileFilter: ReturnType<typeof useHideTestFilesPreference> & {
       readonly rules: DiffFileRules;
     };
+    readonly showSiblings: boolean;
+    readonly toggleSiblings: (() => void) | null;
     readonly showWordWrapToggle: boolean;
     readonly backLabel: string;
     readonly onSelectSection: (sectionId: string) => void;
@@ -183,6 +191,17 @@ function ReviewHeader(
                         selected: props.fileFilter.hideTestFiles,
                         onPress: props.fileFilter.toggle,
                       },
+                      ...(props.toggleSiblings
+                        ? [
+                            {
+                              id: "show-siblings",
+                              title: gt`Show other files in the same folders`,
+                              icon: "folder" as const,
+                              selected: props.showSiblings,
+                              onPress: props.toggleSiblings,
+                            },
+                          ]
+                        : []),
                     ],
                   },
                   ...(props.sectionMenu.turns.length > 0
@@ -385,6 +404,8 @@ interface ReviewFileNavigatorHandle {
 interface ReviewFileNavigatorProps {
   readonly iconTheme: DiffFileRules["iconTheme"];
   readonly files: ReadonlyArray<ReviewTreeFile>;
+  readonly siblings: ReadonlyMap<string, string>;
+  readonly onOpenSibling: (path: string) => void;
   readonly sectionId: string | null;
   readonly onSelectFile: (fileId: string | null) => void;
   readonly ref?: Ref<ReviewFileNavigatorHandle>;
@@ -392,6 +413,8 @@ interface ReviewFileNavigatorProps {
 
 function ReviewFileNavigator({
   files,
+  siblings,
+  onOpenSibling,
   iconTheme,
   sectionId,
   onSelectFile,
@@ -451,6 +474,8 @@ function ReviewFileNavigator({
           iconTheme={iconTheme}
           key={sectionId}
           files={files}
+          siblings={siblings}
+          onOpenSibling={onOpenSibling}
           selectedFileId={selectedFileId}
           onSelectFile={handleSelectFile}
         />
@@ -491,6 +516,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
 
   const {
     error,
+    canReadFiles,
+    repositoryRoot,
     reviewSections,
     selectedSection,
     refreshSelectedSection,
@@ -556,6 +583,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const handlePullToRefresh = async () => {
     setIsPullRefreshing(true);
+    if (siblingFolders) siblingQuery.refresh();
     await refreshSelectedSection();
     setIsPullRefreshing(false);
   };
@@ -697,6 +725,36 @@ export function ReviewSheet(props: ReviewSheetProps) {
     additions: file.additions,
     deletions: file.deletions,
   }));
+  const [showSiblings, setShowSiblings] = useState(true);
+  const canShowSiblings = canReadFiles && selectedThreadCwd && (showsTreeScreen || treeBesideDiff);
+  const siblingFolders =
+    showSiblings && canShowSiblings
+      ? diffSiblingFolders(reviewTreeFiles, (filePath) =>
+          resolveDiffPathForWorkspace({
+            filePath,
+            workspaceRoot: selectedThreadCwd,
+            repositoryRoot: repositoryGroups ? undefined : repositoryRoot,
+          }),
+        )
+      : null;
+  const siblingQuery = useEnvironmentQuery(
+    selectedThreadCwd && siblingFolders?.directories.length
+      ? projectEnvironment.diffSiblingFiles({
+          environmentId,
+          input: { cwd: selectedThreadCwd, directories: siblingFolders.directories },
+        })
+      : null,
+  );
+  const siblings =
+    siblingFolders?.siblings(
+      siblingQuery.data ?? [],
+      (path) => !fileFilter.hideTestFiles || !isHiddenDiffFile(fileFilter.rules, path),
+    ) ?? new Map<string, string>();
+  const handleOpenSibling = (path: string) => {
+    navigation.dispatch(
+      StackActions.push("ThreadFile", { environmentId, threadId, path: path.split("/") }),
+    );
+  };
   const handleOpenFileDiff = (fileId: string) => {
     const file = reviewFiles.find((candidate) => candidate.id === fileId);
     if (!file || !selectedSection || !threadKey) return;
@@ -712,6 +770,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
       iconTheme={fileFilter.rules.iconTheme}
       ref={reviewFileNavigatorRef}
       files={reviewTreeFiles}
+      siblings={siblings}
+      onOpenSibling={handleOpenSibling}
       sectionId={selectedSection?.id ?? null}
       onSelectFile={(fileId) => void handleSelectFile(fileId)}
     />
@@ -879,6 +939,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
         selectedRepositoryKey={selectedRepository?.key ?? null}
         onSelectRepository={handleSelectRepository}
         fileFilter={fileFilter}
+        showSiblings={showSiblings}
+        toggleSiblings={canShowSiblings ? () => setShowSiblings((shown) => !shown) : null}
         showWordWrapToggle={showsNativeDiff && !showTree}
         backLabel={returnsToFiles ? gt`Back to files` : gt`Back to chat`}
         onRefresh={handlePullToRefresh}
@@ -917,6 +979,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
                 key={selectedSection?.id}
                 listKey={fallbackScrollViewKey}
                 files={reviewTreeFiles}
+                siblings={siblings}
+                onOpenSibling={handleOpenSibling}
                 selectedFileId={null}
                 onSelectFile={handleOpenFileDiff}
                 refreshControl={

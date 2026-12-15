@@ -231,6 +231,12 @@ export function useReviewSections(input: {
   };
 
   return {
+    canReadFiles,
+    repositoryRoot:
+      gitStatus.data?.workingTree.rootPath ??
+      (selectedThreadProject?.workspaceRoot === selectedThreadCwd
+        ? selectedThreadProject?.repositoryIdentity?.rootPath
+        : undefined),
     error:
       (selectedSection?.kind === "turn"
         ? activeTurnDiff.error
