@@ -10,8 +10,11 @@ import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import { latestRunEndsQuietly } from "@t3tools/shared/agentAwareness";
+import type {
+  AgentNotification,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { latestRunEndsQuietly, RecentAgentNotifications } from "@t3tools/shared/agentAwareness";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
@@ -23,6 +26,7 @@ import {
   ShieldQuestionIcon,
 } from "lucide-react";
 
+import { subscribeAgentNotifications } from "../connection/runtime";
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { resolveThreadOpenRoute } from "../lib/sideChatPane";
 import { isWindowsPlatform } from "../lib/utils";
@@ -108,6 +112,7 @@ export function startThreadNotifications(
   >();
   const badged = new Set<string>();
   const macDesktop = window.desktopBridge?.getClientPlatform() === "darwin";
+  const recent = new RecentAgentNotifications();
   const watched = new Map<EnvironmentId, WatchedEnvironment>();
   let notificationSequence = 0;
   let scopedProjectKeys: ReadonlySet<string> | null = null;
@@ -261,6 +266,7 @@ export function startThreadNotifications(
     state: NotificationState,
     kind: ThreadNotificationKind,
     m: MessageResolver,
+    alert?: AgentNotification,
   ) => {
     const { thread, status } = state;
     if (
@@ -273,13 +279,26 @@ export function startThreadNotifications(
     const {
       notificationMode: mode,
       inAppNotificationsEnabled,
+      agentNotificationsOnly,
       notificationsOnlyWhenNeeded,
       sidebarInboxQuickReplyMinutes,
     } = getClientSettings();
-    if (notificationsOnlyWhenNeeded && !threadNeedsYouNow(thread, sidebarInboxQuickReplyMinutes))
+    if (agentNotificationsOnly) {
+      if (!alert) return;
+    } else if (
+      notificationsOnlyWhenNeeded &&
+      !threadNeedsYouNow(thread, sidebarInboxQuickReplyMinutes)
+    )
+      return;
+    if (alert) recent.remember(environmentId, alert, Date.now());
+    else if (
+      kind === "completion" &&
+      recent.covers(environmentId, thread.id, state.raw.latestRunId, Date.now())
+    )
       return;
     const title =
-      kind === "completion"
+      alert?.title ??
+      (kind === "completion"
         ? m(msg("Thread completed"))
         : status === "approval"
           ? m(msg("Approval needed"))
@@ -289,7 +308,8 @@ export function startThreadNotifications(
               ? m(msg("Thread failed"))
               : status === "request"
                 ? m(msg("Guest request"))
-                : m(msg("Input needed"));
+                : m(msg("Input needed")));
+    const body = alert?.message ?? thread.title;
     if (hasNotificationSound(mode)) {
       void playNotificationSound(kind, () =>
         hasNotificationSound(getClientSettings().notificationMode),
@@ -313,23 +333,28 @@ export function startThreadNotifications(
       const toastKey = threadKey({ environmentId, threadId: thread.id });
       const toastId: ToastId = toastManager.add({
         onRemove: (): void => forgetToast(toastKey, toastId),
-        type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
+        type: alert
+          ? "info"
+          : kind === "completion"
+            ? "success"
+            : status === "failed"
+              ? "error"
+              : "warning",
         title,
-        description: thread.title,
+        description: body,
         data: {
           hideCopyButton: true,
-          leadingIcon:
-            kind === "completion" ? (
-              <CircleCheckIcon aria-hidden className="size-4 text-success-foreground" />
-            ) : status === "approval" ? (
-              <ShieldQuestionIcon aria-hidden className="size-4 text-warning-foreground" />
-            ) : status === "limited" ? (
-              <CircleAlertIcon aria-hidden className="size-4 text-warning-foreground" />
-            ) : status === "failed" ? (
-              <CircleAlertIcon aria-hidden className="size-4 text-destructive-foreground" />
-            ) : (
-              <MessageCircleQuestionIcon aria-hidden className="size-4 text-info-foreground" />
-            ),
+          leadingIcon: alert ? undefined : kind === "completion" ? (
+            <CircleCheckIcon aria-hidden className="size-4 text-success-foreground" />
+          ) : status === "approval" ? (
+            <ShieldQuestionIcon aria-hidden className="size-4 text-warning-foreground" />
+          ) : status === "limited" ? (
+            <CircleAlertIcon aria-hidden className="size-4 text-warning-foreground" />
+          ) : status === "failed" ? (
+            <CircleAlertIcon aria-hidden className="size-4 text-destructive-foreground" />
+          ) : (
+            <MessageCircleQuestionIcon aria-hidden className="size-4 text-info-foreground" />
+          ),
         },
         actionProps: {
           children: m(msg("Open thread")),
@@ -354,7 +379,7 @@ export function startThreadNotifications(
     const tag = threadNotificationTag(environmentId, thread.id);
     try {
       const notification = new Notification(title, {
-        body: thread.title,
+        body,
         // Closing the previous banner must not withdraw its replacement with the same native ID.
         tag: windows || macDesktop ? `${tag}-${(notificationSequence += 1)}` : tag,
         silent: true,
@@ -612,6 +637,16 @@ export function startThreadNotifications(
     applyMode();
     syncEnvironments();
   };
+  const unsubscribeAlerts = subscribeAgentNotifications((environmentId, alert) => {
+    const entry = watched.get(environmentId);
+    if (!entry) return;
+    void getMessages().then((m) => {
+      if (watched.get(environmentId) !== entry) return;
+      const state = entry.previous.get(alert.threadId);
+      if (state && state.thread.archivedAt === null)
+        present(environmentId, state, "completion", m, alert);
+    });
+  });
   const unsubscribeSettings = subscribeClientSettings(onSettings);
   const unsubscribeEnvironmentIds = registry.subscribe(
     environmentSummaries.environmentIdsAtom,
@@ -635,6 +670,7 @@ export function startThreadNotifications(
   onSettings();
 
   return () => {
+    unsubscribeAlerts();
     unsubscribeSettings();
     unsubscribeProjectScope();
     for (const unsubscribe of unsubscribeProjects) unsubscribe();

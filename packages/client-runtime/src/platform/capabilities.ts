@@ -4,6 +4,7 @@ import type {
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentTarget,
 } from "@t3tools/contracts/ipc";
+import type { AgentNotification } from "@t3tools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
@@ -65,6 +66,12 @@ export class TimelineHistoryGaps extends Context.Reference<boolean>(
   "@t3tools/client-runtime/platform/capabilities/TimelineHistoryGaps",
   { defaultValue: () => false },
 ) {}
+
+export class AgentNotificationListener extends Context.Reference<
+  ((environmentId: EnvironmentId, alert: AgentNotification) => void) | undefined
+>("@t3tools/client-runtime/platform/capabilities/AgentNotificationListener", {
+  defaultValue: () => undefined,
+}) {}
 
 export class ClientPresentation extends Context.Service<
   ClientPresentation,

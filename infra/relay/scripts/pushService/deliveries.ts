@@ -6,6 +6,7 @@ import {
   RelayApnsEnvironment,
   type RelayAgentActivityState,
 } from "@t3tools/contracts/relay";
+import type { RecentAgentNotifications } from "@t3tools/shared/agentAwareness";
 import * as Schema from "effect/Schema";
 
 import { statusForPhase } from "../../src/agentActivity/agentActivityAggregate.ts";
@@ -24,7 +25,7 @@ import type {
   ApnsLiveActivityAlert,
   ApnsNotificationPayload,
 } from "../../src/agentActivity/apnsDeliveryJobs.ts";
-import type { NeedsYouThread } from "./threadAgentActivity.ts";
+import type { ThreadAgentActivity } from "./threadAgentActivity.ts";
 
 // The delivery choice below follows ApnsDeliveries.ts (chooseDelivery, sendForTarget and the
 // alert gate in sendLiveActivity), whose helpers are private to its database rows. Keep both in
@@ -69,6 +70,7 @@ export type ChosenDelivery =
 
 interface DeliveryInput {
   readonly device: PushDevice;
+  readonly recent: RecentAgentNotifications;
   readonly aggregate: RelayAgentActivityAggregateState | null;
   readonly state?: RelayAgentActivityState | null;
   readonly nowMs: number;
@@ -77,33 +79,57 @@ interface DeliveryInput {
   readonly everyEnvironmentReported: boolean;
   /** The user works in a desktop app, which shows the change: cards update without ringing. */
   readonly desktopActive: boolean;
-  readonly completedThread: (
+  readonly activity: (
     environmentId: EnvironmentId,
     threadId: ThreadId,
-  ) => NeedsYouThread | null;
+  ) => ThreadAgentActivity | undefined;
 }
 
-type ActivityRow = Pick<RelayAgentActivityState, "environmentId" | "threadId" | "phase">;
+type ActivityRow = Pick<
+  RelayAgentActivityState,
+  "environmentId" | "threadId" | "phase" | "updatedAt"
+>;
 
-// A device that alerts only when a thread needs it turns completions off; a completion that
-// proposes a plan or answers quickly still alerts, judged as the web client's filter judges it.
-function alertPreferences(input: DeliveryInput) {
+function shouldAlert(input: DeliveryInput, row: ActivityRow): boolean {
   const { preferences } = input.device;
+  if (!preferences.notificationsEnabled) return false;
+  const activity = input.activity(row.environmentId, row.threadId);
+  const pinned = preferences.notifyOnPinned && activity?.pinned;
+  const thread = activity?.completedThread;
   const minutes = preferences.needsYouQuickReplyMinutes;
-  const silent = (row: ActivityRow): boolean => {
-    if (minutes === undefined || row.phase !== "completed") return false;
-    const thread = input.completedThread(row.environmentId, row.threadId);
-    return thread === null || !threadNeedsYouNow(thread, minutes);
-  };
-  const alertable = (aggregate: RelayAgentActivityAggregateState) =>
-    minutes === undefined
-      ? aggregate
-      : { ...aggregate, activities: aggregate.activities.filter((row) => !silent(row)) };
-  return {
-    preferences: minutes === undefined ? preferences : { ...preferences, notifyOnCompletion: true },
-    silent,
-    alertable,
-  };
+  const quickReply =
+    row.phase === "completed" &&
+    minutes !== undefined &&
+    thread != null &&
+    threadNeedsYouNow(thread, minutes);
+  if (
+    row.phase === "completed" &&
+    !pinned &&
+    input.recent.covers(
+      row.environmentId,
+      row.threadId,
+      thread?.latestRun?.runId ?? null,
+      input.nowMs,
+      input.device.deviceId,
+    )
+  ) {
+    return false;
+  }
+  return shouldAlertForActivity({
+    ...row,
+    nowMs: input.nowMs,
+    preferences: pinned
+      ? {
+          ...preferences,
+          notifyOnCompletion: true,
+          notifyOnApproval: true,
+          notifyOnFailure: true,
+          notifyOnInput: true,
+        }
+      : quickReply
+        ? { ...preferences, notifyOnCompletion: true }
+        : preferences,
+  });
 }
 
 function aggregateNeedsAttention(aggregate: RelayAgentActivityAggregateState): boolean {
@@ -134,9 +160,7 @@ function notificationForState(input: DeliveryInput): ApnsNotificationPayload | n
   if (!input.device.pushToken || !state || isExpiredAgentActivityState(state, input.nowMs)) {
     return null;
   }
-  const { preferences, silent } = alertPreferences(input);
-  if (silent(state)) return null;
-  if (!shouldAlertForActivity({ ...state, preferences, nowMs: input.nowMs })) return null;
+  if (!shouldAlert(input, state)) return null;
   return notificationForActivity({ ...state, status: statusForPhase(state.phase) });
 }
 
@@ -164,7 +188,6 @@ function chooseLiveActivityDelivery(
   }
   const nextAggregate = input.aggregate;
   const previousAggregate = liveActivity.lastAggregate;
-  const alerts = alertPreferences(input);
   if (
     !shouldUpdateLiveActivity({
       previousAggregate,
@@ -175,6 +198,12 @@ function chooseLiveActivityDelivery(
   ) {
     return "suppressed";
   }
+  // Filter both sides of the transition. A muted approval followed by a question is a new alert.
+  const alertable = (aggregate: RelayAgentActivityAggregateState) => ({
+    ...aggregate,
+    activities: aggregate.activities.filter((row) => shouldAlert(input, row)),
+  });
+  const nextAlerts = alertable(nextAggregate);
   return {
     kind: "live_activity_update",
     token: liveActivity.token,
@@ -183,14 +212,14 @@ function chooseLiveActivityDelivery(
       input.replay || input.desktopActive || !preferences.notificationsEnabled
         ? null
         : (alertForAttentionTransition({
-            previousAggregate,
-            nextAggregate: alerts.alertable(nextAggregate),
-            preferences: alerts.preferences,
+            previousAggregate: previousAggregate && alertable(previousAggregate),
+            nextAggregate: nextAlerts,
+            preferences: null,
           }) ??
           alertForNewlyTerminal({
             previousAggregate,
-            nextAggregate: alerts.alertable(nextAggregate),
-            preferences: alerts.preferences,
+            nextAggregate: nextAlerts,
+            preferences: null,
             nowMs: input.nowMs,
             includeUnobserved: true,
           })),
@@ -200,28 +229,36 @@ function chooseLiveActivityDelivery(
 /** The APNs requests one device gets for an activity change, in send order. */
 export function chooseDeliveries(input: DeliveryInput): ReadonlyArray<ChosenDelivery> {
   const liveActivity = chooseLiveActivityDelivery(input);
-  if (liveActivity === "suppressed") return [];
+  // A busy card can omit a thread entirely. Its alert then needs a standalone push.
+  const { state } = input;
+  const offCard =
+    state &&
+    !input.aggregate?.activities.some(
+      (row) => row.environmentId === state.environmentId && row.threadId === state.threadId,
+    );
+  if (liveActivity === "suppressed" && !offCard) return [];
   const notification = input.replay || input.desktopActive ? null : notificationForState(input);
   const pushToken = input.device.pushToken;
   const companion: ReadonlyArray<ChosenDelivery> =
     notification && pushToken
       ? [{ kind: "push_notification", token: pushToken, notification }]
       : [];
-  if (liveActivity === null) return companion;
-  if (liveActivity.kind === "live_activity_update") return [liveActivity];
+  if (liveActivity === null || liveActivity === "suppressed") return companion;
+  if (liveActivity.kind === "live_activity_update") {
+    return offCard ? [liveActivity, ...companion] : [liveActivity];
+  }
   // An ending card alerts only when no companion notification will ring.
-  const alerts = alertPreferences(input);
   const endingRow = liveActivity.aggregate?.activities[0];
   const alert =
     input.replay ||
     input.desktopActive ||
     companion.length > 0 ||
     !input.device.preferences.notificationsEnabled ||
-    (endingRow !== undefined && alerts.silent(endingRow))
+    (endingRow !== undefined && !shouldAlert(input, endingRow))
       ? null
       : alertForTerminalAggregate({
           aggregate: liveActivity.aggregate,
-          preferences: alerts.preferences,
+          preferences: null,
         });
   return [{ ...liveActivity, alert }, ...companion];
 }

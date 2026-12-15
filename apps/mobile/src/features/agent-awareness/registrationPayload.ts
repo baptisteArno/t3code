@@ -2,8 +2,34 @@ import { resolveThreadAlertKinds } from "@t3tools/client-runtime/state/thread-al
 import type { RelayDeviceRegistrationRequest } from "@t3tools/contracts/relay";
 import { DEFAULT_INBOX_QUICK_REPLY_MINUTES } from "@t3tools/contracts/settings";
 
-import type { Preferences } from "../../persistence/mobile-preferences";
+import type { NotificationCategories, Preferences } from "../../persistence/mobile-preferences";
 import { supportsAgentAwarenessPush } from "./capabilities";
+
+export const focusedNotifications: NotificationCategories = {
+  notifyOnAgentMessage: true,
+  notifyOnInput: true,
+  notifyOnPinned: true,
+  notifyOnApproval: false,
+  notifyOnCompletion: false,
+  notifyOnFailure: false,
+  quickReplies: false,
+};
+
+export function notificationCategories(preferences: Preferences): NotificationCategories {
+  if (preferences.notificationCategories) return preferences.notificationCategories;
+  // Preserve the previous filters until the device picks categories or applies the preset.
+  const agentOnly = preferences.agentNotificationsOnly === true;
+  const needsYou = !agentOnly && preferences.notificationsOnlyWhenNeeded === true;
+  return {
+    notifyOnAgentMessage: !needsYou,
+    notifyOnInput: !agentOnly,
+    notifyOnPinned: false,
+    notifyOnApproval: !agentOnly,
+    notifyOnCompletion: !agentOnly && !needsYou,
+    notifyOnFailure: !agentOnly && !needsYou,
+    quickReplies: needsYou,
+  };
+}
 
 // Development builds use sandbox APNs; distribution builds use production APNs.
 export function resolveApsEnvironment(appVariant: unknown): "sandbox" | "production" {
@@ -35,11 +61,13 @@ export function makeRelayDeviceRegistrationRequest(
   ),
 ): RelayDeviceRegistrationRequest {
   const pushAvailable = supportsAgentAwarenessPush();
-  // Only the fork's push service, which serves iOS, tells a quick reply from any completion.
-  const quickReplies =
-    input.platform !== "android" &&
-    input.usesPushService === true &&
-    input.preferences.notificationsOnlyWhenNeeded === true;
+  const usesPushService = input.platform !== "android" && input.usesPushService === true;
+  const { quickReplies, ...alerts } = usesPushService
+    ? notificationCategories(input.preferences)
+    : {
+        ...resolveThreadAlertKinds(input.preferences.notificationsOnlyWhenNeeded === true),
+        quickReplies: false,
+      };
   const liveActivitiesEnabled =
     pushAvailable &&
     input.preferences.liveActivitiesEnabled !== false &&
@@ -60,8 +88,7 @@ export function makeRelayDeviceRegistrationRequest(
     preferences: {
       liveActivitiesEnabled,
       notificationsEnabled: pushAvailable && input.notificationsEnabled,
-      ...resolveThreadAlertKinds(input.preferences.notificationsOnlyWhenNeeded === true),
-      notifyOnFailure: !quickReplies,
+      ...alerts,
       ...(quickReplies
         ? {
             needsYouQuickReplyMinutes:

@@ -17,6 +17,9 @@ import {
 } from "@t3tools/contracts/chatAttachment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
+  type AgentNotification,
+  type AgentNotificationContent,
+  type OrchestrationV2ThreadShell,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
   type OrchestrationV2ProjectedTurnItem,
@@ -62,6 +65,7 @@ import { threadTranscriptHeader } from "@t3tools/shared/threadTranscript";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -69,6 +73,7 @@ import * as Fiber from "effect/Fiber";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
@@ -76,6 +81,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
+import { isSnoozed } from "./ProjectionStore.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import { providerTurnCapabilities } from "./CommandPolicy.ts";
@@ -490,6 +496,11 @@ export type ThreadManagementError = typeof ThreadManagementError.Type;
 type ThreadManagementFailure = ThreadManagementError | Orchestrator.OrchestratorV2Error;
 
 export interface ThreadManagementServiceShape {
+  readonly sendNotification: (
+    thread: OrchestrationV2ThreadShell,
+    content: typeof AgentNotificationContent.Type,
+  ) => Effect.Effect<boolean>;
+  readonly notifications: Stream.Stream<AgentNotification>;
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
   ) => Stream.Stream<OrchestrationV2SearchThreadResult, Orchestrator.OrchestratorV2Error>;
@@ -2623,7 +2634,20 @@ const make = Effect.gen(function* () {
     if (failures[0] !== undefined) return yield* failures[0];
   });
 
+  const notifications = yield* PubSub.sliding<AgentNotification>(64);
   return ThreadManagementService.of({
+    notifications: Stream.fromPubSub(notifications),
+    sendNotification: Effect.fn("ThreadManagementService.sendNotification")(
+      function* (thread, content) {
+        if (isSnoozed(thread, yield* Clock.currentTimeMillis)) return false;
+        return yield* PubSub.publish(notifications, {
+          ...content,
+          threadId: thread.id,
+          id: SecureRandom.uuidV4Unsafe(),
+          runId: thread.activeRunId,
+        });
+      },
+    ),
     ensureLegacyTranscript,
     searchThreadStream: (input) =>
       Stream.unwrap(

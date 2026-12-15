@@ -1,5 +1,5 @@
 import type { AnyRouter } from "@tanstack/react-router";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId, RunId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   mode: "notifications",
   inApp: false,
   onlyWhenNeeded: false,
+  agentOnly: false,
+  subscribeAlerts: vi.fn<typeof import("../connection/runtime").subscribeAgentNotifications>(),
   toast: vi.fn(),
   closeToast: vi.fn(),
   shells: null as unknown as { set: (id: string, value: unknown) => void },
@@ -21,6 +23,10 @@ const state = vi.hoisted(() => ({
   unlock: vi.fn(),
   badge: vi.fn(),
   settingsListeners: new Set<() => void>(),
+}));
+vi.mock(import("../connection/runtime"), async (original) => ({
+  ...(await original()),
+  subscribeAgentNotifications: state.subscribeAlerts,
 }));
 vi.mock(import("./ui/toast"), async (original) => {
   const actual = await original();
@@ -91,6 +97,7 @@ vi.mock(import("../hooks/useSettings"), async (original) => ({
     notificationMode: state.mode,
     inAppNotificationsEnabled: state.inApp,
     notificationsOnlyWhenNeeded: state.onlyWhenNeeded,
+    agentNotificationsOnly: state.agentOnly,
     sidebarProjectGroupingMode: "repository",
     sidebarProjectGroupingOverrides: {},
   })) as never,
@@ -232,6 +239,8 @@ function setup() {
   state.mode = "notifications";
   state.inApp = false;
   state.onlyWhenNeeded = false;
+  state.agentOnly = false;
+  state.subscribeAlerts.mockReturnValue(() => false);
   state.settingsListeners.clear();
   useUiStateStore.setState({ sidebarProjectExcludedKeys: [] });
   stack.defer(() => useUiStateStore.setState({ sidebarProjectExcludedKeys: [] }));
@@ -291,6 +300,33 @@ it("notifies for a request added while a cursor-only snapshot keeps the thread l
   registry.set(noRequestsAtom, new Map([["thread", "approval"]]));
   await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
   expect(TestNotification.sent[0]?.title).toBe("Approval needed");
+});
+
+it("only sounds and badges an explicit agent alert when automatic alerts are muted", async () => {
+  await using app = setup();
+  state.mode = "notifications-and-sound";
+  state.agentOnly = true;
+  app.start();
+  state.shells.set("one", shell({ hasPendingApprovals: true }));
+  state.shells.set(
+    "two",
+    shell({
+      latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" },
+    }),
+  );
+  const [send] = state.subscribeAlerts.mock.calls[0]!;
+  send(EnvironmentId.make("one"), {
+    id: "preview",
+    threadId: ThreadId.make("thread"),
+    runId: RunId.make("turn"),
+    title: "Preview ready",
+    message: "Ready to review.",
+  });
+  await vi.waitFor(() =>
+    expect(TestNotification.sent.map((n) => n.title)).toEqual(["Preview ready"]),
+  );
+  expect(state.sound).toHaveBeenCalledTimes(1);
+  expect(state.badge).toHaveBeenLastCalledWith(1);
 });
 
 it.each(["hasPendingApprovals"] as const)(

@@ -1,6 +1,7 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isListedThreadLineage,
+  type AgentNotification,
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
@@ -114,7 +115,41 @@ export interface AgentAwarenessState {
   readonly deepLink: string;
 }
 
-function buildAgentAwarenessDeepLink(input: {
+/** A generic completion must not immediately replace the agent's more useful alert. */
+export class RecentAgentNotifications {
+  private readonly until = new Map<string, number>();
+
+  remember(
+    environmentId: EnvironmentId,
+    alert: AgentNotification,
+    nowMs: number,
+    deviceId?: string,
+  ) {
+    if (alert.runId === null) return;
+    for (const [key, expires] of this.until) {
+      if (expires <= nowMs) this.until.delete(key);
+    }
+    this.until.set(
+      JSON.stringify([environmentId, alert.threadId, alert.runId, deviceId]),
+      nowMs + 10_000,
+    );
+  }
+
+  covers(
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+    runId: RunId | null,
+    nowMs: number,
+    deviceId?: string,
+  ) {
+    if (runId === null || this.until.size === 0) return false;
+    return (
+      (this.until.get(JSON.stringify([environmentId, threadId, runId, deviceId])) ?? 0) > nowMs
+    );
+  }
+}
+
+export function buildAgentAwarenessDeepLink(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 }): string {
