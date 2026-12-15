@@ -21,10 +21,12 @@ import {
   filterSearchableThreads,
   threadSearchMatchKey,
 } from "@t3tools/client-runtime/state/thread-search";
+import { isAgentThread } from "@t3tools/contracts";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import {
   createInboxReturnTracker,
   isThreadWorking,
+  shouldSkipAgentOnAdvance,
 } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   buildProjectFolderSections,
@@ -307,6 +309,7 @@ export function getThreadListOrderedSection(input: {
   const threads = visible.filter((thread) => {
     const snoozed = effectiveSnoozed(thread, { now: input.now });
     const settled =
+      !isAgentThread(thread.source) &&
       thread.settledOverride === "settled" &&
       queuedThreadKeys?.has(`${thread.environmentId}:${thread.id}`) !== true;
     return (
@@ -730,7 +733,7 @@ export function isStillQueued(
   ) {
     return false;
   }
-  return !isThreadWorking(shell);
+  return !isThreadWorking(shell) && !shouldSkipAgentOnAdvance(shell);
 }
 
 export function buildThreadListItems(input: {

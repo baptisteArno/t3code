@@ -12,7 +12,10 @@ import {
   type ThreadListStatusInput,
   waitsOnlyOnUserAction,
 } from "@t3tools/client-runtime/state/thread-status";
-import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  isThreadWorking,
+  shouldSkipAgentOnAdvance,
+} from "@t3tools/client-runtime/state/thread-inbox";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
 import * as React from "react";
@@ -24,6 +27,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
 import {
+  isAgentThread,
   type ContextMenuItem,
   type EnvironmentId,
   type ProjectId,
@@ -54,7 +58,7 @@ import { THREAD_STATUS_TEXT } from "@t3tools/client-runtime/state/thread-activit
 import { observeIntersection } from "../lib/observeIntersection";
 import { deadlineAfter, deadlineStore, type ClockStore } from "@t3tools/client-runtime/clock";
 import { useDeadlinePassed } from "../hooks/useDeadline";
-import { legacyProjectCwdPreferenceKey } from "../uiStateStore";
+import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { isElectron } from "../env";
 import type { InboxWait } from "../settleAndAdvance";
 import { shouldShowThreadJumpHintsForModifiers } from "../keybindings";
@@ -85,15 +89,28 @@ export function shouldNavigateAfterThreadPark(input: {
   );
 }
 
-type QueueThread = Pick<SidebarThreadSummary, "environmentId" | "id">;
-type PinnedQueueThread = QueueThread & Parameters<typeof isThreadWorking>[0];
+type QueueThread = Pick<SidebarThreadSummary, "environmentId" | "id"> &
+  Parameters<typeof shouldSkipAgentOnAdvance>[0] & {
+    readonly settledOverride?: SidebarThreadSummary["settledOverride"];
+  };
+
+export function skipAgentOnAdvance(thread: QueueThread) {
+  if (thread.lastVisitedAt !== undefined || !isAgentThread(thread.source)) {
+    return shouldSkipAgentOnAdvance(thread);
+  }
+  const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+  return shouldSkipAgentOnAdvance({
+    ...thread,
+    lastVisitedAt: useUiStateStore.getState().threadLastVisitedAtById[key],
+  });
+}
 
 /**
  * The thread a sent draft was opened from, else the first pinned thread not working, else the top
  * active thread, other than `leavingRef` and the threads in `skipKeys`; null when none is left.
  */
 export function resolveNextThreadAfterSend(input: {
-  readonly pinnedThreads: readonly PinnedQueueThread[];
+  readonly pinnedThreads: readonly QueueThread[];
   readonly activeThreads: readonly QueueThread[];
   readonly openedFrom: Pick<SidebarThreadSummary, "archivedAt" | "environmentId" | "id"> | null;
   readonly leavingRef: ScopedThreadRef;
@@ -113,9 +130,11 @@ export function resolveNextThreadAfterSend(input: {
     const key = scopedThreadKey(ref);
     // Without its server config, a thread's snooze and settle state is unknown.
     if (
+      thread.settledOverride !== "settled" &&
       key !== leavingKey &&
       !input.skipKeys?.has(key) &&
-      input.serverConfigs.has(thread.environmentId)
+      input.serverConfigs.has(thread.environmentId) &&
+      !skipAgentOnAdvance(thread)
     ) {
       return ref;
     }
@@ -133,7 +152,7 @@ export function resolveInboxWait(input: {
   readonly routeThreadKey: string | null;
   readonly draftSent: boolean;
   readonly draftHasContent: boolean;
-  readonly pinnedThreads: readonly PinnedQueueThread[];
+  readonly pinnedThreads: readonly QueueThread[];
   readonly activeThreads: readonly QueueThread[];
   readonly workingThreads: readonly QueueThread[];
   readonly serverConfigs: ReadonlyMap<EnvironmentId, unknown>;
@@ -147,6 +166,9 @@ export function resolveInboxWait(input: {
     scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) === sentKey;
   const sentRef =
     input.workingThreads.some(isSent) ||
+    input.activeThreads.some(
+      (thread) => isSent(thread) && isAgentThread(thread.source) && isThreadWorking(thread),
+    ) ||
     input.pinnedThreads.some((thread) => isSent(thread) && isThreadWorking(thread))
       ? null
       : wait.sentRef;

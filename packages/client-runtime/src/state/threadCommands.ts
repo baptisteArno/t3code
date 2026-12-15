@@ -52,6 +52,7 @@ import {
   pinThread,
   reorderPinnedThread,
   reorderActiveThread,
+  setThreadAgent,
   setThreadAutoSettle,
   settleThread,
   snoozeThread,
@@ -260,6 +261,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     pin: threadCommand("pin", pinThread),
     unpin: threadCommand("unpin", unpinThread),
     reorderPin: threadCommand("reorder-pin", reorderPinnedThread),
+    setAgent: threadCommand("set-agent", setThreadAgent),
     setAutoSettle: threadCommand("set-auto-settle", setThreadAutoSettle),
     reorderActive: threadCommand("reorder-active", reorderActiveThread),
     visit: threadCommand("visit", visitThread),
@@ -355,6 +357,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     unsettle: rowAction(sent.unsettle),
     snooze: rowAction(sent.snooze),
     unsnooze: rowAction(sent.unsnooze),
+    setAgent: rowAction(sent.setAgent),
     pin: rowAction(sent.pin),
     unpin: rowAction(sent.unpin),
   };

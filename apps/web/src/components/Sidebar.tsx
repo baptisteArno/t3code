@@ -1,3 +1,4 @@
+import { openAgentInstructions } from "./AgentInstructionsDialog";
 import { snoozeTargetOf } from "@t3tools/client-runtime/operations";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -78,6 +79,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
+  isAgentThread,
   type ContextMenuSource,
   type ScopedThreadRef,
   type ThreadGroup,
@@ -250,6 +252,7 @@ import {
   type SidebarSection,
   resolveNextThreadAfterSend,
   resolveInboxWait,
+  skipAgentOnAdvance,
 } from "./Sidebar.logic";
 import {
   createSidebarCollisionDetection,
@@ -758,7 +761,11 @@ function useSidebarThreads(input: {
     visibleWorkingThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
     threadByKey: new Map(orderedThreads.map((thread) => [threadShellKey(thread), thread] as const)),
-    settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
+    settledThreadKeys: new Set([
+      ...settledThreads.map(threadShellKey),
+      ...activeThreads.filter((thread) => thread.settledOverride === "settled").map(threadShellKey),
+      ...pinnedThreads.filter((thread) => thread.settledOverride === "settled").map(threadShellKey),
+    ]),
     snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
     sectionByThreadKey,
     pinnedKeys: pinnedThreads.map(threadShellKey),
@@ -821,11 +828,13 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
             const section: SidebarSection =
               optimisticDrop.section === "pinned"
                 ? "pinned"
-                : optimisticDrop.section === "settled"
-                  ? "settled"
-                  : workingShelfEnabled && !grouped.group && isThreadWorking(projected)
-                    ? "working"
-                    : "active";
+                : isAgentThread(grouped.source)
+                  ? "active"
+                  : optimisticDrop.section === "settled"
+                    ? "settled"
+                    : workingShelfEnabled && !grouped.group && isThreadWorking(projected)
+                      ? "working"
+                      : "active";
             return {
               section,
               thread: optimisticDrop.clearsSnooze
@@ -1069,6 +1078,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     unsettleThread,
     snoozeThread,
     unsnoozeThread,
+    setThreadAgent,
     pinThread,
     unpinThread,
     confirmAndUnpinThread,
@@ -1925,6 +1935,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return (
           thread !== null &&
           thread.settledOverride !== "settled" &&
+          !skipAgentOnAdvance(thread) &&
           !effectiveSnoozed(thread, { now })
         );
       });
@@ -2010,7 +2021,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const { open, wait: nextWait } = advanceAfterSend
       ? resolveInboxWait({
           wait,
-          routeThreadKey,
+          routeThreadKey:
+            routeDraftThread && !routeDraftThread.promotedTo
+              ? scopedThreadKey(
+                  scopeThreadRef(routeDraftThread.environmentId, routeDraftThread.threadId),
+                )
+              : null,
           draftSent: readThreadShell(wait.draftRef) !== null,
           draftHasContent: composerDraftHasUserContent(
             useComposerDraftStore.getState().getComposerDraft(wait.draftRef),
@@ -2030,7 +2046,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
   }, [
     advanceAfterSend,
-    routeThreadKey,
+    routeDraftThread,
     pinnedThreads,
     activeThreads,
     workingThreads,
@@ -2296,6 +2312,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return (
           thread !== undefined &&
           sectionByThreadKeyRef.current.get(key) === originSection &&
+          (action === "unsnooze" ||
+            settledThreadKeysRef.current.has(key) === (action === "unsettle")) &&
           serverConfigs.has(thread.environmentId)
         );
       };
@@ -3534,6 +3552,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ? { grouped: !!thread.group }
                   : {}),
                 branch: thread.branch ?? null,
+                ...(configLoaded
+                  ? {
+                      isAgent: isAgentThread(thread.source),
+                      canEditAgentInstructions: thread.source.agentInstructions !== undefined,
+                    }
+                  : {}),
                 isPinned,
                 isSettled,
                 isSnoozed,
@@ -3613,6 +3637,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "unsnooze":
             attemptUnsnooze(threadRef);
+            return;
+          case "agent-instructions":
+            openAgentInstructions(readThreadShell(threadRef) ?? thread);
+            return;
+          case "set-agent":
+          case "remove-agent":
+            void setThreadAgent(threadRef, clicked.value === "set-agent");
             return;
           case "pin":
             attemptPin(threadRef);
@@ -4176,7 +4207,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           variantAction={
                             section === "snoozed"
                               ? "unsnooze"
-                              : section === "settled"
+                              : settledThreadKeys.has(threadKey)
                                 ? "unsettle"
                                 : "settle"
                           }
