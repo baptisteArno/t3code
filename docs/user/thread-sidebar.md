@@ -8,6 +8,8 @@ Threads in one checkout share files and a branch. Choose **New worktree** for is
 
 Press `Cmd/Ctrl+Enter` to send and open another draft or, from an idle thread, advance to the next thread. Add Shift if that's already your send shortcut.
 
+If a project is on several machines, open **Settings → Projects** on web or desktop, select the project, and choose a **Default machine**. The choice applies to this client. You can switch machines before sending without changing the default. Choose **Automatic** to follow the current machine when possible or let Auto balance choose if enabled.
+
 ### Start without a project
 
 Pick **No project** (`mod+alt+n` on web or desktop). **Turn into project** keeps the scratch folder in place. Use [Git actions](./source-control.md#show-git-actions) → **Initialize Git** for version control. Deleting the thread leaves its folder under `~/.t3/scratch`. Scratch threads aren't available inside a Git-managed T3 data directory.

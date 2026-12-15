@@ -351,6 +351,7 @@ const SETTINGS_ROWS = [
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),
       msg("Remove project"),
+      msg("Default machine"),
       msg("name icon emoji image checkout remove delete"),
     ],
   },
