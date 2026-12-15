@@ -486,6 +486,8 @@ export const ProjectReadFileInput = Schema.Struct({
   relativePath: Schema.NonEmptyString.check(Schema.isMaxLength(PROJECT_FILE_PATH_MAX_LENGTH)),
   // Optional files can be absent without failing the read.
   allowMissing: Schema.optional(Schema.Boolean),
+  // Null requests a revision on the first read. Older peers always transfer the contents.
+  ifRevision: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(256)))),
 });
 export type ProjectReadFileInput = typeof ProjectReadFileInput.Type;
 
@@ -494,6 +496,9 @@ export const ProjectReadFileResult = Schema.Struct({
   contents: Schema.String,
   byteLength: NonNegativeInt,
   truncated: Schema.Boolean,
+  revision: Schema.optional(TrimmedNonEmptyString),
+  // A matching revision leaves contents empty and reuses the caller's copy.
+  notModified: Schema.optional(Schema.Literal(true)),
   // Omitted by older servers; false only for an absent optional file.
   exists: Schema.optional(Schema.Boolean),
   // True when a link takes a workspace path outside the root, where writes are refused.
