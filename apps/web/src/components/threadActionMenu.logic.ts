@@ -13,6 +13,9 @@ export type ThreadActionMenuId =
   | "new-thread-on-branch"
   | "turn-into-project"
   | "project-settings"
+  | "set-agent"
+  | "agent-instructions"
+  | "remove-agent"
   | "pin"
   | "unpin"
   | "settle"
@@ -130,6 +133,8 @@ export interface ThreadActionMenuState {
   /** The groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
   readonly branch: string | null;
+  readonly isAgent?: boolean;
+  readonly canEditAgentInstructions?: boolean;
   readonly isPinned: boolean;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
@@ -319,6 +324,21 @@ export function buildGroupMenuItems(
   ];
 }
 
+function agentMenuItems(
+  state: Pick<ThreadActionMenuState, "isAgent" | "canEditAgentInstructions">,
+  resolve: MessageResolver,
+): ContextMenuItem<ThreadActionMenuId>[] {
+  if (state.isAgent === undefined) return [];
+  return [
+    ...(state.isAgent && state.canEditAgentInstructions
+      ? [{ id: "agent-instructions" as const, label: resolve(msg("Agent instructions")) }]
+      : []),
+    state.isAgent
+      ? { id: "remove-agent", label: resolve(msg("Remove agent role")) }
+      : { id: "set-agent", label: resolve(msg("Mark as agent")) },
+  ];
+}
+
 /** Thread actions whose keyboard shortcut runs the same action on the open thread. */
 export const THREAD_ACTION_SHORTCUTS: Partial<Record<ThreadActionMenuId, KeybindingCommand>> = {
   popout: "thread.popout",
@@ -505,6 +525,7 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...agentMenuItems(state, resolve),
     ...(state.grouped !== undefined
       ? [
           {
@@ -752,6 +773,7 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
+    ...agentMenuItems(state, resolve),
     ...(state.supports.autoSettleOptOut
       ? [
           {

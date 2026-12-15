@@ -1,5 +1,7 @@
 // oxlint-disable effecttsgo/global-timers -- Shelf placement timers run in web and native clients, outside an Effect runtime.
 import { DEFAULT_INBOX_QUICK_REPLY_MINUTES } from "@t3tools/contracts/settings";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
+import * as DateTime from "effect/DateTime";
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
 import {
   activeOrderKeyAt,
@@ -8,7 +10,8 @@ import {
   type ActiveOrder,
   toSortableTimestamp,
 } from "./threadSort.ts";
-import { effectiveSnoozed } from "./threadSettled.ts";
+import { effectiveSnoozed, hasUnseenRunFailure } from "./threadSettled.ts";
+import { hasUnseenCompletion, type ThreadUnseenCompletionInput } from "./threadStatus.ts";
 
 type WorkingThreadInput = Pick<
   EnvironmentThreadShell,
@@ -58,6 +61,27 @@ function threadIsWorking(thread: WorkingThreadInput, heldBySideChat: boolean): b
     run.status !== "waiting" &&
     thread.runtime?.activeRunId !== run.runId;
   return !(thread.interactionMode === "plan" && thread.hasActionableProposedPlan && runSettled);
+}
+
+/** Agents and captains stay in the sidebar between runs. Only new results or requests take focus. */
+export function shouldSkipAgentOnAdvance(
+  thread: WorkingThreadInput &
+    ThreadUnseenCompletionInput &
+    Pick<EnvironmentThreadShell, "pendingUserInputAt"> &
+    Partial<Pick<EnvironmentThreadShell, "captain">> & {
+      readonly source?: Pick<EnvironmentThreadShell["source"], "tags"> &
+        Partial<Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest">>;
+    },
+): boolean {
+  if (!isAgentThread(thread.source) && !thread.captain) return false;
+  if (isThreadWorking(thread)) return true;
+  if (hasUnseenCompletion(thread) || hasUnseenRunFailure(thread)) return false;
+
+  const request = thread.source?.pendingRuntimeRequest;
+  const visited = thread.lastVisitedAt ? Date.parse(thread.lastVisitedAt) : -Infinity;
+  if (request && DateTime.toEpochMillis(request.createdAt) > visited) return false;
+  if (thread.pendingUserInputAt && Date.parse(thread.pendingUserInputAt) > visited) return false;
+  return true;
 }
 
 /**

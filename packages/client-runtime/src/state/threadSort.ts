@@ -288,6 +288,27 @@ export function planPinnedReorder(input: {
   });
 }
 
+// An agent's position survives runs, snoozes, pins and settlement. Unarranged rows
+// follow the saved order, oldest first, even when environments reconnect out of order.
+export function sortAgentThreads<
+  T extends Pick<EnvironmentThreadShell, "id" | "environmentId" | "createdAt" | "activeOrderKey">,
+>(threads: readonly T[]): T[] {
+  return [...threads].sort((a, b) => {
+    const left = a.activeOrderKey ?? null;
+    const right = b.activeOrderKey ?? null;
+    if (left !== right) {
+      if (left === null) return 1;
+      if (right === null) return -1;
+      return left < right ? -1 : 1;
+    }
+    return (
+      a.createdAt.localeCompare(b.createdAt) ||
+      a.environmentId.localeCompare(b.environmentId) ||
+      a.id.localeCompare(b.id)
+    );
+  });
+}
+
 export function sortPinnedThreadsByOrderKey<
   T extends {
     readonly id: string;

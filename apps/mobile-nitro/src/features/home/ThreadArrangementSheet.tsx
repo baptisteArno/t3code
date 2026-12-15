@@ -69,7 +69,7 @@ const ROW_HEIGHT = 60;
 const HEADER_HEIGHT = 44;
 
 const keyOf = (thread: EnvironmentThreadShell) => `${thread.environmentId}:${thread.id}`;
-type Section = "pinned" | "active" | "snoozed" | "settled";
+type Section = "agents" | "pinned" | "active" | "snoozed" | "settled";
 type Destination = Exclude<ThreadMoveDestination, string>;
 
 type Row = {
@@ -91,6 +91,7 @@ type Drag = {
 };
 
 const SECTION_LABELS = {
+  agents: msg("Agents"),
   pinned: msg({ context: "thread list section" })`Pinned`,
   active: msg({ context: "thread list section" })`Active`,
   snoozed: msg({ context: "thread list section" })`Snoozed`,
@@ -243,17 +244,19 @@ export function ThreadArrangementSheet() {
       now,
       pendingOrder,
     };
+    const agents = getThreadListOrderedSection({ ...shared, section: "agents" });
     const pinned = getThreadListOrderedSection({ ...shared, section: "pinned" });
     const active = getThreadListOrderedSection({ ...shared, section: "active" });
     // Unpinned members of a pinned group list under it, as in the thread list, with no place to arrange.
     const followers = partitionThreadList({ threads, now }).pinnedThreads.filter(
       (thread) => thread.pinnedAt == null,
     );
-    const visible = new Set([...pinned, ...active, ...followers].map(keyOf));
+    const visible = new Set([...agents, ...pinned, ...active, ...followers].map(keyOf));
     const parked = threads.filter(
       (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),
     );
     return {
+      agents,
       pinned: adjacentGroupMembers([...pinned, ...followers]),
       arrangeablePinned: pinned,
       followers,
@@ -278,15 +281,15 @@ export function ThreadArrangementSheet() {
   const activeAutoSorted = workingShelfEnabled || boringSidebarEnabled;
 
   const planners = useMemo(() => {
-    const planner = (section: "pinned" | "active") => {
+    const planner = (section: "agents" | "pinned" | "active") => {
       const reorderable =
         section === "pinned"
           ? listEnvironments.pinReorderEnvironmentIds
-          : activeAutoSorted
+          : section === "active" && activeAutoSorted
             ? new Set<EnvironmentId>()
             : listEnvironments.activeReorderEnvironmentIds;
       return createThreadMovePlanner({
-        ordered: section === "pinned" ? sections.arrangeablePinned : sections.active,
+        ordered: section === "pinned" ? sections.arrangeablePinned : sections[section],
         allThreads: threads,
         section,
         reorderableEnvironmentIds: new Set(
@@ -294,14 +297,15 @@ export function ThreadArrangementSheet() {
         ),
       });
     };
-    return { pinned: planner("pinned"), active: planner("active") };
+    return { agents: planner("agents"), pinned: planner("pinned"), active: planner("active") };
   }, [sections, threads, listEnvironments, activeAutoSorted, holdingEnvironmentIds]);
 
   const rows = useMemo(() => {
     const result: Row[] = [];
     let offset = 0;
-    for (const section of ["pinned", "active", "snoozed", "settled"] as const) {
-      if (section === "snoozed" && sections[section].length === 0) continue;
+    for (const section of ["agents", "pinned", "active", "snoozed", "settled"] as const) {
+      if ((section === "agents" || section === "snoozed") && sections[section].length === 0)
+        continue;
       result.push({ key: section, section, offset, height: HEADER_HEIGHT });
       offset += HEADER_HEIGHT;
       if ((section === "snoozed" || section === "settled") && !expanded[section]) continue;
@@ -369,7 +373,8 @@ export function ThreadArrangementSheet() {
       target &&
       y >= 0 &&
       y <= height &&
-      (target.section === "pinned" || target.section === "active" || target.section === "settled")
+      target.section !== "snoozed" &&
+      (current.sourceSection === "agents") === (target.section === "agents")
     ) {
       // A follower holds no place, so a drop on it lands after the pin above it.
       const anchor =
@@ -509,7 +514,7 @@ export function ThreadArrangementSheet() {
             {rows.map((item) => {
               const thread = item.thread;
               const planner =
-                item.section === "pinned" || item.section === "active"
+                item.section === "agents" || item.section === "pinned" || item.section === "active"
                   ? planners[item.section]
                   : null;
               const configLoaded = thread ? configs.has(thread.environmentId) : false;

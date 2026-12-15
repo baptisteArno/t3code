@@ -13,6 +13,7 @@ import { canSnooze, resolveCustomSnooze } from "@t3tools/client-runtime/state/th
 import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural } from "gt-i18n";
@@ -605,6 +606,20 @@ export async function unpinThread(input: Thread) {
   return true;
 }
 
+export async function setThreadAgent(thread: Thread, enabled: boolean) {
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    threadEnvironment.setAgent,
+    { environmentId: thread.environmentId, input: { threadId: thread.id, enabled } },
+    { reportFailure: false },
+  );
+  if (result._tag === "Failure")
+    alert(
+      m(msg("Could not update agent role")),
+      failureText(result.cause, m(msg("An error occurred."))),
+    );
+}
+
 export async function setThreadAutoSettle(input: Thread, enabled: boolean) {
   const thread = liveThread(input);
   const title = m(msg("Could not update auto-settle"));
@@ -677,6 +692,32 @@ export async function regenerateThreadTitle(input: Thread) {
     return true;
   } finally {
     titleRegenerationsInFlight.delete(key);
+  }
+}
+
+export async function editAgentInstructions(input: Thread) {
+  const thread = liveThread(input);
+  const previous = thread.source.agentInstructions ?? "";
+  const text = await prompt({
+    title: m(msg("Agent instructions")),
+    initialValue: previous,
+    confirmText: m(msg("Save")),
+  });
+  if (text === undefined || text.trim() === previous) return;
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    threadEnvironment.updateMetadata,
+    {
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, agentInstructions: { previous, text } },
+    },
+    { reportFailure: false },
+  );
+  if (result._tag === "Failure") {
+    alert(
+      m(msg("Could not save agent instructions")),
+      failureText(result.cause, m(msg("An error occurred."))),
+    );
   }
 }
 
@@ -768,9 +809,12 @@ export async function moveThread(input: Thread, direction: ThreadMoveDestination
   const section =
     typeof direction === "object" && direction.section !== undefined
       ? direction.section
-      : thread.pinnedAt != null
-        ? "pinned"
-        : "active";
+      : isAgentThread(thread.source)
+        ? "agents"
+        : thread.pinnedAt != null
+          ? "pinned"
+          : "active";
+  if (isAgentThread(thread.source) !== (section === "agents")) return false;
   if (section === "settled") {
     if (!configLoaded(thread)) return false;
     appAtomRegistry.set(threadDropBusyAtom, true);
@@ -887,7 +931,7 @@ export async function moveThread(input: Thread, direction: ThreadMoveDestination
 async function sendMoves(
   assignments: ReadonlyArray<{ readonly id: string; readonly orderKey: string }>,
   shellByKey: ReadonlyMap<string, Thread>,
-  section: "pinned" | "active",
+  section: "agents" | "pinned" | "active",
   title: string,
   pending: ReturnType<typeof beginPendingThreadOrder> | null,
 ) {

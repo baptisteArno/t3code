@@ -17,6 +17,7 @@ import {
   threadListInboxReturns,
   threadListLayoutTime,
   threadListMinute,
+  threadReorderSupport,
   type ThreadListItem,
   type ThreadListMessageMatches,
   type ThreadListProjectFolders,
@@ -104,11 +105,11 @@ function visibleReorderSupportMask(
   let mask = "";
   let hasReorderable = false;
   for (const item of items) {
+    const support = threadReorderSupport(item, workingShelfEnabled);
     const supported =
-      !item.snoozed &&
-      (item.pinned
+      support === "pinned"
         ? pinReorderEnvironmentIds.has(item.thread.environmentId)
-        : !workingShelfEnabled && activeReorderEnvironmentIds.has(item.thread.environmentId));
+        : support === "active" && activeReorderEnvironmentIds.has(item.thread.environmentId);
     if (supported) {
       mask += "1";
       hasReorderable = true;
@@ -137,7 +138,7 @@ function visibleReorderEnvironmentIdsForMask(
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
     if (item === undefined || mask[index] !== "1") continue;
-    if (item.pinned) {
+    if (threadReorderSupport(item, false) === "pinned") {
       pinReorderEnvironmentIds.add(item.thread.environmentId);
     } else {
       activeReorderEnvironmentIds.add(item.thread.environmentId);
@@ -209,6 +210,12 @@ export function useThreadList(input: {
   // Section order does not depend on reorder permissions, so host readiness updates skip re-sorting.
   const orderedReorderSections = useMemo(
     () => ({
+      agents: getThreadListOrderedSection({
+        threads,
+        section: "agents",
+        pendingOrder: input.pendingOrder,
+        now: layoutTime,
+      }),
       pinned: getThreadListOrderedSection({
         threads,
         section: "pinned",
@@ -228,6 +235,10 @@ export function useThreadList(input: {
     }),
     [threads, input.pendingOrder, layoutTime, input.queuedThreadKeys, activeReorderDisabled],
   );
+  const agentReorderMask =
+    input.pendingOrder != null
+      ? ""
+      : reorderableSectionMask(orderedReorderSections.agents, input.activeReorderEnvironmentIds);
   const pinnedReorderMask =
     input.pendingOrder != null
       ? ""
@@ -239,7 +250,7 @@ export function useThreadList(input: {
   // Compute move availability per section; per-row planning is quadratic.
   const moveAvailability = useMemo(() => {
     const sectionAvailability = (
-      section: "pinned" | "active",
+      section: "agents" | "pinned" | "active",
       ordered: ReadonlyArray<LayoutInput["threads"][number]>,
       reorderMask: string,
     ) =>
@@ -253,6 +264,7 @@ export function useThreadList(input: {
             ordered,
           });
     return new Map([
+      ...sectionAvailability("agents", orderedReorderSections.agents, agentReorderMask),
       ...sectionAvailability("pinned", orderedReorderSections.pinned, pinnedReorderMask),
       ...(activeReorderDisabled
         ? []
@@ -262,6 +274,7 @@ export function useThreadList(input: {
     threads,
     input.pendingOrder,
     orderedReorderSections,
+    agentReorderMask,
     pinnedReorderMask,
     activeReorderMask,
     activeReorderDisabled,

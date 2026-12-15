@@ -65,6 +65,18 @@ place. Each device keeps its own choice. On web and desktop, a new thread you st
 thread is the exception: `Cmd+Enter` there starts it in the background and takes you back to the
 thread you left instead of opening a fresh draft, while `Enter` opens the thread it starts.
 
+### Keep agents above pinned threads
+
+For a conversation you return to regularly, choose **Mark as agent** in the thread menu. On mobile, long press the thread and open **More**. Look under **Organize** if the menu groups actions. A smiling cloud icon marks the thread.
+
+Agents have their own section above **Pinned**. Drag an agent above or below another agent to set their order. On mobile, use **Arrange threads** or **Move up** and **Move down**. The order syncs across devices and stays the same when an agent runs, finishes, or asks for input. Pinning, snoozing, or settling an agent also leaves it in place. Archiving it hides it from the list.
+
+When T3 opens the next thread automatically, it skips agents you've caught up on, even if they're pinned. An unread result or a new request for your input puts an agent back in the queue.
+
+Use **Agent instructions** in the same menu to describe how the agent should work. For example, “Start each review with the decisions I need to make.” The agent can update its own instructions, so you can also ask it to remember a preference. T3 includes the current instructions with each new prompt, even after compaction. Clear the field and save to reset them.
+
+The role never starts a run or keeps terminals alive after you settle the thread. **Remove agent role** restores normal placement and pauses the instructions until you mark the thread as an agent again. A settled thread then moves to Settled.
+
 ## Settle, snooze, and archive
 
 Use the thread menu. On web and desktop, `mod+z` undoes a change while the notice is visible.

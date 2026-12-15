@@ -675,6 +675,15 @@ export const OrchestrationV2LinkedThreadClaim = Schema.Struct({
 });
 export type OrchestrationV2LinkedThreadClaim = typeof OrchestrationV2LinkedThreadClaim.Type;
 
+export const AGENT_INSTRUCTIONS_MAX_LENGTH = 2000;
+const AgentInstructions = Schema.String.check(Schema.isMaxLength(AGENT_INSTRUCTIONS_MAX_LENGTH));
+export const AgentInstructionsUpdate = Schema.Struct({
+  previous: AgentInstructions,
+  text: AgentInstructions,
+});
+
+export type AgentInstructionsUpdate = typeof AgentInstructionsUpdate.Type;
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -747,6 +756,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
+  agentInstructions: Schema.optional(AgentInstructions),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   captain: Schema.optional(Schema.NullOr(ThreadCaptain)),
   /** When this thread, or the one it was forked from, stopped being a captain. Its agent hears so once. */
@@ -3072,6 +3082,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
+  agentInstructions: Schema.optional(AgentInstructions),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   captain: Schema.optional(Schema.NullOr(ThreadCaptain)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
@@ -3179,6 +3190,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activeOrderAt: OrchestrationV2ThreadShell.fields.activeOrderAt,
   settleRequestedRunId: OrchestrationV2ThreadShell.fields.settleRequestedRunId,
   tags: OrchestrationV2ThreadShell.fields.tags,
+  agentInstructions: OrchestrationV2ThreadShell.fields.agentInstructions,
   group: OrchestrationV2ThreadShell.fields.group,
   captain: OrchestrationV2ThreadShell.fields.captain,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
@@ -4111,6 +4123,7 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     title: Schema.optional(TrimmedNonEmptyString),
+    agentInstructions: Schema.optional(AgentInstructionsUpdate),
     regenerateTitle: Schema.optional(Schema.Boolean),
     branch: Schema.optional(Schema.NullOr(GitRefName)),
     worktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),

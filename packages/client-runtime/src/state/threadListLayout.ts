@@ -20,6 +20,7 @@ import {
   isListedThreadLineage,
   isProviderNativeSubagentThread,
 } from "@t3tools/contracts/orchestrationV2";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import * as Schema from "effect/Schema";
@@ -61,7 +62,11 @@ import {
   threadWokeAt,
   type SnoozePreset,
 } from "./threadSettled.ts";
-import { resolveSettledThreadTimestamp, resolveThreadActivityTimestamp } from "./threadSort.ts";
+import {
+  resolveSettledThreadTimestamp,
+  resolveThreadActivityTimestamp,
+  sortAgentThreads,
+} from "./threadSort.ts";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
@@ -116,6 +121,12 @@ export function resolveThreadListProviderDrivers(
 
 export type { ThreadListStatus };
 export type ThreadListSwipeAction = "archive" | "settle" | "unsettle" | "snooze" | "unsnooze";
+
+export function mobileThreadRowTitle(thread: EnvironmentThreadShell) {
+  return isAgentThread(thread.source) && thread.settledOverride === "settled"
+    ? `✓ ${thread.title}`
+    : thread.title;
+}
 
 export function threadTitleDeadline(thread: EnvironmentThreadShell | null) {
   if (!thread) return null;
@@ -215,6 +226,7 @@ export function resolveThreadListSnoozeMenuSelection(input: {
 
 export function resolveThreadListSwipeActions(input: {
   readonly variant: ThreadListVariant;
+  readonly settled?: boolean;
   readonly settlementSupported: boolean;
   readonly snoozeSupported: boolean;
   readonly snoozable: boolean;
@@ -227,7 +239,7 @@ export function resolveThreadListSwipeActions(input: {
     return { primary: "unsnooze", secondary: null };
   }
   const primary = input.settlementSupported
-    ? input.variant === "slim"
+    ? input.settled || input.variant === "slim"
       ? "unsettle"
       : "settle"
     : "archive";
@@ -444,9 +456,13 @@ let sortSectionsReusingLast:
   | ReturnType<typeof createMemoizedSectionThreadSorters<EnvironmentThreadShell>>
   | undefined;
 
+function threadListSectionSorters() {
+  return (sortSectionsReusingLast ??= createMemoizedSectionThreadSorters<EnvironmentThreadShell>());
+}
+
 export function getThreadListOrderedSection(input: {
   readonly threads: readonly EnvironmentThreadShell[];
-  readonly section: "pinned" | "active";
+  readonly section: PendingThreadOrder["section"];
   readonly pendingOrder?: PendingThreadOrder | null;
   readonly now: string;
   readonly delegatedUnderParent?: ReadonlySet<string>;
@@ -456,9 +472,14 @@ export function getThreadListOrderedSection(input: {
   const visible = filterVisibleThreadListThreads(input.threads, {
     delegatedUnderParent: input.delegatedUnderParent,
   });
+  const agents: EnvironmentThreadShell[] = [];
   const pinned: EnvironmentThreadShell[] = [];
   const active: EnvironmentThreadShell[] = [];
   for (const thread of visible) {
+    if (isAgentThread(thread.source)) {
+      agents.push(thread);
+      continue;
+    }
     const snoozed = effectiveSnoozed(thread, { now: input.now });
     const settled =
       thread.settledOverride === "settled" &&
@@ -469,16 +490,18 @@ export function getThreadListOrderedSection(input: {
   }
   // Unpinned members of a pinned group list under Pinned and hold no place of their own.
   placePinnedGroups([...pinned], active);
-  const threads = input.section === "pinned" ? pinned : active;
-  sortSectionsReusingLast ??= createMemoizedSectionThreadSorters<EnvironmentThreadShell>();
+  const sortSections = threadListSectionSorters();
   const ordered =
-    input.section === "pinned"
-      ? sortSectionsReusingLast.pinned(threads)
-      : sortSectionsReusingLast.active(threads, visible);
+    input.section === "agents"
+      ? sortAgentThreads(agents)
+      : input.section === "pinned"
+        ? sortSections.pinned(pinned)
+        : sortSections.active(active, visible);
   const pending =
     input.pendingOrder?.section === input.section
       ? reconcilePendingThreadOrder(input.pendingOrder, ordered)
       : null;
+  if (input.section === "agents") return applyPendingThreadOrder(ordered, input.section, pending);
   // Moves plan against the visible order, which keeps group members together.
   return [
     ...adjacentGroupMembers(
@@ -1123,6 +1146,13 @@ function createThreadListTimeLabelResolver(resolve: M) {
   };
 }
 
+export function threadReorderSupport(item: ThreadListItem, activeAutoSorted: boolean) {
+  if (isAgentThread(item.thread.source)) return "active";
+  if (item.snoozed) return null;
+  if (item.pinned) return "pinned";
+  return activeAutoSorted ? null : "active";
+}
+
 export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: {
   readonly items: ReadonlyArray<ThreadListItem>;
   readonly pendingTasks: ReadonlyArray<P>;
@@ -1171,12 +1201,12 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       item.variant === "card"
         ? input.moveAvailability?.get(`${item.thread.environmentId}:${item.thread.id}`)
         : undefined;
+    const support = threadReorderSupport(item, input.workingShelfEnabled === true);
     const reorderSupported =
-      !item.snoozed &&
-      (item.pinned
+      support === "pinned"
         ? input.pinReorderEnvironmentIds?.has(item.thread.environmentId) === true
-        : input.workingShelfEnabled !== true &&
-          input.activeReorderEnvironmentIds?.has(item.thread.environmentId) === true);
+        : support === "active" &&
+          input.activeReorderEnvironmentIds?.has(item.thread.environmentId) === true;
     return {
       type: "list-thread",
       key: `list-thread:${item.thread.environmentId}:${item.thread.id}`,
@@ -1333,7 +1363,6 @@ export function buildThreadListItems(input: {
   const projectFolders = input.projectFolders ?? null;
   const workingShelfEnabled = input.workingShelfEnabled === true && projectFolders === null;
   sortSettledThreadsReusingLast ??= createMemoizedSettledThreadSorter<EnvironmentThreadShell>();
-  sortSectionsReusingLast ??= createMemoizedSectionThreadSorters<EnvironmentThreadShell>();
   const partition = partitionThreadList({
     threads: input.threads,
     now,
@@ -1347,7 +1376,7 @@ export function buildThreadListItems(input: {
     isWorking: input.isWorking,
     inboxReturnAt: input.inboxReturnAt,
     sortSettled: sortSettledThreadsReusingLast,
-    sortSections: sortSectionsReusingLast,
+    sortSections: threadListSectionSorters(),
   });
 
   const isWorking = input.isWorking ?? isThreadWorking;
@@ -1363,6 +1392,7 @@ export function buildThreadListItems(input: {
           true,
         );
   const nextThreadQueue = [
+    ...partition.agentThreads.filter((thread) => !effectiveSnoozed(thread, { now })),
     ...orderedPinned.filter((thread) => !isWorking(thread)),
     ...orderedActive,
   ];
@@ -1403,7 +1433,9 @@ export function buildThreadListItems(input: {
       items: results.map((thread, index) => ({
         thread,
         variant: slim.has(thread) ? "slim" : "card",
-        snoozed: snoozedThreads.has(thread),
+        snoozed:
+          snoozedThreads.has(thread) ||
+          (isAgentThread(thread.source) && effectiveSnoozed(thread, { now })),
         // A pinned group brings its unpinned members into Pinned.
         pinned: pinnedThreads.has(thread) && thread.pinnedAt != null,
         wokeAt: slim.has(thread) ? null : resolveThreadListWokeAt(thread, { now }),
@@ -1468,6 +1500,8 @@ export function buildThreadListItems(input: {
         ...(grouped.ends?.has(thread) ? { groupEnd: true } : {}),
         ...(thread.group && grouped.activeIds?.has(thread.group.id) ? { groupActive: true } : {}),
         ...shape,
+        snoozed:
+          shape.snoozed || (isAgentThread(thread.source) && effectiveSnoozed(thread, { now })),
         // A pinned group brings its unpinned members into Pinned.
         pinned: shape.pinned && thread.pinnedAt != null,
         wokeAt: shape.variant !== "slim" ? resolveThreadListWokeAt(thread, { now }) : null,
@@ -1475,7 +1509,10 @@ export function buildThreadListItems(input: {
       });
     }
   };
-  push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  const agents = applyPendingThreadOrder(partition.agentThreads, "agents", pending);
+  const pinnedShape = { variant: "card", snoozed: false, pinned: true } as const;
+  push("pinned", agents, pinnedShape, null);
+  push("pinned", orderedPinned, pinnedShape);
   let folders: ThreadListProjectFolder[] | null = null;
   if (projectFolders !== null) {
     const built = buildProjectFolderSections({

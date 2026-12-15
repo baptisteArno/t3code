@@ -20,7 +20,7 @@ export type ThreadMoveDestination =
   | "down"
   | {
       readonly targetId: string | null;
-      readonly section?: "pinned" | "active" | "settled";
+      readonly section?: "agents" | "pinned" | "active" | "settled";
       readonly placement: "before" | "after";
     };
 
@@ -75,11 +75,12 @@ function resolveStep(
   ordered: readonly OrderRow[],
   movedId: string,
   direction: ThreadMoveDestination,
+  section: PendingThreadOrder["section"],
   index = ordered.findIndex((row) => rowId(row) === movedId),
 ): { readonly movedId: string; readonly destination: ThreadMoveDestination } | null {
   if (typeof direction !== "string") return { movedId, destination: direction };
   if (index < 0) return null;
-  const groupAt = (at: number) => ordered[at]?.group?.id;
+  const groupAt = (at: number) => (section === "agents" ? undefined : ordered[at]?.group?.id);
   const lead = (at: number) => {
     let start = at;
     while (groupAt(start) !== undefined && groupAt(start - 1) === groupAt(start)) start -= 1;
@@ -115,7 +116,7 @@ function resolveStep(
 }
 
 export interface PendingThreadOrder {
-  readonly section: "pinned" | "active";
+  readonly section: "agents" | "pinned" | "active";
   readonly orderedIds: readonly string[];
   readonly before: ReadonlyMap<string, ReturnType<typeof savedOrder>>;
   readonly assignments: ReadonlyMap<string, string>;
@@ -174,7 +175,7 @@ export function createThreadMovePlanner(input: {
   );
   return (movedId: string, direction: ThreadMoveDestination) => {
     if (!writableIds.has(movedId)) return null;
-    const step = resolveStep(input.ordered, movedId, direction);
+    const step = resolveStep(input.ordered, movedId, direction, input.section);
     if (step === null) return null;
     const nextIds = threadOrderAfterMove(orderedIds, step.movedId, step.destination);
     if (nextIds === null) return null;
@@ -285,7 +286,7 @@ export function computeThreadMoveAvailability(input: {
       continue;
     }
     const available = (direction: "up" | "down"): boolean => {
-      const step = resolveStep(rows, movedId, direction, index);
+      const step = resolveStep(rows, movedId, direction, input.section, index);
       if (!step) return false;
       const from = indexById.get(step.movedId)!;
       const to =
@@ -328,13 +329,14 @@ function orderPinsAfterMove<T extends OrderRow>(
 
 export function threadArrangementPreviewTops(input: {
   readonly sections: {
+    readonly agents: readonly EnvironmentThreadShell[];
     readonly arrangeablePinned: readonly EnvironmentThreadShell[];
     readonly followers: readonly EnvironmentThreadShell[];
     readonly active: readonly EnvironmentThreadShell[];
   };
   readonly threads: readonly EnvironmentThreadShell[];
   readonly source: EnvironmentThreadShell;
-  readonly section: "pinned" | "active" | "settled";
+  readonly section: "agents" | "pinned" | "active" | "settled";
   readonly keys: ReadonlyMap<string, string>;
   readonly now: string;
   readonly boringSidebarEnabled: boolean;
@@ -344,6 +346,7 @@ export function threadArrangementPreviewTops(input: {
   readonly rowHeight: number;
 }) {
   const { sections, source, section, keys, headerHeight, rowHeight } = input;
+  if (section === "agents") return undefined;
   const groupId = source.group?.id;
   if (
     section !== "pinned" &&
@@ -368,10 +371,13 @@ export function threadArrangementPreviewTops(input: {
   placePinnedGroups(placed, active);
   const followers = sortPinnedThreadsByOrderKey(placed).filter((thread) => thread.pinnedAt == null);
   const pinned = adjacentGroupMembers([...ordered, ...followers]);
-  const tops = new Map(pinned.map((thread, i) => [rowId(thread), headerHeight + i * rowHeight]));
+  const agentsHeight =
+    sections.agents.length === 0 ? 0 : headerHeight + sections.agents.length * rowHeight;
+  const pinnedTop = agentsHeight + headerHeight;
+  const tops = new Map(pinned.map((thread, i) => [rowId(thread), pinnedTop + i * rowHeight]));
   if (reorderingPins) return tops;
 
-  const activeTop = headerHeight + pinned.length * rowHeight;
+  const activeTop = pinnedTop + pinned.length * rowHeight;
   tops.set("active", activeTop);
   let sorted: readonly EnvironmentThreadShell[] = active;
   if (section !== "pinned") {
@@ -407,7 +413,7 @@ export function createPendingThreadOrder(input: {
   readonly direction: ThreadMoveDestination;
   readonly assignments: readonly { readonly id: string; readonly orderKey: string }[];
 }): PendingThreadOrder {
-  const step = resolveStep(input.ordered, input.movedId, input.direction);
+  const step = resolveStep(input.ordered, input.movedId, input.direction, input.section);
   const orderedIds =
     step && threadOrderAfterMove(input.ordered.map(rowId), step.movedId, step.destination);
   if (!orderedIds) throw new Error("Cannot begin an invalid thread move");
@@ -462,9 +468,10 @@ export function applyPendingThreadOrder<T extends OrderRow>(
 
 export function threadDropLifecycle(
   thread: EnvironmentThreadShell,
-  section: "pinned" | "active",
+  section: "agents" | "pinned" | "active",
   now: string,
 ) {
+  if (section === "agents") return { pin: false, unpin: false, unsettle: false, unsnooze: false };
   if (section === "pinned") return { pin: true, unpin: false, unsettle: false, unsnooze: false };
   return {
     pin: false,
@@ -474,13 +481,14 @@ export function threadDropLifecycle(
   };
 }
 
-export type ThreadDragSection = "pinned" | "active" | "snoozed" | "settled";
+export type ThreadDragSection = "agents" | "pinned" | "active" | "snoozed" | "settled";
 
 export function threadDragAction(
   source: ThreadDragSection,
   destination: ThreadDragSection,
   resolve: M = mSource,
 ) {
+  if ((source === "agents") !== (destination === "agents")) return null;
   if (destination === "snoozed") return null;
   if (destination === "settled")
     return source === "settled" ? null : resolve(msg({ context: "verb, thread action" })`Settle`);
