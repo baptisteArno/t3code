@@ -19,6 +19,13 @@ export const environmentProjects = createEnvironmentProjectAtoms({
 export const projectEnvironment = createProjectEnvironmentAtoms(connectionAtomRuntime, {
   projectAtom: environmentProjects.projectAtom,
 });
+// Conditional reads may omit the body. Keep them out of the editor's file cache.
+export const projectDefinitionFile = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:projects:definition-file",
+  tag: WS_METHODS.projectsReadFile,
+  staleTimeMs: 0,
+  idleTtlMs: 0,
+});
 export const projectContentSearch = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:projects:search-contents",
   tag: WS_METHODS.projectsSearchContents,

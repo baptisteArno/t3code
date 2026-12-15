@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
+import { openDiffDefinition, returnToDiff } from "./components/diffs/diffDefinitionNavigation";
 import { useClosedViewStore } from "./closedViewStore";
 import {
   hostRightPanel,
@@ -42,6 +43,20 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it("uses Back for a definition only until another tab action", () => {
+    const store = useRightPanelStore.getState();
+    const definition = { path: "box.ts", lineNumber: 5, lineContent: "save() {}" };
+    store.open(refA, "diff");
+    openDiffDefinition(refA, definition);
+    expect(returnToDiff(refB)).toBe(false);
+    expect(returnToDiff(refA)).toBe(true);
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("diff");
+    openDiffDefinition(refA, definition);
+    store.activateSurface(refA, "diff");
+    store.activateSurface(refA, "file:box.ts");
+    expect(returnToDiff(refA)).toBe(false);
+  });
+
   it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {
     const store = useRightPanelStore.getState();
     const unhost = hostRightPanel(refB, refA);

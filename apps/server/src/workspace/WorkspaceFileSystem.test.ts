@@ -130,6 +130,31 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
   });
 
   describe("readFile", () => {
+    it.effect(
+      "validates a cached read against the opened file, including same-size replacements",
+      () =>
+        Effect.gen(function* () {
+          const service = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+          const cwd = yield* makeTempDir;
+          const input = { cwd, relativePath: "file.ts" };
+          yield* writeTextFile(cwd, "file.ts", "old");
+          const first = yield* service.readFile({ ...input, ifRevision: null });
+          expect(first.revision).toBeTruthy();
+          const cached = { ...input, ifRevision: first.revision! };
+          expect(yield* service.readFile(cached)).toMatchObject({
+            contents: "",
+            byteLength: 3,
+            notModified: true,
+          });
+          yield* writeTextFile(cwd, "updated.ts", "new");
+          const fs = yield* FileSystem.FileSystem;
+          yield* fs.rename(`${cwd}/updated.ts`, `${cwd}/file.ts`);
+          const changed = yield* service.readFile(cached);
+          expect(changed.contents).toBe("new");
+          expect(changed.revision).not.toBe(first.revision);
+        }),
+    );
+
     it.effect("reads UTF-8 files relative to the workspace root", () =>
       Effect.gen(function* () {
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;

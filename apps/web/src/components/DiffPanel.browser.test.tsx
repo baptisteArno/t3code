@@ -24,6 +24,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { definitionReader, lookupDefinition } from "./diffs/diffDefinition";
 import { act, render } from "../../test/render";
 import { makeThreadFixture } from "~/test-fixtures";
 
@@ -876,4 +877,50 @@ it("preserves unsaved annotation drafts across hide and reopen without reading w
     useDiffPanelStore.getState().selectGitScope(context.threadRef, "unstaged");
   });
   await expect.element(draftBox).not.toBeInTheDocument();
+});
+
+it("resolves the clicked receiver without following unrelated imports or using outdated lines", async () => {
+  const files = new Map([
+    [
+      "main.ts",
+      'import { Box } from "./box";\nimport { Other } from "./unrelated";\nnew Box().save();',
+    ],
+    ["box.ts", "export class Other { save() {} }\nexport class Box {\n  save() {}\n}"],
+  ]);
+  const load = vi.fn(async (path: string, ifRevision: string | null) => {
+    const text = files.get(path);
+    if (!text) return;
+    const revision = String(text.length);
+    return {
+      relativePath: path,
+      byteLength: text.length,
+      truncated: false,
+      revision,
+      contents: ifRevision === revision ? "" : text,
+      ...(ifRevision === revision ? { notModified: true as const } : {}),
+    };
+  });
+  const read = definitionReader("test-env", "/repo", load);
+  const request = {
+    path: "main.ts",
+    query: "save",
+    line: 3,
+    column: 10,
+    lineText: "new Box().save();",
+  };
+  const signal = new AbortController().signal;
+  expect((await lookupDefinition(request, read, signal)).matches).toMatchObject([
+    { path: "box.ts", lineNumber: 3 },
+  ]);
+  expect(load.mock.calls).toEqual([
+    ["main.ts", null],
+    ["box.ts", null],
+  ]);
+  files.set("box.ts", "\n" + files.get("box.ts"));
+  expect((await lookupDefinition(request, read, signal)).matches).toMatchObject([
+    { path: "box.ts", lineNumber: 4 },
+  ]);
+  expect(load.mock.calls[2]).toEqual(["main.ts", String(files.get("main.ts")!.length)]);
+  files.set("main.ts", "new Cat().save();");
+  expect(await lookupDefinition(request, read, signal)).toEqual({ matches: [], stale: true });
 });

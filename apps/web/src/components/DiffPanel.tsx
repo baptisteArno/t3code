@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { memo, type MouseEvent, useContext, useEffect, useRef, useState } from "react";
+import { useDiffDefinition } from "./diffs/useDiffDefinition";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
@@ -1248,6 +1249,20 @@ export default function DiffPanel({
       </div>
     ) : null;
   };
+  const definition = useDiffDefinition(
+    visible && canReadFiles && selectedCommitSha === null ? panelThreadRef : null,
+    activeCwd,
+    codeViewMountKey,
+    (filePath) => {
+      const repositoryFile = repositoryFileTarget(filePath);
+      if (repositoryFile) return repositoryFile.threadPath;
+      return resolveDiffPathForWorkspace({
+        filePath,
+        workspaceRoot: activeCwd,
+        repositoryRoot: diffPathRepositoryRoot,
+      });
+    },
+  );
   const openDiffFile = (filePath: string) => {
     const repositoryFile = repositoryFileTarget(filePath);
     openDiffFilePrimaryAction({
@@ -2077,6 +2092,7 @@ export default function DiffPanel({
                     );
                   }}
                 >
+                  {definition.picker}
                   <AnnotatableCodeView
                     key={collapseScopeKey ?? reviewSectionId}
                     environmentId={activeThread?.environmentId}
@@ -2142,6 +2158,7 @@ export default function DiffPanel({
                       );
                     }}
                     options={{
+                      ...definition.options,
                       diffStyle: diffLayout === "split" ? "split" : "unified",
                       lineDiffType: "none",
                       overflow: wordWrap ? "wrap" : "scroll",
