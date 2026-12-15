@@ -258,7 +258,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     ? preferencesResult.value.liveActivitiesEnabled !== false
     : true;
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const [savingOnlyWhenNeeded, setSavingOnlyWhenNeeded] = useState(false);
+  const [savingAlertPreferences, setSavingAlertPreferences] = useState(false);
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
   const notificationsOnlyWhenNeeded =
     AsyncResult.isSuccess(preferencesResult) &&
@@ -270,7 +270,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
   const deviceNotificationsOn =
     agentAwarenessPushAvailable && notificationStatus === "enabled" && notificationsReady;
   // Only the fork's push service, which serves iOS, can tell a quick reply from any completion.
-  const needsYouFilterAvailable = Platform.OS === "ios" && resolvePushServiceConfig() !== null;
+  const usesPushService = Platform.OS === "ios" && resolvePushServiceConfig() !== null;
   const savedPreferences = AsyncResult.isSuccess(preferencesResult)
     ? preferencesResult.value
     : null;
@@ -335,7 +335,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
   };
 
   const saveAlertPreferences = async (patch: Partial<Preferences>) => {
-    setSavingOnlyWhenNeeded(true);
+    setSavingAlertPreferences(true);
     const saved = await savePreferences(patch);
     if (saved._tag === "Success") {
       const registered = await runtime.runPromiseExit(
@@ -348,7 +348,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         );
       }
     }
-    setSavingOnlyWhenNeeded(false);
+    setSavingAlertPreferences(false);
   };
 
   const promptSignIn = () => {
@@ -611,11 +611,26 @@ function ConfiguredSettingsNotificationsRouteScreen() {
             value={deviceNotificationsOn}
             onValueChange={handleDeviceNotificationsChange}
           />
+          {usesPushService ? (
+            <SettingsSwitchRow
+              icon="text.bubble"
+              label={gt`Only notifications sent by agents`}
+              subtitle={gt`Mute automatic alerts, including approvals, questions, errors and completed tasks.`}
+              disabled={!agentAwarenessPushAvailable || !preferencesReady || savingAlertPreferences}
+              value={savedPreferences?.agentNotificationsOnly === true}
+              onValueChange={(value) =>
+                void saveAlertPreferences({
+                  agentNotificationsOnly: value,
+                  notificationsOnlyWhenNeeded: false,
+                })
+              }
+            />
+          ) : null}
           <SettingsSwitchRow
             icon="person.badge.clock"
             label={gt`Only when a thread needs you`}
             subtitle={
-              needsYouFilterAvailable
+              usesPushService
                 ? gt`Alert only for a thread waiting on your answer, approval or plan, or one that answered within ${{ minutes: quickReplyMinutes }} min of your message (Quick reply window). Longer runs, failures and guest requests stay silent.`
                 : gt`Approvals, questions and failures. Finished turns stay quiet.`
             }
@@ -623,14 +638,17 @@ function ConfiguredSettingsNotificationsRouteScreen() {
               !agentAwarenessPlatform.supported ||
               !agentAwarenessPushAvailable ||
               !preferencesReady ||
-              savingOnlyWhenNeeded
+              savingAlertPreferences
             }
             value={notificationsOnlyWhenNeeded}
             onValueChange={(value) =>
-              void saveAlertPreferences({ notificationsOnlyWhenNeeded: value })
+              void saveAlertPreferences({
+                notificationsOnlyWhenNeeded: value,
+                agentNotificationsOnly: false,
+              })
             }
           />
-          {needsYouFilterAvailable && deviceNotificationsOn && notificationsOnlyWhenNeeded ? (
+          {usesPushService && deviceNotificationsOn && notificationsOnlyWhenNeeded ? (
             <View className="flex-row items-center gap-4 px-4 py-4">
               <View className="w-[22px]" />
               <Text className="flex-1 text-foreground text-lg">

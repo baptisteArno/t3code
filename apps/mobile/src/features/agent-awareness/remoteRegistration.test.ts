@@ -360,6 +360,7 @@ describe("makeRelayDeviceRegistrationRequest", () => {
 
   it("asks the push service for quick replies only when notifications wait for need", () => {
     const preferencesFor = (preferences: {
+      readonly agentNotificationsOnly?: boolean;
       readonly notificationsOnlyWhenNeeded?: boolean;
       readonly inboxQuickReplyMinutes?: number;
     }) =>
@@ -372,6 +373,18 @@ describe("makeRelayDeviceRegistrationRequest", () => {
         preferences,
       }).preferences;
 
+    const agentOnly = preferencesFor({
+      agentNotificationsOnly: true,
+      notificationsOnlyWhenNeeded: true,
+    });
+    expect(agentOnly).toMatchObject({
+      notifyOnAgentMessage: true,
+      notifyOnApproval: false,
+      notifyOnInput: false,
+      notifyOnCompletion: false,
+      notifyOnFailure: false,
+    });
+    expect(agentOnly).not.toHaveProperty("needsYouQuickReplyMinutes");
     expect(
       preferencesFor({ notificationsOnlyWhenNeeded: true, inboxQuickReplyMinutes: 10 }),
     ).toMatchObject({

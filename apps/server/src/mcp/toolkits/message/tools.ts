@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { AgentNotificationContent, OrchestratorMcpFailure } from "@t3tools/contracts";
 import { SEND_TO_USER_MAX_LENGTH, SEND_TO_USER_TOOL_NAME } from "@t3tools/shared/toolOutput";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
@@ -37,4 +37,23 @@ const SendToUserTool = Tool.make(SEND_TO_USER_TOOL_NAME, {
   // Claude Code defers MCP tools behind ToolSearch; Anthropic says to declare this from the first request.
   .annotate(Tool.Meta, { "anthropic/alwaysLoad": true });
 
-export const MessageToolkit = Toolkit.make(SendToUserTool);
+const SendNotificationTool = Tool.make("send_notification", {
+  description:
+    "Alert the user about this thread without waiting for a reply. Use for requested alerts or important time-sensitive milestones, not routine progress or automatic completion alerts. Keep it plain text and safe for a lock screen. Delivery depends on connected clients and notification settings.",
+  parameters: AgentNotificationContent,
+  success: Schema.Struct({ published: Schema.Boolean }),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+  ],
+})
+  .annotate(Tool.Title, "Send a notification")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+export const MessageToolkit = Toolkit.make(SendToUserTool, SendNotificationTool);

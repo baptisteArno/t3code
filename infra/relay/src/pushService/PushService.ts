@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { AgentNotification, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { PushServicePresenceReport } from "@t3tools/contracts/pushService";
 import type {
   RelayAgentActivityAggregateState,
@@ -8,6 +8,10 @@ import type {
   RelayDeviceRegistrationRequest,
   RelayLiveActivityRegistrationRequest,
 } from "@t3tools/contracts/relay";
+import {
+  buildAgentAwarenessDeepLink,
+  RecentAgentNotifications,
+} from "@t3tools/shared/agentAwareness";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -85,6 +89,10 @@ export class PushServiceSettings extends Context.Service<
 export class PushService extends Context.Service<
   PushService,
   {
+    readonly notify: (
+      environmentId: EnvironmentId,
+      alert: AgentNotification,
+    ) => Effect.Effect<void>;
     readonly registerDevice: (payload: RelayDeviceRegistrationRequest) => Effect.Effect<void>;
     readonly registerLiveActivity: (
       payload: RelayLiveActivityRegistrationRequest,
@@ -114,6 +122,9 @@ const make = Effect.gen(function* () {
   const lock = yield* Semaphore.make(1);
   const ledger = new AgentActivityLedger();
   const reportedSources = new Set<string>();
+  // Two configured routes may carry the same environment's live alert.
+  const seenAlertIds = new Set<string>();
+  const recent = new RecentAgentNotifications();
   const activeDesktops = new Map<string, number>();
   const desktopActive = (nowMs: number) => {
     for (const [clientId, expiresAt] of activeDesktops) {
@@ -206,30 +217,21 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const deliverTo = Effect.fnUntraced(function* (input: {
-    readonly deviceIds: ReadonlyArray<string>;
-    readonly aggregate: RelayAgentActivityAggregateState | null;
-    readonly state: RelayAgentActivityState | null;
-    readonly replay: boolean;
-  }) {
+  const deliverTo = Effect.fnUntraced(function* (
+    deviceIds: ReadonlyArray<string>,
+    choose: (device: PushDevice, nowMs: number) => ReadonlyArray<ChosenDelivery>,
+    onDelivered?: (deviceId: string, nowMs: number) => void,
+  ) {
     const nowMs = yield* Clock.currentTimeMillis;
     let changed = false;
-    for (const deviceId of input.deviceIds) {
+    for (const deviceId of deviceIds) {
       const device = devices.get(deviceId);
       if (device === undefined) continue;
       let next = device;
-      for (const delivery of chooseDeliveries({
-        device,
-        aggregate: input.aggregate,
-        state: input.state,
-        nowMs,
-        replay: input.replay,
-        everyEnvironmentReported: reportedSources.size >= settings.environmentCount,
-        desktopActive: desktopActive(nowMs),
-        completedThread: (environmentId, threadId) =>
-          ledger.completedThread(environmentId, threadId),
-      })) {
-        next = applyDeliveryOutcome(next, delivery, yield* send(next, delivery, nowMs), nowMs);
+      for (const delivery of choose(device, nowMs)) {
+        const outcome = yield* send(next, delivery, nowMs);
+        if (outcome === "delivered") onDelivered?.(deviceId, nowMs);
+        next = applyDeliveryOutcome(next, delivery, outcome, nowMs);
       }
       if (next !== device) {
         devices.set(deviceId, next);
@@ -243,12 +245,38 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const deliverActivity = (input: {
+    readonly deviceIds: ReadonlyArray<string>;
+    readonly aggregate: RelayAgentActivityAggregateState | null;
+    readonly state: RelayAgentActivityState | null;
+    readonly replay: boolean;
+  }) =>
+    deliverTo(input.deviceIds, (device, nowMs) =>
+      chooseDeliveries({
+        device,
+        recent,
+        aggregate: input.aggregate,
+        state: input.state,
+        nowMs,
+        replay: input.replay,
+        everyEnvironmentReported: reportedSources.size >= settings.environmentCount,
+        desktopActive: desktopActive(nowMs),
+        completedThread: (environmentId, threadId) =>
+          ledger.completedThread(environmentId, threadId),
+      }),
+    );
+
   const currentAggregate = Effect.map(Clock.currentTimeMillis, (nowMs) =>
     makeAggregateState({ activeStates: ledger.states(), terminalState: null, nowMs }),
   );
 
   const replay = Effect.fnUntraced(function* (deviceIds: ReadonlyArray<string>) {
-    yield* deliverTo({ deviceIds, aggregate: yield* currentAggregate, state: null, replay: true });
+    yield* deliverActivity({
+      deviceIds,
+      aggregate: yield* currentAggregate,
+      state: null,
+      replay: true,
+    });
   });
 
   const deliverPublications = Effect.fnUntraced(function* (
@@ -257,7 +285,7 @@ const make = Effect.gen(function* () {
     for (const publication of publications) {
       const nowMs = yield* Clock.currentTimeMillis;
       const state = publication.state;
-      yield* deliverTo({
+      yield* deliverActivity({
         deviceIds: [...devices.keys()],
         aggregate: makeAggregateState({
           activeStates: ledger.states(),
@@ -368,6 +396,34 @@ const make = Effect.gen(function* () {
     }),
     snapshot: Effect.map(currentAggregate, (aggregate) => ({ aggregate })).pipe(
       Effect.withSpan("PushService.snapshot"),
+    ),
+    notify: Effect.fn("PushService.notify")((environmentId, alert) =>
+      lock.withPermit(
+        Effect.gen(function* () {
+          if (seenAlertIds.has(alert.id)) return;
+          seenAlertIds.add(alert.id);
+          if (seenAlertIds.size > 256) seenAlertIds.delete(seenAlertIds.values().next().value!);
+          const nowMs = yield* Clock.currentTimeMillis;
+          if (desktopActive(nowMs)) return;
+          const ref = { environmentId, threadId: alert.threadId };
+          const notification = {
+            ...ref,
+            title: alert.title,
+            body: alert.message,
+            deepLink: buildAgentAwarenessDeepLink(ref),
+          };
+          yield* deliverTo(
+            [...devices.keys()],
+            ({ pushToken, preferences }) =>
+              pushToken &&
+              preferences.notificationsEnabled &&
+              (preferences.notifyOnAgentMessage ?? preferences.notifyOnCompletion)
+                ? [{ kind: "push_notification", token: pushToken, notification }]
+                : [],
+            (deviceId, sentAt) => recent.remember(environmentId, alert, sentAt, deviceId),
+          );
+        }),
+      ),
     ),
     ingest: Effect.fn("PushService.ingest")(function* (input) {
       yield* lock.withPermit(

@@ -145,6 +145,7 @@ export interface Preferences {
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly liveActivitiesEnabled?: boolean;
   /** Filter notifications to threads needing attention. */
+  readonly agentNotificationsOnly?: boolean;
   readonly notificationsOnlyWhenNeeded?: boolean;
   readonly themeId?: MobileThemeId;
   readonly lightThemeId?: MobileThemeId;
@@ -279,6 +280,7 @@ function sanitizePreferences(
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
     pullRequestMergeMethod?: PullRequestMergeMethod;
     liveActivitiesEnabled?: boolean;
+    agentNotificationsOnly?: boolean;
     notificationsOnlyWhenNeeded?: boolean;
     themeId?: MobileThemeId;
     lightThemeId?: MobileThemeId;
@@ -376,6 +378,9 @@ function sanitizePreferences(
 
   if (typeof parsed.liveActivitiesEnabled === "boolean") {
     preferences.liveActivitiesEnabled = parsed.liveActivitiesEnabled;
+  }
+  if (typeof parsed.agentNotificationsOnly === "boolean") {
+    preferences.agentNotificationsOnly = parsed.agentNotificationsOnly;
   }
   const onlyWhenNeeded = parsed.notificationsOnlyWhenNeeded ?? parsed.notifyOnlyWhenNeeded;
   if (typeof onlyWhenNeeded === "boolean") {

@@ -90,6 +90,8 @@ function watchGuideRun(
     }
     const store = useGuideRunStore.getState();
     store.settle(runKey);
+    const { notificationMode: mode, agentNotificationsOnly } = getClientSettings();
+    if (agentNotificationsOnly) return;
     const looking = document.visibilityState === "visible" && document.hasFocus();
     if (looking && isGuideShown(runKey)) return;
 
@@ -112,7 +114,6 @@ function watchGuideRun(
         },
       });
     };
-    const mode = getClientSettings().notificationMode;
     if (hasNotificationSound(mode)) {
       void playNotificationSound(failure === null ? "completion" : "input", () =>
         hasNotificationSound(getClientSettings().notificationMode),

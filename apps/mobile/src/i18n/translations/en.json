@@ -2470,6 +2470,8 @@
   "63b1d0d5fac389c6": "Live Activities unavailable",
   "afe11ecd36dac56f": "Could not enable agent activity updates.",
   "d54834c9ff78cc32": "Could not turn off agent activity updates.",
+  "32174986070f1fd5": "Only notifications sent by agents",
+  "e7fe79b0e4ebe2c8": "Mute automatic alerts, including approvals, questions, errors and completed tasks.",
   "8550992440d452e9": "Agent Live Updates",
   "6d63f6013a39f986": "Ongoing Agent Activity",
   "776b65760a83bf16": "Live Activity Updates",
