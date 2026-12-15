@@ -1,3 +1,4 @@
+import { openAgentInstructions } from "./AgentInstructionsDialog";
 import { snoozeTargetOf } from "@t3tools/client-runtime/operations";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -30,7 +31,7 @@ import {
   type DragStartEvent,
   type Modifier,
 } from "@dnd-kit/core";
-import { SortableContext } from "@dnd-kit/sortable";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import {
   canSnooze,
@@ -55,6 +56,10 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
+import {
+  createThreadMovePlanner,
+  threadOrderAfterMove,
+} from "@t3tools/client-runtime/state/thread-order";
 import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import {
   pinnedThreadsByGroup,
@@ -82,6 +87,7 @@ import {
   scopeThreadRef,
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
 import { ChevronDownIcon, ListFilterIcon, PlusIcon, XIcon } from "lucide-react";
@@ -251,6 +257,7 @@ import {
   type SidebarSection,
   resolveNextThreadAfterSend,
   resolveInboxWait,
+  skipAgentOnAdvance,
 } from "./Sidebar.logic";
 import {
   createSidebarCollisionDetection,
@@ -639,8 +646,14 @@ function useSidebarThreads(input: {
     clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
-  const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
-    partition;
+  const {
+    agentThreads,
+    pinnedThreads,
+    activeThreads,
+    workingThreads,
+    snoozedThreads,
+    settledThreads,
+  } = partition;
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
@@ -702,6 +715,7 @@ function useSidebarThreads(input: {
           };
         });
   const orderedThreads = [
+    ...agentThreads,
     ...pinnedThreads,
     ...(projectFolders === null
       ? activeThreads
@@ -729,6 +743,7 @@ function useSidebarThreads(input: {
       optimisticDrop === null
         ? partition.searchableThreads
         : [
+            ...agentThreads,
             ...pinnedThreads,
             ...activeThreads,
             ...workingThreads,
@@ -767,8 +782,18 @@ function useSidebarThreads(input: {
     visibleWorkingThreads,
     orderedThreadKeys: orderedThreads.map(threadShellKey),
     threadByKey: new Map(orderedThreads.map((thread) => [threadShellKey(thread), thread] as const)),
-    settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
-    snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
+    settledThreadKeys: new Set([
+      ...agentThreads.filter((thread) => thread.settledOverride === "settled").map(threadShellKey),
+      ...settledThreads.map(threadShellKey),
+      ...activeThreads.filter((thread) => thread.settledOverride === "settled").map(threadShellKey),
+      ...pinnedThreads.filter((thread) => thread.settledOverride === "settled").map(threadShellKey),
+    ]),
+    snoozedThreadKeys: new Set(
+      [
+        ...snoozedThreads,
+        ...agentThreads.filter((thread) => effectiveSnoozed(thread, { now: partition.snoozeNow })),
+      ].map(threadShellKey),
+    ),
     sectionByThreadKey,
     pinnedKeys: pinnedThreads.map(threadShellKey),
     activeKeys: activeThreads.map(threadShellKey),
@@ -850,6 +875,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     connectedEnvironmentIds: input.connectedEnvironmentIds,
   });
   return {
+    agentThreads: partition.agentThreads,
     pinnedThreads:
       optimisticDrop?.section !== "pinned" || optimisticDrop.order === null
         ? partition.pinnedThreads
@@ -1079,6 +1105,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     unsettleThread,
     snoozeThread,
     unsnoozeThread,
+    setThreadAgent,
     pinThread,
     unpinThread,
     confirmAndUnpinThread,
@@ -1511,6 +1538,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const {
     inboxQuickReplyMinutes,
+    agentThreads,
     pinnedThreads,
     draggableThreadKeys,
     activeThreads,
@@ -1952,10 +1980,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const advanceAfterSend =
     useClientSettings((s) => s.sidebarAdvanceAfterSend) && workingShelfEnabled;
   const openThreadAfterSend = useOpenThreadAfterSend();
+  const advancePinnedThreads = [
+    ...agentThreads.filter((thread) => !snoozedThreadKeys.has(threadShellKey(thread))),
+    ...pinnedThreads,
+  ];
   const nextThreadAfterPark = useStableCallback(
     (parkedRef: ScopedThreadRef, coParkingKeys: ReadonlySet<string> | undefined) =>
       resolveNextThreadAfterSend({
-        pinnedThreads,
+        pinnedThreads: advancePinnedThreads,
         activeThreads,
         openedFrom: null,
         leavingRef: parkedRef,
@@ -2011,6 +2043,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return (
           thread !== null &&
           thread.settledOverride !== "settled" &&
+          !skipAgentOnAdvance(thread) &&
           !effectiveSnoozed(thread, { now })
         );
       });
@@ -2080,7 +2113,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const originRef = takeDraftOrigin(sentRef);
     const openedFrom = originRef ? readThreadShell(originRef) : null;
     return resolveNextThreadAfterSend({
-      pinnedThreads,
+      pinnedThreads: advancePinnedThreads,
       activeThreads,
       openedFrom,
       leavingRef: sentRef,
@@ -2099,12 +2132,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const { open, wait: nextWait } = advanceAfterSend
       ? resolveInboxWait({
           wait,
-          routeThreadKey,
+          routeThreadKey:
+            routeDraftThread && !routeDraftThread.promotedTo
+              ? scopedThreadKey(
+                  scopeThreadRef(routeDraftThread.environmentId, routeDraftThread.threadId),
+                )
+              : null,
           draftSent: readThreadShell(wait.draftRef) !== null,
           draftHasContent: composerDraftHasUserContent(
             useComposerDraftStore.getState().getComposerDraft(wait.draftRef),
           ),
-          pinnedThreads,
+          pinnedThreads: advancePinnedThreads,
           activeThreads,
           workingThreads,
           serverConfigs,
@@ -2119,8 +2157,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
   }, [
     advanceAfterSend,
-    routeThreadKey,
-    pinnedThreads,
+    routeDraftThread,
+    advancePinnedThreads,
     activeThreads,
     workingThreads,
     serverConfigs,
@@ -2385,6 +2423,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         return (
           thread !== undefined &&
           sectionByThreadKeyRef.current.get(key) === originSection &&
+          (action === "unsnooze" ||
+            settledThreadKeysRef.current.has(key) === (action === "unsettle")) &&
           serverConfigs.has(thread.environmentId)
         );
       };
@@ -2612,7 +2652,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     showThreadList &&
     draftIds.length === 0 &&
     !hasProjectFolders &&
-    pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
+    agentThreads.length +
+      pinnedThreads.length +
+      activeThreads.length +
+      workingThreads.length +
+      snoozedThreads.length ===
       0 &&
     (settledCount === 0 || scopedProjectKeys !== null);
   const showEmptyState = useComposerDraftStore(
@@ -2663,7 +2707,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // Boring mode keeps a pinned open project or one the user filtered to, so it can start a thread.
     if (
       !hasProjectFolders &&
-      pinnedThreads.length +
+      agentThreads.length +
+        pinnedThreads.length +
         activeThreads.length +
         workingThreads.length +
         snoozedThreads.length +
@@ -2729,6 +2774,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // Only order, section, or draft changes need layout reads and motion.
   const listMotionLayoutKey = [
     sidebarListItemsKey,
+    agentThreads.map(threadShellKey).join("\n"),
     projectFolders
       ?.map(
         (folder) =>
@@ -2919,6 +2965,67 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           items: sidebarListItems,
           activationY: dragActivationY ?? null,
         });
+  const [pendingAgentOrder, setPendingAgentOrder] = useState<readonly string[] | null>(null);
+  const sortedAgents =
+    pendingAgentOrder === null
+      ? agentThreads
+      : orderItemsByPreferredIds({
+          items: agentThreads,
+          preferredIds: pendingAgentOrder,
+          getId: threadShellKey,
+        });
+  const agentKeys = sortedAgents.map(threadShellKey);
+  const handleAgentDragEnd = async (event: DragEndEvent) => {
+    const movedId = String(event.active.id);
+    const targetId = String(event.collisions?.[0]?.id ?? event.over?.id);
+    const from = agentKeys.indexOf(movedId);
+    const to = agentKeys.indexOf(targetId);
+    if (pendingAgentOrder || from < 0 || to < 0 || from === to) return;
+    const destination = {
+      targetId,
+      placement: from < to ? ("after" as const) : ("before" as const),
+    };
+    const assignments = createThreadMovePlanner({
+      ordered: agentThreads,
+      allThreads: visibleThreads,
+      section: "agents",
+      reorderableEnvironmentIds: new Set(
+        connectedEnvironmentIds.filter((id) => serverConfigs.has(id)),
+      ),
+    })(movedId, destination);
+    if (!assignments) return;
+    const moves = assignments.map(({ id, orderKey }) => ({
+      thread: threadByKey.get(id)!,
+      orderKey,
+    }));
+    if (
+      !checkThreadOperations(
+        moves.map((move) => move.thread),
+        false,
+        messages,
+      )
+    )
+      return;
+    setPendingAgentOrder(threadOrderAfterMove(agentKeys, movedId, destination));
+    const results = await Promise.all(
+      moves.map(({ thread, orderKey }) =>
+        reorderActiveThread(scopeThreadRef(thread.environmentId, thread.id), orderKey),
+      ),
+    );
+    setPendingAgentOrder(null);
+    const failure = results.find((result) => result._tag === "Failure");
+    if (failure && !isAtomCommandInterrupted(failure)) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Failed to reorder active threads`,
+          description:
+            thrownErrorMessage(squashAtomCommandFailure(failure), messages) ??
+            gt`An error occurred.`,
+        }),
+      );
+    }
+  };
   const handleThreadDragEnd = (event: DragEndEvent) => {
     if (projectFolders !== null) return;
     // dnd-kit publishes `over` in an effect, one commit behind the measured collisions.
@@ -3629,6 +3736,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   ? { grouped: !!thread.group }
                   : {}),
                 branch: thread.branch ?? null,
+                ...(configLoaded
+                  ? {
+                      isAgent: isAgentThread(thread.source),
+                      canEditAgentInstructions: thread.source.agentInstructions !== undefined,
+                    }
+                  : {}),
                 isPinned,
                 isSettled,
                 isSnoozed,
@@ -3709,6 +3822,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "unsnooze":
             attemptUnsnooze(threadRef);
+            return;
+          case "agent-instructions":
+            openAgentInstructions(readThreadShell(threadRef) ?? thread);
+            return;
+          case "set-agent":
+          case "remove-agent":
+            void setThreadAgent(threadRef, clicked.value === "set-agent");
             return;
           case "pin":
             attemptPin(threadRef);
@@ -4258,7 +4378,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         : groupOutlines.get(dragState.activeKey);
                     const renderThreadRow = (
                       thread: EnvironmentThreadShell,
-                      section: SidebarSection,
+                      section: SidebarSection | "agents",
                       // The tree row of the project folder this row sits in.
                       folderRow?: string,
                     ) => {
@@ -4266,7 +4386,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
                       const isCard =
-                        section === "active" || section === "pinned" || section === "working";
+                        section === "agents" ||
+                        section === "active" ||
+                        section === "pinned" ||
+                        section === "working";
                       const outline = outlines.get(threadKey);
                       const rowVariant = outline
                         ? "outline"
@@ -4281,8 +4404,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         <MemoSortableThreadRow
                           key={threadKey}
                           sortableId={threadKey}
-                          contextDrag={isContextDrag}
+                          contextDrag={section !== "agents" && isContextDrag}
                           sortableDisabled={
+                            (section === "agents" && pendingAgentOrder !== null) ||
                             renamingThreadKey === threadKey ||
                             !draggableThreadKeys.has(threadKey) ||
                             optimisticDrop !== null
@@ -4313,9 +4437,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               : undefined)
                           }
                           variantAction={
-                            section === "snoozed"
+                            snoozedThreadKeys.has(threadKey)
                               ? "unsnooze"
-                              : section === "settled"
+                              : settledThreadKeys.has(threadKey)
                                 ? "unsettle"
                                 : "settle"
                           }
@@ -4341,7 +4465,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 : null
                           }
                           snoozedUntil={
-                            section === "snoozed" && !outline?.sharedWakeAt
+                            snoozedThreadKeys.has(threadKey) && !outline?.sharedWakeAt
                               ? (thread.snoozedUntil ?? null)
                               : null
                           }
@@ -4416,6 +4540,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onFileDropDraft={handleFileDrop}
                       />,
                     ];
+                    if (sortedAgents.length > 0) {
+                      items.push(
+                        <DndContext
+                          key="agents"
+                          sensors={dndSensors}
+                          autoScroll={SIDEBAR_AUTO_SCROLL}
+                          modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
+                          onDragStart={(event) => {
+                            contextDragKeyRef.current = String(event.active.id);
+                            listMotionRef.current?.suspend();
+                          }}
+                          onDragEnd={handleAgentDragEnd}
+                        >
+                          <SortableContext items={agentKeys} strategy={verticalListSortingStrategy}>
+                            {sortedAgents.map((thread) => renderThreadRow(thread, "agents"))}
+                          </SortableContext>
+                        </DndContext>,
+                      );
+                    }
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);

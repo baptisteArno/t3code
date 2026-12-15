@@ -13177,5 +13177,12 @@
   "ae1659611f4e4f74": "Posponer hasta que se resuelva",
   "555f5bc0140771bf": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven a la bandeja de entrada cuando te necesitan, los más antiguos primero. La barra lateral simple (en Experimentos) no tiene sección En curso.",
   "fa13bb202ea19359": "respuesta rápida contexto reciente te necesita pregunta arriba cola minutos",
-  "0308d545ca6d3904": "Un hilo que responde en estos minutos tras tu mensaje te necesita ahora, como uno que espera tu respuesta o aprobación. La bandeja de entrada lo sube arriba; «Solo cuando un hilo te necesita» avisa. 0 lo desactiva."
+  "0308d545ca6d3904": "Un hilo que responde en estos minutos tras tu mensaje te necesita ahora, como uno que espera tu respuesta o aprobación. La bandeja de entrada lo sube arriba; «Solo cuando un hilo te necesita» avisa. 0 lo desactiva.",
+  "44047c23dd588715": "No se pudieron guardar las instrucciones del agente",
+  "1e1535f46876d4ad": "Instrucciones del agente",
+  "2c182cee0cbacfff": "Instrucciones del agente",
+  "ba1ae4379d6ccabd": "El agente recibe estas instrucciones en cada turno y puede editarlas. Vacía el campo para eliminarlas.",
+  "046368270c7792da": "Quitar rol de agente",
+  "48f37248094c057d": "Marcar como agente",
+  "869594dd491ea767": "No se pudo actualizar el rol de agente"
 }

@@ -12917,5 +12917,12 @@
   "ae1659611f4e4f74": "Snooza tills klar",
   "555f5bc0140771bf": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder till inkorgen när de behöver dig, äldst först. Det enkla sidofältet i Labs har inget avsnitt Arbetar.",
   "fa13bb202ea19359": "snabbt svar färskt sammanhang behöver dig fråga överst kö minuter",
-  "0308d545ca6d3904": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. Inkorgen lyfter den överst; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det."
+  "0308d545ca6d3904": "En tråd som svarar inom så här många minuter efter ditt meddelande behöver dig nu, som en som väntar på ditt svar eller godkännande. Inkorgen lyfter den överst; ”Bara när en tråd behöver dig” aviserar. 0 stänger av det.",
+  "44047c23dd588715": "Det gick inte att spara agentens instruktioner",
+  "1e1535f46876d4ad": "Agentens instruktioner",
+  "2c182cee0cbacfff": "Agentens instruktioner",
+  "ba1ae4379d6ccabd": "Agenten får dessa instruktioner vid varje tur och kan redigera dem. Töm fältet för att ta bort dem.",
+  "046368270c7792da": "Ta bort agentrollen",
+  "48f37248094c057d": "Markera som agent",
+  "869594dd491ea767": "Det gick inte att ändra agentrollen"
 }

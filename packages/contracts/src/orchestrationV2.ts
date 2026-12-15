@@ -629,6 +629,15 @@ export const sameThreadGroup = (
   b: ThreadGroup | null | undefined,
 ) => a?.id === b?.id && a?.name === b?.name && iconKey(a?.icon) === iconKey(b?.icon);
 
+export const AGENT_INSTRUCTIONS_MAX_LENGTH = 2000;
+const AgentInstructions = Schema.String.check(Schema.isMaxLength(AGENT_INSTRUCTIONS_MAX_LENGTH));
+export const AgentInstructionsUpdate = Schema.Struct({
+  previous: AgentInstructions,
+  text: AgentInstructions,
+});
+
+export type AgentInstructionsUpdate = typeof AgentInstructionsUpdate.Type;
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -698,6 +707,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
+  agentInstructions: Schema.optional(AgentInstructions),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
@@ -2924,6 +2934,7 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   activeOrderAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   /** Absent on threads written before tags existed; read as empty. */
   tags: Schema.optional(StoredThreadTags),
+  agentInstructions: Schema.optional(AgentInstructions),
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
@@ -3018,6 +3029,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activeOrderAt: OrchestrationV2ThreadShell.fields.activeOrderAt,
   settleRequestedRunId: OrchestrationV2ThreadShell.fields.settleRequestedRunId,
   tags: OrchestrationV2ThreadShell.fields.tags,
+  agentInstructions: OrchestrationV2ThreadShell.fields.agentInstructions,
   group: OrchestrationV2ThreadShell.fields.group,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
@@ -3891,6 +3903,7 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     title: Schema.optional(TrimmedNonEmptyString),
+    agentInstructions: Schema.optional(AgentInstructionsUpdate),
     regenerateTitle: Schema.optional(Schema.Boolean),
     branch: Schema.optional(Schema.NullOr(GitRefName)),
     worktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),

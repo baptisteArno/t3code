@@ -1,3 +1,4 @@
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 import type { ApplicationStoredEvent } from "@t3tools/contracts/applicationEvent";
 import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
@@ -361,6 +362,7 @@ function omitOlderSettledShellsWith(
   const threads = input.threads.filter(
     (thread) =>
       !isOlderSettledThreadShell(thread, beforeMs) ||
+      isAgentThread(thread) ||
       thread.pinnedAt != null ||
       // Clients hide the copy a move left in the linked environment only while they hold this row.
       isMovedThreadId(thread.id) ||
@@ -464,6 +466,7 @@ function selectSubscriberThreads(
         : []
       : !options.omitOlderSettled ||
           !isOlderSettled(entry) ||
+          entry.mayBeAgent ||
           entry.pinnedAt != null ||
           isMovedThreadId(entry.id) ||
           entry.snoozedUntil != null ||

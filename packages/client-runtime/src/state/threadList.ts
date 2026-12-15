@@ -1,4 +1,5 @@
 import { ProjectId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 import {
   foldSearchQuery,
   isMessageWordMatch,
@@ -28,6 +29,7 @@ import { effectiveSnoozed } from "./threadSettled.ts";
 import { isShownUnderParent, movedThreadCopyKeys } from "./threadShell.ts";
 import {
   sortActiveThreadsByOrderKey,
+  sortAgentThreads,
   sortPinnedThreadsByOrderKey,
   sortSettledThreads,
   type SettledThreadTimestampInput,
@@ -197,7 +199,7 @@ export type PartitionableThread = Pick<
   | "updatedAt"
   | "activeOrderKey"
 > & {
-  readonly source?: Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest">;
+  readonly source?: Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest" | "tags">;
 };
 
 export interface PartitionThreadListInput<T extends PartitionableThread> {
@@ -226,6 +228,7 @@ export interface PartitionThreadListInput<T extends PartitionableThread> {
 
 export interface ThreadListPartition<T> {
   readonly visibleThreads: readonly T[];
+  readonly agentThreads: readonly T[];
   readonly pinnedThreads: readonly T[];
   readonly activeThreads: readonly T[];
   readonly workingThreads: readonly T[];
@@ -246,6 +249,7 @@ export function partitionThreadList<T extends PartitionableThread>(
   const workingShelfEnabled = input.workingShelfEnabled === true;
   const checkWorking = input.isWorking ?? isThreadWorking;
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
+  const agents: T[] = [];
   const pinned: T[] = [];
   const active: T[] = [];
   const working: T[] = [];
@@ -253,6 +257,10 @@ export function partitionThreadList<T extends PartitionableThread>(
   const settled: T[] = [];
 
   for (const thread of visibleThreads) {
+    if (isAgentThread(thread.source)) {
+      agents.push(thread);
+      continue;
+    }
     const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
     const overridden = input.overrideThread?.(thread, key) ?? null;
     if (overridden !== null) {
@@ -286,6 +294,7 @@ export function partitionThreadList<T extends PartitionableThread>(
     pushToSection(section, thread, pinned, active, working, snoozed, settled);
   }
 
+  const agentThreads = sortAgentThreads(agents);
   placePinnedGroups(pinned, active);
   const pinnedThreads = adjacentGroupMembers(
     input.sortSections?.pinned(pinned) ?? sortPinnedThreadsByOrderKey(pinned),
@@ -316,12 +325,14 @@ export function partitionThreadList<T extends PartitionableThread>(
 
   return {
     visibleThreads,
+    agentThreads,
     pinnedThreads,
     activeThreads,
     workingThreads,
     snoozedThreads,
     settledThreads,
     searchableThreads: [
+      ...agentThreads,
       ...pinnedThreads,
       ...activeThreads,
       ...workingThreads,

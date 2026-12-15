@@ -1,3 +1,4 @@
+import { threadAgentIconPath } from "@t3tools/client-runtime/thread-agent-icon";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { snoozeTargetRef } from "@t3tools/client-runtime/state/thread-settled";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
@@ -38,6 +39,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
 import type { ProjectIconColor } from "@t3tools/contracts/project";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
@@ -189,6 +191,23 @@ export type SidebarProviderEntry = Pick<
   | "acpRegistryIconUrl"
   | "models"
 >;
+function ThreadAgentIcon() {
+  return (
+    <svg
+      aria-hidden
+      className="me-1 inline size-4 align-text-bottom text-primary"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={threadAgentIconPath} />
+    </svg>
+  );
+}
+
 function PendingSyncLabel() {
   return (
     <SharedTooltipTrigger
@@ -926,7 +945,7 @@ type SidebarThreadRowProps = {
   layout: SidebarRowLayout;
   navigationParent?: string | undefined;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
-  section?: SidebarSection | undefined;
+  section?: SidebarSection | "agents" | undefined;
   variantAction: SidebarSweepAction;
   settlementSupported: boolean;
   snoozeSupported: boolean;
@@ -1414,16 +1433,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     ) : null;
 
+  const agent = isAgentThread(thread.source);
   const accessibility = resolveSidebarRowAccessibility({
-    title: thread.title,
+    title: agent ? [gt`Agent`, thread.title].join(", ") : thread.title,
     statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
 
+  const showCard = variant === "card" && !agent;
   // A spacer on the title's line takes the free space, so the title keeps its natural width.
   const titleStretches =
-    variant !== "card" ||
+    !showCard ||
     !(["top", "middle", "bottom"] as const).some(
       (line) =>
         props.layout[line].some((token) => token.id === "title") &&
@@ -1431,7 +1452,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     );
   // Cards can let a long title wrap onto a second line; slim and folder rows stay one line.
   const titleWraps =
-    variant === "card" &&
+    showCard &&
     (["top", "middle", "bottom"] as const).some((line) =>
       props.layout[line].some((token) => token.id === "title" && token.form === "wrap"),
     );
@@ -1445,7 +1466,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       // Stretched, so a spacer on the title's line cannot take half the field.
       className={cn(
         sidebarRowItemFlexClassName({ id: "title", form: null, key: "title" }, true),
-        variant !== "card" && "-mx-1",
+        !showCard && "-mx-1",
       )}
     />
   ) : (
@@ -1483,6 +1504,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       )}
       dir={textDirection(thread.title)}
     >
+      {agent ? <ThreadAgentIcon /> : null}
       {thread.title}
       {isRegeneratingTitle ? (
         <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>
@@ -1930,10 +1952,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   })}rem`;
   const shows = (id: SidebarRowItemId) => !props.layout.hidden.some((token) => token.id === id);
 
-  if (variant !== "card") {
+  if (!showCard) {
     const outline = variant === "outline";
-    const multiline = variant === "folder-multiline" || outline;
-    const inFolder = variant === "folder" || multiline;
+    const multiline = !agent && (variant === "folder-multiline" || outline);
+    const iconOnly = outline || agent;
     // content-visibility clips a box's contents to that box, and an outline row's connector crosses
     // the 1px gap above the row. So an outline row skips its surface, not the whole item. The hint
     // sizes the content box, so the surface's hint leaves out its own block padding.
@@ -1947,9 +1969,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? "[contain-intrinsic-size:auto_--spacing(6)]"
           : "[contain-intrinsic-size:auto_--spacing(9)]",
     );
-    // Outline rows show no time, so the hover controls take their own room instead of covering
-    // the traits at the end of the line.
-    const controlsTakeRoom = outline && "group-any-hover/sidebar-row:static";
+    // With no time slot, the hover controls need their own room.
+    const controlsTakeRoom = iconOnly && "group-any-hover/sidebar-row:static";
     // The label only steps aside for a control that takes its place.
     const hoverControlRenders =
       variantAction === "unsnooze"
@@ -2010,7 +2031,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-testid={
                 outline
                   ? "sidebar-row-outline"
-                  : inFolder
+                  : inFolderVariant
                     ? "sidebar-row-folder"
                     : "sidebar-row-slim"
               }
@@ -2022,7 +2043,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : inFolderVariant && "ps-9",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2036,7 +2057,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
-            {inFolder || !shows("projectIcon") ? null : (
+            {inFolderVariant || agent || !shows("projectIcon") ? null : (
               <span
                 className={cn(
                   "flex shrink-0 items-center transition-opacity",
@@ -2053,10 +2074,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 ) : null}
               </span>
             )}
-            {outline && shows("projectIcon") ? projectFavicon : null}
+            {outline && !agent && shows("projectIcon") ? projectFavicon : null}
             {draftIndicator}
             {title}
-            {outline ? (
+            {outline && !agent ? (
               // The title keeps most of the line: a long machine name truncates first.
               <span className="flex max-w-[40%] min-w-0 items-center gap-1.5">
                 {titleLineItems}
@@ -2079,7 +2100,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               <span
                 className={cn(
                   "relative flex h-6 shrink-0 items-center justify-end",
-                  outline ? "-ml-2.5 *:not-empty:ml-2.5" : "ml-auto min-w-8",
+                  iconOnly ? "-ml-2.5 *:not-empty:ml-2.5" : "ml-auto min-w-8",
                   showsDestination && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
@@ -2091,7 +2112,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     // Snooze and Settle are wider than the time, so they take its place instead of
                     // covering the title. Hidden, it must not take their clicks.
                     hoverControlRenders &&
-                      ((variantAction === "settle" && showSnoozeButton) || outline) &&
+                      ((variantAction === "settle" && showSnoozeButton) || iconOnly) &&
                       "group-any-hover/sidebar-row:pointer-events-none group-any-hover/sidebar-row:absolute group-any-hover/sidebar-row:right-0",
                     // The open menu takes the row's hover, so it holds the label where hover put it.
                     snoozeMenuOpen && "pointer-events-none absolute right-0 opacity-0",
@@ -2113,9 +2134,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         )}
                       </span>
                     </span>
-                  ) : (inFolder || isWokeStatus) && topStatus ? (
+                  ) : (agent || inFolderVariant || isWokeStatus) && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
-                    // Outline rows keep the room for the title and show the icon alone.
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 text-xs font-medium",
@@ -2123,9 +2143,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} />
-                      {outline ? null : topStatus.label}
+                      {iconOnly ? null : topStatus.label}
                     </span>
-                  ) : outline ? null : (
+                  ) : iconOnly ? null : (
                     <span className="text-xs">
                       <RelativeTimeLabel
                         timestamp={
@@ -2455,8 +2475,9 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   const thread =
     useQuietThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ??
     props.thread;
+  const agent = isAgentThread(thread.source);
   const accessibility = resolveSidebarRowAccessibility({
-    title: thread.title,
+    title: agent ? [messages(msg("Agent")), thread.title].join(", ") : thread.title,
     statusLabel: null,
     projectDisplayName: props.projectDisplayName,
     isActive: props.isRouteActive,
@@ -2623,6 +2644,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
               )}
               dir={textDirection(thread.title)}
             >
+              {agent ? <ThreadAgentIcon /> : null}
               {thread.title}
               {isRegeneratingTitle ? (
                 <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>

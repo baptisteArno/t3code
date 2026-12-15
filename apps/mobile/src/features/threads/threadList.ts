@@ -1,5 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
+import {
+  isThreadWorking,
+  shouldSkipAgentOnAdvance,
+} from "@t3tools/client-runtime/state/thread-inbox";
 import {
   THREAD_LIST_SETTLED_PAGE_COUNT,
   type ThreadListRowItem as SharedThreadListRowItem,
@@ -144,5 +147,5 @@ export function isStillQueued(
   ) {
     return false;
   }
-  return !isThreadWorking(shell);
+  return !isThreadWorking(shell) && !shouldSkipAgentOnAdvance(shell);
 }

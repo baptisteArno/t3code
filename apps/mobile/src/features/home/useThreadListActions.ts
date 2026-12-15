@@ -8,6 +8,7 @@ import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { type M, useMessages, msg, part, plural } from "gt-react-native";
@@ -858,9 +859,12 @@ export function useThreadListActions(): {
     const section =
       typeof direction === "object" && direction.section !== undefined
         ? direction.section
-        : thread.pinnedAt != null
-          ? "pinned"
-          : "active";
+        : isAgentThread(thread.source)
+          ? "agents"
+          : thread.pinnedAt != null
+            ? "pinned"
+            : "active";
+    if (isAgentThread(thread.source) !== (section === "agents")) return false;
     if (section === "settled") {
       if (!environmentConfigLoaded(thread.environmentId)) return false;
       appAtomRegistry.set(threadDropBusyAtom, true);

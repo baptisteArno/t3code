@@ -12643,5 +12643,12 @@
   "ae1659611f4e4f74": "Snooze until settled",
   "555f5bc0140771bf": "Fold working and monitoring threads into a Working section. They return to the inbox when they need you, oldest first. The boring sidebar in Labs has no Working section.",
   "fa13bb202ea19359": "fast answer fresh context needs you question top queue minutes",
-  "0308d545ca6d3904": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. The inbox lifts it; Only when a thread needs you alerts. 0 turns this off."
+  "0308d545ca6d3904": "A thread that answers within this many minutes of your message needs you now, like one waiting on your answer or approval. The inbox lifts it; Only when a thread needs you alerts. 0 turns this off.",
+  "44047c23dd588715": "Could not save agent instructions",
+  "1e1535f46876d4ad": "Agent instructions",
+  "2c182cee0cbacfff": "Agent instructions",
+  "ba1ae4379d6ccabd": "The agent receives these instructions each turn and can edit them. Clear the field to remove them.",
+  "046368270c7792da": "Remove agent role",
+  "48f37248094c057d": "Mark as agent",
+  "869594dd491ea767": "Could not update agent role"
 }

@@ -13435,5 +13435,12 @@
   "ae1659611f4e4f74": "Zurückstellen, bis erledigt",
   "555f5bc0140771bf": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie kehren in den Posteingang zurück, sobald sie dich brauchen, die ältesten zuerst. Die schlichte Seitenleiste unter Labs hat keinen Bereich „In Arbeit“.",
   "fa13bb202ea19359": "schnelle antwort frischer kontext braucht dich frage oben warteschlange minuten",
-  "0308d545ca6d3904": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, braucht dich jetzt, wie einer, der auf deine Antwort oder Freigabe wartet. Der Posteingang hebt ihn nach oben; „Nur wenn ein Thread dich braucht“ benachrichtigt. 0 schaltet das ab."
+  "0308d545ca6d3904": "Ein Thread, der innerhalb so vieler Minuten nach deiner Nachricht antwortet, braucht dich jetzt, wie einer, der auf deine Antwort oder Freigabe wartet. Der Posteingang hebt ihn nach oben; „Nur wenn ein Thread dich braucht“ benachrichtigt. 0 schaltet das ab.",
+  "44047c23dd588715": "Anweisungen für den Agenten konnten nicht gespeichert werden",
+  "1e1535f46876d4ad": "Anweisungen für den Agenten",
+  "2c182cee0cbacfff": "Anweisungen für den Agenten",
+  "ba1ae4379d6ccabd": "Der Agent erhält diese Anweisungen bei jeder Anfrage und kann sie bearbeiten. Leere das Feld, um sie zu entfernen.",
+  "046368270c7792da": "Agentenrolle entfernen",
+  "48f37248094c057d": "Als Agent markieren",
+  "869594dd491ea767": "Agentenrolle konnte nicht geändert werden"
 }

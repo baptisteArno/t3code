@@ -1,3 +1,4 @@
+import { openAgentInstructions } from "../components/AgentInstructionsDialog";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -19,6 +20,8 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuSource } from "@t3tools/contracts/ipc";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
 import { useRouter } from "@tanstack/react-router";
 import { type M, useMessages, msg } from "gt-react";
 
@@ -104,6 +107,7 @@ export function useThreadActionMenu(input: {
     unsnoozeThread,
     pinThread,
     confirmAndUnpinThread,
+    setThreadAgent,
     setThreadAutoSettle,
     archiveThread,
     deleteThread,
@@ -165,6 +169,12 @@ export function useThreadActionMenu(input: {
         canRename: onStartRename !== undefined,
         ...(groups ? { grouped: !!thread.group, groups } : {}),
         branch: thread.branch ?? null,
+        ...(configLoaded && isListedThreadLineage(thread.lineage)
+          ? {
+              isAgent: isAgentThread(thread.source),
+              canEditAgentInstructions: thread.source.agentInstructions !== undefined,
+            }
+          : {}),
         isPinned: thread.pinnedAt != null,
         isSettled: supports.settlement && thread.settledOverride === "settled",
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
@@ -314,6 +324,13 @@ export function useThreadActionMenu(input: {
           );
           return;
         }
+        case "agent-instructions":
+          openAgentInstructions(readThreadShell(threadRef) ?? thread);
+          return;
+        case "set-agent":
+        case "remove-agent":
+          await setThreadAgent(threadRef, action === "set-agent");
+          return;
         case "auto-settle:enabled":
         case "auto-settle:disabled":
           await reportFailure(m(msg("Failed to update auto-settle")), () =>

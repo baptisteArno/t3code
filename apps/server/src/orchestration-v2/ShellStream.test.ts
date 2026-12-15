@@ -1,3 +1,4 @@
+import { AGENT_THREAD_TAG } from "@t3tools/contracts/threadTags";
 import { describe, expect, it } from "@effect/vitest";
 import type { ApplicationStoredEvent } from "@t3tools/contracts/applicationEvent";
 import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -442,7 +443,7 @@ describe("omitOlderSettledShells", () => {
   });
 
   it.effect(
-    "keeps older settled threads that were moved here or host remote tasks, and idle subagents that host them, when trimming",
+    "keeps older settled agents, threads that were moved here or host remote tasks, and idle subagents that host them, when trimming",
     () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
@@ -483,7 +484,17 @@ describe("omitOlderSettledShells", () => {
           });
         // "late-step" is newer than the 25th listed thread, but not among the 25 newest settled.
         const steps = [step("new-step", 0), step("late-step", 2.35), step("old-step", 30)];
-        const all = [...newest, ...steps, old, moved, remoteParent, remoteChildParent, idleChild];
+        const agent = row("agent", 35, { tags: ["other", AGENT_THREAD_TAG] });
+        const all = [
+          ...newest,
+          ...steps,
+          old,
+          moved,
+          agent,
+          remoteParent,
+          remoteChildParent,
+          idleChild,
+        ];
         const { snapshot } = yield* loadSubscriberShellSnapshot({
           sql,
           listShellIndex: Effect.succeed(
@@ -493,6 +504,7 @@ describe("omitOlderSettledShells", () => {
               snoozedUntil: null,
               mayBeLive: false,
               hasRemoteTasks: thread.id.startsWith("remote-"),
+              mayBeAgent: thread === agent,
             })),
           ),
           readThreads: (threadIds) =>
@@ -512,10 +524,11 @@ describe("omitOlderSettledShells", () => {
           ...newest.map((thread) => thread.id),
           "new-step",
           "thread:import:moved",
+          "agent",
           "remote-parent",
           "remote-child-parent",
         ]);
-        expect(snapshot.olderSettled?.counts).toEqual([{ projectId: "project-a", count: 3 }]);
+        expect(snapshot.olderSettled?.counts).toEqual([{ projectId: "project-a", count: 4 }]);
         // Trimming full shells, as the HTTP snapshot does, keeps the same rows.
         expect(omit(all).threads.map((thread) => thread.id)).toContain("thread:import:moved");
       }).pipe(Effect.provide(SqlitePersistence.layerMemory)),

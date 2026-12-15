@@ -1,3 +1,4 @@
+import { AGENT_THREAD_TAG } from "@t3tools/contracts/threadTags";
 import * as NodeSqlite from "node:sqlite";
 
 import { assert, it } from "@effect/vitest";
@@ -3049,6 +3050,35 @@ it.effect("explicit settle clears snooze atomically and stays idempotent after r
       unsettledAt: null,
       activeOrderKey: null,
     });
+
+    yield* orchestrator.dispatch({
+      type: "thread.tag.set",
+      commandId: CommandId.make("mark-agent"),
+      threadId,
+      tag: AGENT_THREAD_TAG,
+      tagged: true,
+    });
+    for (const orderKey of ["b", "c"]) {
+      if (orderKey === "c") {
+        yield* orchestrator.dispatch({
+          type: "thread.pin",
+          commandId: CommandId.make("pin-agent"),
+          threadId,
+        });
+      }
+      yield* orchestrator.dispatch({
+        type: "thread.active.reorder",
+        commandId: CommandId.make(`move-agent-${orderKey}`),
+        threadId,
+        orderKey,
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.settle",
+        commandId: CommandId.make(`settle-agent-${orderKey}`),
+        threadId,
+      });
+      assert.equal((yield* projections.getThreadShell(threadId))?.activeOrderKey, orderKey);
+    }
   }).pipe(Effect.provide(layerTest)),
 );
 

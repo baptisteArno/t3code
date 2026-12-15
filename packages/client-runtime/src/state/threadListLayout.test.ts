@@ -1,5 +1,6 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { AGENT_THREAD_TAG } from "@t3tools/contracts/threadTags";
 import { mSource, type M } from "gt-i18n";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -84,6 +85,26 @@ it("swaps Snooze into full swipe without promoting the second button when snooze
 });
 
 describe("buildThreadListItems", () => {
+  it("keeps a settled agent above pins without counting it in Settled", () => {
+    const agent = {
+      ...settledOther!,
+      source: { ...settledOther!.source, tags: [AGENT_THREAD_TAG] },
+      settledOverride: "settled" as const,
+    };
+    const layout = buildThreadListItems({
+      threads: [{ ...pinned!, pinnedAt: NOW }, agent],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      settledShelfExpanded: false,
+    });
+    expect(layout.settledCount).toBe(0);
+    expect(layout.items.map(({ thread, variant }) => [thread.id, variant])).toEqual([
+      [agent.id, "card"],
+      [pinned!.id, "card"],
+    ]);
+  });
+
   it("starts each shelf where its rows begin and keeps the open thread under a collapsed one", () => {
     const threads = [
       { ...settledOther!, settledOverride: "settled" as const },

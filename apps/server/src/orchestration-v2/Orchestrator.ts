@@ -1,3 +1,4 @@
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 import { graphemeSegmenter } from "@t3tools/shared/graphemes";
 
 import {
@@ -5616,6 +5617,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       if (sameThreadGroup(command.group, thread.group)) return;
     }
+    if (command.type === "thread.metadata.update" && command.agentInstructions !== undefined) {
+      if (
+        !isAgentThread(thread) ||
+        command.agentInstructions.previous !== (thread.agentInstructions ?? "")
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause:
+            "The agent role or instructions changed. Read the current instructions before editing.",
+        });
+      }
+    }
     if (
       command.type === "thread.metadata.update" &&
       command.expectedWorktreePath !== undefined &&
@@ -5718,6 +5732,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     if (
       command.type === "thread.active.reorder" &&
+      !isAgentThread(thread) &&
       (thread.pinnedAt != null || thread.settledOverride === "settled")
     ) {
       return yield* new OrchestratorDispatchError({
@@ -6313,8 +6328,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             unsettledAt: thread.activeOrderKey == null ? (thread.unsettledAt ?? null) : null,
             pinnedAt: null,
             pinOrderKey: null,
-            activeOrderKey: null,
-            activeOrderAt: null,
+            ...(isAgentThread(thread) ? {} : { activeOrderKey: null, activeOrderAt: null }),
             snoozedUntil: null,
             snoozedAt: null,
             ...clearedSnoozeTarget(thread),
@@ -6507,6 +6521,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   };
           return {
             ...thread,
+            ...(command.agentInstructions === undefined
+              ? {}
+              : { agentInstructions: command.agentInstructions.text.trim() }),
             ...(command.title === undefined ? {} : { title: command.title, titleRenamed: true }),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&

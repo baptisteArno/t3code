@@ -56,7 +56,7 @@ import { useThreadListShelfPreferences } from "./use-thread-list-shelf-preferenc
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
 const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(thread.environmentId, thread.id);
-type Section = "pinned" | "active" | "snoozed" | "settled";
+type Section = "agents" | "pinned" | "active" | "snoozed" | "settled";
 type Destination = Exclude<ThreadMoveDestination, string>;
 type Row = {
   key: string;
@@ -77,6 +77,7 @@ type Drag = {
 };
 
 const SECTION_LABELS = {
+  agents: msg("Agents"),
   pinned: msg({ context: "thread list section" })`Pinned`,
   active: msg({ context: "thread list section" })`Active`,
   snoozed: msg({ context: "thread list section" })`Snoozed`,
@@ -220,13 +221,15 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       queuedThreadKeys,
       pendingOrder,
     };
+    const agents = getThreadListOrderedSection({ ...shared, section: "agents" });
     const pinned = getThreadListOrderedSection({ ...shared, section: "pinned" });
     const active = getThreadListOrderedSection({ ...shared, section: "active" });
-    const visible = new Set([...pinned, ...active].map(keyOf));
+    const visible = new Set([...agents, ...pinned, ...active].map(keyOf));
     const parked = threads.filter(
       (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),
     );
     return {
+      agents,
       pinned,
       active: boringSidebarEnabled
         ? sortWorkingThreadsBySend(active)
@@ -256,7 +259,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const settledCount = sections.settled.length + olderSettledShelf.unloadedCount(threads);
   const activeAutoSorted = workingShelfEnabled || boringSidebarEnabled;
   const planners = useMemo(() => {
-    const planner = (section: "pinned" | "active") =>
+    const planner = (section: "agents" | "pinned" | "active") =>
       createThreadMovePlanner({
         ordered: sections[section],
         allThreads: threads,
@@ -264,17 +267,18 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
         reorderableEnvironmentIds:
           section === "pinned"
             ? listEnvironments.pinReorderEnvironmentIds
-            : activeAutoSorted
+            : section === "active" && activeAutoSorted
               ? new Set()
               : listEnvironments.activeReorderEnvironmentIds,
       });
-    return { pinned: planner("pinned"), active: planner("active") };
+    return { agents: planner("agents"), pinned: planner("pinned"), active: planner("active") };
   }, [sections, threads, listEnvironments, activeAutoSorted]);
   const rows = useMemo(() => {
     const result: Row[] = [];
     let offset = 0;
-    for (const section of ["pinned", "active", "snoozed", "settled"] as const) {
-      if (section === "snoozed" && sections[section].length === 0) continue;
+    for (const section of ["agents", "pinned", "active", "snoozed", "settled"] as const) {
+      if ((section === "agents" || section === "snoozed") && sections[section].length === 0)
+        continue;
       result.push({ key: section, section, offset, height: headerHeight });
       offset += headerHeight;
       if ((section === "snoozed" || section === "settled") && !expanded[section]) continue;
@@ -339,7 +343,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       target &&
       y >= 0 &&
       y <= height &&
-      (target.section === "pinned" || target.section === "active" || target.section === "settled")
+      target.section !== "snoozed" &&
+      (current.sourceSection === "agents") === (target.section === "agents")
     ) {
       const candidate: Destination = {
         section: target.section,
@@ -493,7 +498,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                   renderItem={({ item }) => {
                     const thread = item.thread;
                     const planner =
-                      item.section === "pinned" || item.section === "active"
+                      item.section === "agents" ||
+                      item.section === "pinned" ||
+                      item.section === "active"
                         ? planners[item.section]
                         : null;
                     const configLoaded = thread ? configs.has(thread.environmentId) : false;
@@ -625,7 +632,11 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                           </Pressable>
                         ) : (
                           <Pressable
-                            disabled={item.section === "pinned" || item.section === "active"}
+                            disabled={
+                              item.section === "agents" ||
+                              item.section === "pinned" ||
+                              item.section === "active"
+                            }
                             className="flex-1 justify-center self-stretch"
                             onPress={() => {
                               const section = item.section;

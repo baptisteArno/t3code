@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
+  AgentInstructionsUpdate,
   OrchestrationV2ThreadForkSourcePoint,
   OrchestrationV2ContextTransfer,
   OrchestrationV2DispatchCommandResult,
@@ -47,7 +48,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
   description:
-    "Pin, snooze, settle, archive, or mark a thread unread. Omit `threadId` for this thread. Snooze indefinitely by default, until `snoozedUntil`, or use `snoozedUntilThreadId` to wake when that thread settles, is archived or is deleted, with `snoozedUntilEnvironmentId` when it is on a linked environment. This thread settles or archives at turn end; a failed turn or queued message cancels it.",
+    "Pin, snooze, settle, archive, mark unread, or change the agent role. mark_agent keeps a thread listed when settled. remove_agent restores normal placement. Neither starts a run. Omit `threadId` for this thread. Snooze indefinitely by default, until `snoozedUntil`, or use `snoozedUntilThreadId` to wake when that thread settles, is archived or is deleted, with `snoozedUntilEnvironmentId` when it is on a linked environment. This thread settles or archives at turn end; a failed turn or queued message cancels it.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
@@ -61,6 +62,8 @@ const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
       "archive",
       "unarchive",
       "mark_unread",
+      "mark_agent",
+      "remove_agent",
     ]),
     snoozedUntil: Schema.optional(IsoDateTime),
     snoozedUntilThreadId: Schema.optional(ThreadId),
@@ -183,6 +186,7 @@ const PendingRequestTool = Tool.make("t3_pending_request", {
   .annotate(Tool.OpenWorld, true);
 
 const threadConfiguration = Schema.Struct({
+  agentInstructions: Schema.optional(Schema.String),
   threadId: ThreadId,
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
@@ -191,11 +195,12 @@ const threadConfiguration = Schema.Struct({
 const ThreadConfigureTool = Tool.make("t3_thread_configure", {
   ...commandTool,
   description:
-    "Read a thread's provider, model, and modes, or set its provider, model, and options with `modelSelection`. Omit `threadId` for this thread. Permission modes stay. Values from `orchestrator_capabilities`.",
+    "Read a thread's provider, model, and modes, or set its provider, model, and options with `modelSelection`. Omit `threadId` for this thread. Permission modes stay. Values from `orchestrator_capabilities`. For your own agent thread, read its persistent `agentInstructions`, then send `agentInstructions` alone with `previous` (exact current text) and `text` (replacement, empty to clear).",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
     modelSelection: Schema.optional(OrchestratorMcpModelSelection),
+    agentInstructions: Schema.optional(AgentInstructionsUpdate),
   }),
   success: Schema.Union([threadConfiguration, OrchestrationV2DispatchCommandResult]),
   dependencies: [...commandTool.dependencies, ProviderRegistry.ProviderRegistry],

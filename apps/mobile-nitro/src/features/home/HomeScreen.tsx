@@ -78,6 +78,7 @@ import {
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { msg } from "gt-i18n";
 import {
@@ -928,8 +929,8 @@ function ChatsContent() {
   } = listEnvironments;
   const moveAvailability = useMemo(() => {
     const sections = activeReorderDisabled
-      ? (["pinned"] as const)
-      : (["pinned", "active"] as const);
+      ? (["agents", "pinned"] as const)
+      : (["agents", "pinned", "active"] as const);
     return new Map(
       sections.flatMap((section) => [
         ...computeThreadMoveAvailability({
@@ -1300,7 +1301,8 @@ function ChatsContent() {
           listEnvironments.titleRegenerationEnvironmentIds.has(environmentId),
         reorderSupported: pinned
           ? pinReorderEnvironmentIds.has(environmentId)
-          : !activeReorderDisabled && activeReorderEnvironmentIds.has(environmentId),
+          : (isAgentThread(thread.source) || !activeReorderDisabled) &&
+            activeReorderEnvironmentIds.has(environmentId),
         searchMatch,
         // Only rows that show the query get it, so a new one does not render the others.
         searchQuery: searchMatch ? rowSearchQuery : "",

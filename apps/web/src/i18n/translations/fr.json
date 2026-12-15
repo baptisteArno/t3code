@@ -13240,5 +13240,12 @@
   "ae1659611f4e4f74": "Reporter jusqu’à sa clôture",
   "555f5bc0140771bf": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent dans la boîte de réception quand ils ont besoin de vous, les plus anciens d’abord. La barre latérale classique de Labs n’a pas de section En cours.",
   "fa13bb202ea19359": "réponse rapide contexte frais a besoin de vous question haut file d’attente minutes",
-  "0308d545ca6d3904": "Un fil qui répond dans ce nombre de minutes après votre message a besoin de vous maintenant, comme un fil qui attend votre réponse ou votre approbation. La boîte de réception le remonte en haut ; « Seulement quand un fil a besoin de vous » alerte. 0 désactive cela."
+  "0308d545ca6d3904": "Un fil qui répond dans ce nombre de minutes après votre message a besoin de vous maintenant, comme un fil qui attend votre réponse ou votre approbation. La boîte de réception le remonte en haut ; « Seulement quand un fil a besoin de vous » alerte. 0 désactive cela.",
+  "44047c23dd588715": "Impossible d’enregistrer les consignes de l’agent",
+  "1e1535f46876d4ad": "Consignes de l’agent",
+  "2c182cee0cbacfff": "Consignes de l’agent",
+  "ba1ae4379d6ccabd": "L’agent reçoit ces consignes à chaque tour et peut les modifier. Videz le champ pour les supprimer.",
+  "046368270c7792da": "Retirer le rôle d’agent",
+  "48f37248094c057d": "Marquer comme agent",
+  "869594dd491ea767": "Impossible de modifier le rôle d’agent"
 }

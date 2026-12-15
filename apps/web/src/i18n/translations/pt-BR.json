@@ -13141,5 +13141,12 @@
   "ae1659611f4e4f74": "Adiar até ser concluída",
   "555f5bc0140771bf": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam para a caixa de entrada quando precisam de você, as mais antigas primeiro. A barra lateral sem graça do Labs não tem seção Trabalhando.",
   "fa13bb202ea19359": "resposta rápida contexto recente precisa de você pergunta topo fila minutos",
-  "0308d545ca6d3904": "Uma thread que responde até esses minutos depois da sua mensagem precisa de você agora, como uma que aguarda sua resposta ou aprovação. A caixa de entrada a sobe para o topo; “Só quando uma thread precisar de você” avisa. 0 desativa."
+  "0308d545ca6d3904": "Uma thread que responde até esses minutos depois da sua mensagem precisa de você agora, como uma que aguarda sua resposta ou aprovação. A caixa de entrada a sobe para o topo; “Só quando uma thread precisar de você” avisa. 0 desativa.",
+  "44047c23dd588715": "Não foi possível salvar as instruções do agente",
+  "1e1535f46876d4ad": "Instruções do agente",
+  "2c182cee0cbacfff": "Instruções do agente",
+  "ba1ae4379d6ccabd": "O agente recebe estas instruções a cada turno e pode editá-las. Limpe o campo para removê-las.",
+  "046368270c7792da": "Remover função de agente",
+  "48f37248094c057d": "Marcar como agente",
+  "869594dd491ea767": "Não foi possível alterar a função de agente"
 }

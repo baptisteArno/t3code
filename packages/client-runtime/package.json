@@ -307,7 +307,8 @@
     "./composer-editor/attachment-insertion": "./src/composerEditor/attachmentInsertion.ts",
     "./composer-editor/markdown-math": "./src/composerEditor/markdownMath.ts",
     "./review-changed-file": "./src/reviewChangedFile.ts",
-    "./relay/push-service": "./src/relay/pushService.ts"
+    "./relay/push-service": "./src/relay/pushService.ts",
+    "./thread-agent-icon": "./src/threadAgentIcon.ts"
   },
   "dependencies": {
     "@pierre/diffs": "catalog:",

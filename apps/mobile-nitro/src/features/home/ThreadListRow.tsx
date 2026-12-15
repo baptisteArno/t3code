@@ -24,6 +24,7 @@ import {
   resolveThreadListSnoozeMenuSelection,
   resolveThreadListSnoozePresets,
   resolveThreadListStatus,
+  mobileThreadRowTitle,
   resolveThreadListSwipeActions,
   resolveThreadSwipeButtons,
   hasDefaultThreadSwipes,
@@ -58,6 +59,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import { isAgentThread } from "@t3tools/contracts/threadTags";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
 import { msg, type Msg } from "gt-i18n";
@@ -1275,6 +1277,7 @@ function ThreadListRowView(props: ThreadRowData) {
   const splitRole = useSplitRole();
   const { item, context } = props;
   const { thread, variant } = item.item;
+  const agent = isAgentThread(thread.source);
   const snoozedRow = item.item.snoozed;
   const project = context.project;
   const canOperate = context.canOperate;
@@ -1283,7 +1286,8 @@ function ThreadListRowView(props: ThreadRowData) {
   const triageOnly = !denied && !canOperate;
 
   const regenerating = thread.titleRegeneration != null;
-  const folderTitleParts = searchTitleParts(thread.title, context.titleQuery);
+  const rowTitle = mobileThreadRowTitle(thread);
+  const folderTitleParts = searchTitleParts(rowTitle, context.titleQuery);
 
   // The snooze gate only changes at the queued-turn grace expiry, so wake just past it.
   const snoozeGateExpiryMs = context.snoozeSupported
@@ -1292,6 +1296,7 @@ function ThreadListRowView(props: ThreadRowData) {
   const snoozeGateNowMs = useNowAfter(snoozeGateExpiryMs === null ? null : snoozeGateExpiryMs + 1);
   const resolveSwipeActions = () =>
     resolveThreadListSwipeActions({
+      settled: agent && thread.settledOverride === "settled",
       variant,
       settlementSupported: context.settlementSupported,
       snoozeSupported: context.snoozeSupported,
@@ -1367,6 +1372,13 @@ function ThreadListRowView(props: ThreadRowData) {
         return;
       case "unpin":
         void Actions.unpinThread(thread);
+        return;
+      case "agent-instructions":
+        void Actions.editAgentInstructions(thread);
+        return;
+      case "set-agent":
+      case "remove-agent":
+        void Actions.setThreadAgent(thread, id === "set-agent");
         return;
       case "auto-settle:enabled":
         void Actions.setThreadAutoSettle(thread, true);
@@ -1657,16 +1669,18 @@ function ThreadListRowView(props: ThreadRowData) {
       : rowStyles.sidebarTone;
   preloadRowIcons(theme, tone);
   const inFolder = variant === "folder";
-  const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
+  const inlineStatus =
+    inFolder || (agent && !snoozedRow) ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
     context.syncing === true &&
-    (folderCard?.syncDimmed ?? resolveThreadListRowStatus(thread) === "ready");
+    (inlineStatus?.syncDimmed ?? resolveThreadListRowStatus(thread) === "ready");
   const syncStyle = syncDimmed ? OPACITY_SYNC_STYLE : OPACITY_FULL_STYLE;
   const usesCustomLayout =
+    !agent &&
     variant === "card" &&
     !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT);
   const showsSlimIssues =
-    variant !== "card" &&
+    (agent || variant !== "card") &&
     firstIssue !== undefined &&
     !context.rowLayout.hidden.some((token) => token.id === "issues");
   const showsSlimProjectIcon = !context.rowLayout.hidden.some(
@@ -1675,6 +1689,7 @@ function ThreadListRowView(props: ThreadRowData) {
   const grouped = outline !== undefined;
   const replacesProjectIcon =
     selectionMode &&
+    !agent &&
     !grouped &&
     project !== null &&
     (variant === "card"
@@ -1684,15 +1699,17 @@ function ThreadListRowView(props: ThreadRowData) {
         )
       : !inFolder);
   const selectionCheckbox = renderSelectionCheckbox(replacesProjectIcon);
-  const cardLayout = grouped
-    ? sidebarPane
-      ? SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT
-      : GROUP_CARD_CONTAINER_LAYOUT
-    : variant === "card"
+  const cardLayout = agent
+    ? null
+    : grouped
       ? sidebarPane
-        ? SIDEBAR_CARD_CONTAINER_LAYOUT
-        : CARD_CONTAINER_LAYOUT
-      : null;
+        ? SIDEBAR_GROUP_CARD_CONTAINER_LAYOUT
+        : GROUP_CARD_CONTAINER_LAYOUT
+      : variant === "card"
+        ? sidebarPane
+          ? SIDEBAR_CARD_CONTAINER_LAYOUT
+          : CARD_CONTAINER_LAYOUT
+        : null;
   const body =
     cardLayout !== null ? (
       grouped ? (
@@ -1738,7 +1755,7 @@ function ThreadListRowView(props: ThreadRowData) {
     ) : (
       <View
         layout={
-          inFolder
+          inFolder || grouped
             ? sidebarPane
               ? SIDEBAR_FOLDER_ROW_LAYOUT
               : FOLDER_ROW_LAYOUT
@@ -1753,7 +1770,7 @@ function ThreadListRowView(props: ThreadRowData) {
         ) : (
           <>
             {selectionCheckbox}
-            {inFolder || project === null || !showsSlimProjectIcon ? null : (
+            {agent || inFolder || project === null || !showsSlimProjectIcon ? null : (
               <ProjectFavicon
                 environmentId={thread.environmentId}
                 projectTitle={projectTitle}
@@ -1769,28 +1786,33 @@ function ThreadListRowView(props: ThreadRowData) {
             )}
           </>
         )}
+        {agent ? (
+          <Icon name="thread.agent" size={PROJECT_ICON_SIZE} color={tone.status ?? theme.primary} />
+        ) : null}
         <View layout={FLEX_ONE_LAYOUT}>
           {folderTitleParts === null ? (
             <Text
               fontSize={16}
               lineHeight={TITLE_LINE_HEIGHT}
-              fontWeight={inFolder && !folderCard?.recede ? "medium" : "regular"}
+              fontWeight={inlineStatus !== null && !inlineStatus.recede ? "medium" : "regular"}
               color={
-                tone.status ?? (inFolder && !folderCard?.muteTitle ? tone.foreground : tone.muted)
+                tone.status ??
+                (inlineStatus !== null && !inlineStatus.muteTitle ? tone.foreground : tone.muted)
               }
               numberOfLines={1}
               iosRenderer="core-text"
-              style={regenerating || folderCard?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
+              style={regenerating || inlineStatus?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
             >
-              {thread.title}
+              {rowTitle}
             </Text>
           ) : (
             <HighlightedTitle
               parts={folderTitleParts}
               color={
-                tone.status ?? (inFolder && !folderCard?.muteTitle ? tone.foreground : tone.muted)
+                tone.status ??
+                (inlineStatus !== null && !inlineStatus.muteTitle ? tone.foreground : tone.muted)
               }
-              style={regenerating || folderCard?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
+              style={regenerating || inlineStatus?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
             />
           )}
           {context.searchMatch === undefined ? null : (
@@ -1818,9 +1840,9 @@ function ThreadListRowView(props: ThreadRowData) {
         {item.hasQueuedMessages ? (
           <Icon name="tray.and.arrow.up" size={12} color={tone.muted} />
         ) : null}
-        {folderCard !== null ? (
+        {inlineStatus !== null ? (
           renderStatusControl({
-            card: folderCard,
+            card: inlineStatus,
             environmentId: thread.environmentId,
             timeLabel: item.timeLabel,
             tone,
@@ -2134,7 +2156,16 @@ function threadRowMenu(input: {
     ];
   })();
   const groupsUnderMore = Platform.OS === "ios";
+  const agent = isAgentThread(thread.source);
   const organizeBase: RowMenuAction[] = [
+    ...(agent && thread.source.agentInstructions !== undefined
+      ? [{ id: "agent-instructions", title: m(msg("Agent instructions")), image: "text.alignleft" }]
+      : []),
+    {
+      id: agent ? "remove-agent" : "set-agent",
+      title: agent ? m(msg("Remove agent role")) : m(msg("Mark as agent")),
+      image: "person.crop.circle",
+    },
     ...(groupsUnderMore ? [] : groupMenuItems),
     ...(input.canMoveWorkspace
       ? [
@@ -2209,7 +2240,7 @@ function threadRowMenu(input: {
       trailing: copy,
     });
   }
-  if (input.variant === "slim") {
+  if (input.variant === "slim" || (agent && thread.settledOverride === "settled")) {
     return layout({
       ...shared,
       direct: [
