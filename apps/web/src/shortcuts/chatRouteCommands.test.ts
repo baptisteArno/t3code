@@ -108,6 +108,9 @@ describe("new thread commands", () => {
     } as unknown as KeyboardEvent);
 
     expect(openPicker).not.toHaveBeenCalled();
-    expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: "idle" });
+    expect(handleNewThread).toHaveBeenCalledWith(
+      { environmentId: "local", projectId: "idle" },
+      { useProjectDefaultMachine: true },
+    );
   });
 });

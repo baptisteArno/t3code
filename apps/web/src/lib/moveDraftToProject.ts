@@ -36,13 +36,18 @@ export function moveDraftToProject(draftId: DraftId, project: EnvironmentProject
   }
   const projectRef = scopeProjectRef(project.environmentId, project.id);
   carryFanoutSelections(session, project.environmentId);
+  const settings = getClientSettings();
+  const projectKey = deriveLogicalProjectKeyFromSettings(
+    project,
+    selectProjectGroupingSettings(settings),
+  );
   store.setLogicalProjectDraftThreadId(
-    deriveLogicalProjectKeyFromSettings(
-      project,
-      selectProjectGroupingSettings(getClientSettings()),
-    ),
+    projectKey,
     projectRef,
     draftId,
+    settings.defaultEnvironmentByProject[projectKey] === project.environmentId
+      ? { environmentSelection: "manual", loadBalancedEnvironmentId: null }
+      : undefined,
   );
   if (session.environmentId !== project.environmentId || session.projectId !== project.id) {
     const current = { envMode: session.envMode, startFromOrigin: session.startFromOrigin };
