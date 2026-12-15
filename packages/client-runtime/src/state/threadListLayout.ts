@@ -12,6 +12,7 @@ import {
 import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
 import {
   sameThreadGroup,
+  isAgentThread,
   isListedThreadLineage,
   isProviderNativeSubagentThread,
 } from "@t3tools/contracts";
@@ -146,6 +147,12 @@ export function resolveThreadListProviderDrivers(
 export type { ThreadListStatus };
 export type ThreadListSwipeAction = "archive" | "settle" | "unsettle" | "snooze" | "unsnooze";
 
+export function mobileThreadRowTitle(thread: EnvironmentThreadShell) {
+  return isAgentThread(thread.source) && thread.settledOverride === "settled"
+    ? `✓ ${thread.title}`
+    : thread.title;
+}
+
 export function threadTitleDeadline(thread: EnvironmentThreadShell | null) {
   if (!thread) return null;
   const grace = resolveThreadListSnoozeGateExpiryMs(thread, {
@@ -231,6 +238,7 @@ export function resolveThreadListSnoozeMenuSelection(input: {
 
 export function resolveThreadListSwipeActions(input: {
   readonly variant: ThreadListVariant;
+  readonly settled?: boolean;
   readonly settlementSupported: boolean;
   readonly snoozeSupported: boolean;
   readonly snoozable: boolean;
@@ -243,7 +251,7 @@ export function resolveThreadListSwipeActions(input: {
     return { primary: "unsnooze", secondary: null };
   }
   const primary = input.settlementSupported
-    ? input.variant === "slim"
+    ? input.settled || input.variant === "slim"
       ? "unsettle"
       : "settle"
     : "archive";
@@ -465,6 +473,7 @@ export function getThreadListOrderedSection(input: {
   const threads = visible.filter((thread) => {
     const snoozed = effectiveSnoozed(thread, { now: input.now });
     const settled =
+      !isAgentThread(thread.source) &&
       thread.settledOverride === "settled" &&
       queuedThreadKeys?.has(`${thread.environmentId}:${thread.id}`) !== true;
     return (
@@ -1147,6 +1156,26 @@ let sortSettledThreadsReusingLast:
 
 const NO_CONTENT_ONLY_KEYS: ReadonlySet<string> = new Set();
 
+// Mobile shows agents above pins, outside collapsible groups and project folders.
+// Keep the original sections intact for search, reordering and automatic navigation.
+export function splitMobileAgentThreads(
+  orderedPinned: readonly EnvironmentThreadShell[],
+  orderedActive: readonly EnvironmentThreadShell[],
+) {
+  const agents: EnvironmentThreadShell[] = [];
+  const withoutAgents = (threads: readonly EnvironmentThreadShell[]) => {
+    if (!threads.some((thread) => isAgentThread(thread.source))) return threads;
+    return threads.filter((thread) => {
+      if (!isAgentThread(thread.source)) return true;
+      agents.push(thread);
+      return false;
+    });
+  };
+  const pinned = withoutAgents(orderedPinned);
+  const active = withoutAgents(orderedActive);
+  return { agents, pinned, active };
+}
+
 export function buildThreadListItems(input: {
   readonly pendingOrder?: PendingThreadOrder | null;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
@@ -1330,19 +1359,22 @@ export function buildThreadListItems(input: {
       });
     }
   };
-  push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  const { agents, pinned, active } = splitMobileAgentThreads(orderedPinned, orderedActive);
+  const pinnedShape = { variant: "card", snoozed: false, pinned: true } as const;
+  push("pinned", agents, pinnedShape, null);
+  push("pinned", pinned, pinnedShape);
   let folders: ThreadListProjectFolder[] | null = null;
   if (projectFolders !== null) {
     const built = buildProjectFolderSections({
       projectFolders,
-      activeThreads: orderedActive,
+      activeThreads: active,
       startIndex: items.length,
       selectedThreadKey,
     });
     folders = built.folders;
     push("active", built.visibleThreads, { variant: "folder", snoozed: false, pinned: false });
   } else {
-    push("active", orderedActive, { variant: "card", snoozed: false, pinned: false });
+    push("active", active, { variant: "card", snoozed: false, pinned: false });
   }
   const workingShelfHeaderIndex = shelves.workingCount > 0 ? items.length : null;
   push(

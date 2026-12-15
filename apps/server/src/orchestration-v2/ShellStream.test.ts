@@ -6,6 +6,7 @@ import type {
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import {
+  AGENT_THREAD_TAG,
   OrchestrationV2ShellStreamItem as ShellStreamItemSchema,
   ProjectId,
   ProviderInstanceId,
@@ -445,7 +446,7 @@ describe("omitOlderSettledShells", () => {
   });
 
   it.effect(
-    "keeps older settled threads that were moved here or host remote tasks, and idle subagents that host them, when trimming",
+    "keeps older settled agents, threads that were moved here or host remote tasks, and idle subagents that host them, when trimming",
     () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
@@ -474,7 +475,8 @@ describe("omitOlderSettledShells", () => {
         });
         const old = row("old", 30);
         const moved = row("thread:import:moved", 35);
-        const all = [...newest, old, moved, remoteParent, remoteChildParent, idleChild];
+        const agent = row("agent", 35, { tags: ["other", AGENT_THREAD_TAG] });
+        const all = [...newest, old, moved, agent, remoteParent, remoteChildParent, idleChild];
         const { snapshot } = yield* loadSubscriberShellSnapshot({
           sql,
           listShellIndex: Effect.succeed(
@@ -484,6 +486,7 @@ describe("omitOlderSettledShells", () => {
               snoozedUntil: null,
               mayBeLive: false,
               hasRemoteTasks: thread.id.startsWith("remote-"),
+              mayBeAgent: thread === agent,
             })),
           ),
           readThreads: (threadIds) =>
@@ -502,10 +505,11 @@ describe("omitOlderSettledShells", () => {
         expect(snapshot.threads.map((thread) => thread.id)).toEqual([
           ...newest.map((thread) => thread.id),
           "thread:import:moved",
+          "agent",
           "remote-parent",
           "remote-child-parent",
         ]);
-        expect(snapshot.olderSettled?.counts).toEqual([{ projectId: "project-a", count: 3 }]);
+        expect(snapshot.olderSettled?.counts).toEqual([{ projectId: "project-a", count: 4 }]);
         // Trimming full shells, as the HTTP snapshot does, keeps the same rows.
         expect(omit(all).threads.map((thread) => thread.id)).toContain("thread:import:moved");
       }).pipe(Effect.provide(SqlitePersistence.layerMemory)),

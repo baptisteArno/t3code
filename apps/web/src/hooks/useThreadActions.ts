@@ -372,6 +372,23 @@ export function useThreadActions() {
   const unpinThreadMutation = useOrchestrationCommand(threadEnvironment.unpin, {
     reportFailure: false,
   });
+  const setAgent = useOrchestrationCommand(threadEnvironment.setAgent, { reportFailure: false });
+  const setThreadAgent = async (target: ScopedThreadRef, enabled: boolean) => {
+    const result = await setAgent({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, enabled },
+    });
+    if (result._tag === "Failure") {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: m(msg("Could not update agent role")),
+          description:
+            thrownErrorMessage(squashAtomCommandFailure(result), m) ?? m(msg("An error occurred.")),
+        }),
+      );
+    }
+  };
   const setThreadAutoSettleMutation = useOrchestrationCommand(threadEnvironment.setAutoSettle, {
     reportFailure: false,
   });
@@ -1270,6 +1287,7 @@ export function useThreadActions() {
     reorderPinnedThread,
     reorderActiveThread,
     markThreadUnread,
+    setThreadAgent,
     setThreadAutoSettle,
     turnThreadIntoProject: (target: ScopedThreadRef) =>
       createProjectFromThread({

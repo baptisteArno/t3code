@@ -1,4 +1,4 @@
-import { ProjectId, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import { isAgentThread, ProjectId, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
 
 import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
@@ -161,7 +161,7 @@ export type PartitionableThread = Pick<
   | "updatedAt"
   | "activeOrderKey"
 > & {
-  readonly source?: Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest">;
+  readonly source?: Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest" | "tags">;
 };
 
 export interface PartitionThreadListInput<T extends PartitionableThread> {
@@ -231,7 +231,9 @@ export function partitionThreadList<T extends PartitionableThread>(
       continue;
     }
     const isSnoozed = effectiveSnoozed(thread, { now: input.now });
-    const isSettled = thread.settledOverride === "settled" && queuedThreadKeys?.has(key) !== true;
+    const agent = isAgentThread(thread.source);
+    const isSettled =
+      !agent && thread.settledOverride === "settled" && queuedThreadKeys?.has(key) !== true;
     const isPinned = thread.pinnedAt != null;
     const section = resolveThreadListSection({
       snoozed: isSnoozed,
@@ -242,6 +244,7 @@ export function partitionThreadList<T extends PartitionableThread>(
         !isSnoozed &&
         !isSettled &&
         !isPinned &&
+        !agent &&
         workingShelfEnabled &&
         !thread.group &&
         checkWorking(thread),

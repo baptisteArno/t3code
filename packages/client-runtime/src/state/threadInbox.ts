@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-timers -- Shelf placement timers run in web and native clients, outside an Effect runtime.
-import { DEFAULT_INBOX_QUICK_REPLY_MINUTES } from "@t3tools/contracts";
+import { DEFAULT_INBOX_QUICK_REPLY_MINUTES, isAgentThread } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "./models.ts";
 import {
   activeOrderKeyAt,
@@ -7,7 +8,8 @@ import {
   type ActiveOrder,
   toSortableTimestamp,
 } from "./threadSort.ts";
-import { effectiveSnoozed } from "./threadSettled.ts";
+import { effectiveSnoozed, hasUnseenRunFailure } from "./threadSettled.ts";
+import { hasUnseenCompletion, type ThreadUnseenCompletionInput } from "./threadStatus.ts";
 
 type WorkingThreadInput = Pick<
   EnvironmentThreadShell,
@@ -36,6 +38,26 @@ export function isThreadWorking(thread: WorkingThreadInput): boolean {
     run.status !== "waiting" &&
     thread.runtime?.activeRunId !== run.runId;
   return !(thread.interactionMode === "plan" && thread.hasActionableProposedPlan && runSettled);
+}
+
+/** Agents stay in the sidebar between runs. Only new results or requests should take focus. */
+export function shouldSkipAgentOnAdvance(
+  thread: WorkingThreadInput &
+    ThreadUnseenCompletionInput &
+    Pick<EnvironmentThreadShell, "pendingUserInputAt"> & {
+      readonly source?: Pick<EnvironmentThreadShell["source"], "tags"> &
+        Partial<Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest">>;
+    },
+): boolean {
+  if (!isAgentThread(thread.source)) return false;
+  if (isThreadWorking(thread)) return true;
+  if (hasUnseenCompletion(thread) || hasUnseenRunFailure(thread)) return false;
+
+  const request = thread.source?.pendingRuntimeRequest;
+  const visited = thread.lastVisitedAt ? Date.parse(thread.lastVisitedAt) : -Infinity;
+  if (request && DateTime.toEpochMillis(request.createdAt) > visited) return false;
+  if (thread.pendingUserInputAt && Date.parse(thread.pendingUserInputAt) > visited) return false;
+  return true;
 }
 
 /**

@@ -52,6 +52,7 @@
       "types": "./src/weekdayLabel.ts",
       "default": "./src/weekdayLabel.ts"
     },
+    "./thread-agent-icon": "./src/threadAgentIcon.ts",
     "./thread-row-layout": {
       "types": "./src/threadRowLayout.ts",
       "default": "./src/threadRowLayout.ts"

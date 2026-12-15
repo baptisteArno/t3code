@@ -22,10 +22,12 @@ import {
   filterSearchableThreads,
   threadSearchMatchKey,
 } from "@t3tools/client-runtime/state/thread-search";
+import { isAgentThread } from "@t3tools/contracts";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import {
   createInboxReturnTracker,
   isThreadWorking,
+  shouldSkipAgentOnAdvance,
 } from "@t3tools/client-runtime/state/thread-inbox";
 import {
   buildProjectFolderSections,
@@ -44,6 +46,7 @@ import {
   projectFolderListItemsAreEqual,
   resolveThreadListSection,
   searchThreadList,
+  splitMobileAgentThreads,
   spliceProjectFolderListItems,
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
@@ -308,6 +311,7 @@ export function getThreadListOrderedSection(input: {
   const threads = visible.filter((thread) => {
     const snoozed = effectiveSnoozed(thread, { now: input.now });
     const settled =
+      !isAgentThread(thread.source) &&
       thread.settledOverride === "settled" &&
       queuedThreadKeys?.has(`${thread.environmentId}:${thread.id}`) !== true;
     return (
@@ -731,7 +735,7 @@ export function isStillQueued(
   ) {
     return false;
   }
-  return !isThreadWorking(shell);
+  return !isThreadWorking(shell) && !shouldSkipAgentOnAdvance(shell);
 }
 
 export function buildThreadListItems(input: {
@@ -923,13 +927,16 @@ export function buildThreadListItems(input: {
       });
     }
   };
-  push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  const { agents, pinned, active } = splitMobileAgentThreads(orderedPinned, orderedActive);
+  const pinnedShape = { variant: "card", snoozed: false, pinned: true } as const;
+  push("pinned", agents, pinnedShape, null);
+  push("pinned", pinned, pinnedShape);
   const builtFolders =
     projectFolders === null
       ? null
       : buildProjectFolderSections({
           projectFolders,
-          activeThreads: orderedActive,
+          activeThreads: active,
           startIndex: items.length,
           selectedThreadKey,
         });
@@ -940,7 +947,7 @@ export function buildThreadListItems(input: {
       pinned: false,
     });
   } else {
-    push("active", orderedActive, { variant: "card", snoozed: false, pinned: false });
+    push("active", active, { variant: "card", snoozed: false, pinned: false });
   }
   const workingShelfHeaderIndex = shelves.workingCount > 0 ? items.length : null;
   push(
