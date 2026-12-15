@@ -111,7 +111,10 @@ describe("new thread commands", () => {
 
     start();
     expect(openPicker).not.toHaveBeenCalled();
-    expect(handleNewThread).toHaveBeenCalledWith({ environmentId: "local", projectId: "idle" });
+    expect(handleNewThread).toHaveBeenCalledWith(
+      { environmentId: "local", projectId: "idle" },
+      { useProjectDefaultMachine: true },
+    );
 
     const remote = { ...project("remote"), environmentId: EnvironmentId.make("studio") };
     _projects.mockReturnValue([project("idle"), remote]);
@@ -120,9 +123,12 @@ describe("new thread commands", () => {
       sidebarExcludedEnvironmentIds: [EnvironmentId.make("local")],
     });
     start();
-    expect(handleNewThread).toHaveBeenLastCalledWith({
-      environmentId: "studio",
-      projectId: "remote",
-    });
+    expect(handleNewThread).toHaveBeenLastCalledWith(
+      {
+        environmentId: "studio",
+        projectId: "remote",
+      },
+      { useProjectDefaultMachine: true },
+    );
   });
 });

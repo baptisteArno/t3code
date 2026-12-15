@@ -180,7 +180,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         });
         if (scopedProjectRef) {
           claim(event);
-          void handleNewThread(scopedProjectRef);
+          void handleNewThread(scopedProjectRef, { useProjectDefaultMachine: true });
           return;
         }
         if (

@@ -26,6 +26,7 @@ import {
   deriveLogicalProjectKeyFromSettings,
   getProjectOrderKey,
   resolveGroupDefaultProject,
+  selectGroupDefaultProject,
   selectProjectGroupingSettings,
   type ProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
@@ -107,8 +108,10 @@ export function createNewThreadHandler(router: AnyRouter) {
   };
 
   return (
-    projectRef: ScopedProjectRef,
+    requestedRef: ScopedProjectRef,
     options?: {
+      /** Only for a project inferred from context. Explicit checkout actions keep their target. */
+      useProjectDefaultMachine?: boolean;
       branch?: string | null;
       worktreePath?: string | null;
       envMode?: DraftThreadEnvMode;
@@ -124,7 +127,35 @@ export function createNewThreadHandler(router: AnyRouter) {
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
-    const projectGroupingSettings = selectProjectGroupingSettings(getClientSettings());
+    const clientSettings = getClientSettings();
+    const projectGroupingSettings = selectProjectGroupingSettings(clientSettings);
+    const requestedProject = projects.find(
+      (candidate) =>
+        candidate.id === requestedRef.projectId &&
+        candidate.environmentId === requestedRef.environmentId,
+    );
+    const logicalProjectKey = requestedProject
+      ? deriveLogicalProjectKeyFromSettings(requestedProject, projectGroupingSettings)
+      : scopedProjectKey(requestedRef);
+    const defaultId = clientSettings.defaultEnvironmentByProject?.[logicalProjectKey];
+    const target =
+      options?.useProjectDefaultMachine && defaultId && defaultId !== requestedRef.environmentId
+        ? selectGroupDefaultProject(
+            projects.filter(
+              (candidate) =>
+                candidate.environmentId === defaultId &&
+                candidate.archivedAt == null &&
+                deriveLogicalProjectKeyFromSettings(candidate, projectGroupingSettings) ===
+                  logicalProjectKey,
+            ),
+          )
+        : undefined;
+    const project = target ?? requestedProject;
+    const projectRef = target ? scopeProjectRef(target.environmentId, target.id) : requestedRef;
+    const machineSelection =
+      defaultId === projectRef.environmentId
+        ? { environmentSelection: "manual" as const, loadBalancedEnvironmentId: null }
+        : {};
     // Read at call time; status pushes replace the config map and would recreate every sidebar handler.
     const environmentServerConfigs = appAtomRegistry.get(environmentServerConfigsAtom);
     const targetServerSettings =
@@ -182,11 +213,6 @@ export function createNewThreadHandler(router: AnyRouter) {
       carrySourceShell?.interactionMode ??
       carrySourceDraft?.interactionMode ??
       null;
-    const project = projects.find(
-      (candidate) =>
-        candidate.id === projectRef.projectId &&
-        candidate.environmentId === projectRef.environmentId,
-    );
     const projectSettings = resolveProjectSettings(
       targetServerSettings,
       project?.id ?? null,
@@ -277,9 +303,6 @@ export function createNewThreadHandler(router: AnyRouter) {
       };
       return { envMode, applyProjectFile };
     };
-    const logicalProjectKey = project
-      ? deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings)
-      : scopedProjectKey(projectRef);
     const hasBranchOption = options?.branch !== undefined;
     const hasWorktreePathOption = options?.worktreePath !== undefined;
     const hasEnvModeOption = options?.envMode !== undefined;
@@ -357,6 +380,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           projectRef,
           emptyStoredDraftThread.draftId,
           {
+            ...machineSelection,
             threadId: emptyStoredDraftThread.threadId,
             ...workspaceContext,
             ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
@@ -406,6 +430,7 @@ export function createNewThreadHandler(router: AnyRouter) {
         setDraftThreadContext(currentRouteTarget.draftId, pickExplicitWorkspaceOptions(options));
       }
       setLogicalProjectDraftThreadId(logicalProjectKey, projectRef, currentRouteTarget.draftId, {
+        ...machineSelection,
         threadId: latestActiveDraftThread.threadId,
         createdAt: latestActiveDraftThread.createdAt,
         runtimeMode: latestActiveDraftThread.runtimeMode,
@@ -426,6 +451,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       const defaultEnvMode = options?.envMode === undefined ? resolveDefaultEnvMode() : null;
       const initialEnvMode = options?.envMode ?? defaultEnvMode?.envMode ?? "local";
       setLogicalProjectDraftThreadId(logicalProjectKey, projectRef, draftId, {
+        ...machineSelection,
         threadId,
         createdAt,
         branch: options?.branch ?? null,

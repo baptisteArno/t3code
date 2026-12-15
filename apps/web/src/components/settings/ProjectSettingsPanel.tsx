@@ -69,7 +69,7 @@ import { readUnloadedThreadCount } from "../../state/olderSettledShelf";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentShell } from "../../state/shell";
 import { shellSnapshotSequence } from "@t3tools/client-runtime/state/shell";
-import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
+import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TooltipPath } from "../ui/tooltip";
 
@@ -85,6 +85,80 @@ function isGroupingSelection(value: unknown): value is SidebarProjectGroupingMod
     value === "repository" ||
     value === "repository_path" ||
     value === "separate"
+  );
+}
+
+function DefaultMachineRow({
+  projectKey,
+  members,
+}: {
+  projectKey: string;
+  members: readonly SidebarProjectGroupMember[];
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { environments } = useEnvironments();
+  const selected = useClientSettings(
+    (settings) => settings.defaultEnvironmentByProject[projectKey],
+  );
+  const machines = new Map(
+    members
+      .filter((member) => member.archivedAt == null)
+      .map((member) => {
+        const environment = environments.find(
+          (entry) => entry.environmentId === member.environmentId,
+        );
+        return [
+          member.environmentId,
+          environment
+            ? settingsScopeEnvironmentLabel(environment, environments)
+            : (member.environmentLabel ?? member.environmentId),
+        ] as const;
+      }),
+  );
+  if (machines.size < 2 && !selected) return null;
+  const automatic = gt`Automatic`;
+  return (
+    <SettingsRow
+      title={gt`Default machine`}
+      description={gt`Where new threads in this project start on this device. You can switch machines before sending.`}
+      control={
+        <Select<EnvironmentId | "">
+          value={selected ?? ""}
+          onValueChange={(value) => {
+            if (value === null) return;
+            void persistClientSettingsUpdate((current) => {
+              const next = { ...current.defaultEnvironmentByProject };
+              if (value === "") delete next[projectKey];
+              else next[projectKey] = value;
+              return { ...current, defaultEnvironmentByProject: next };
+            }).catch((error) =>
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt`Could not save default machine`,
+                  description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+                }),
+              ),
+            );
+          }}
+        >
+          <SelectTrigger size="sm" aria-label={gt`Default machine`}>
+            <SelectValue>
+              {selected ? (machines.get(selected) ?? gt`Unavailable`) : automatic}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            <SelectItem value="">{automatic}</SelectItem>
+            {Array.from(machines, ([id, label]) => (
+              <SelectItem key={id} value={id}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      }
+    />
   );
 }
 
@@ -662,6 +736,9 @@ function ProjectDetail({
               </div>
             }
           />
+          {!group.isScratch ? (
+            <DefaultMachineRow projectKey={group.projectKey} members={allMembers} />
+          ) : null}
           {canOrganize ? (
             <>
               <SettingsRow
