@@ -2,6 +2,18 @@
 
 T3 Code integrates with GitHub, GitLab, Forgejo, Gitea, Bitbucket, Azure DevOps, GitCafe, Cursor Origin, Linear, and Jira Cloud to clone/publish repos, review and merge pull requests, manage issues, and watch CI.
 
+### Open nearby files in a diff
+
+By default, a thread’s **Diff** file tree also shows other files in the same folders. If the diff
+includes `src/total.ts`, you can open `src/price.ts` alongside it. Subfolders stay out of the tree
+unless they have changes of their own.
+
+To see only changed files, select **Hide other files in the same folders**. On mobile, open the
+diff menu in **Review** and uncheck **Show other files in the same folders**.
+
+These extra files open from the current worktree, even when reviewing an older change. They have
+no change marker and don’t count toward the diff totals. Git-ignored files stay hidden.
+
 ### Hide and order files
 
 The **Hide test files** toggle in the Diff pane (Review on mobile) and a pull request's files also
