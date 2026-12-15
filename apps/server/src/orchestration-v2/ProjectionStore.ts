@@ -1,5 +1,7 @@
 import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
 import {
+  AGENT_THREAD_TAG,
+  isAgentThread,
   isIntermediateCheckpointBaseline,
   isOrchestrationV2WorkActive,
   findProviderHandoffAtRewindBoundary,
@@ -681,6 +683,7 @@ export interface ActiveShellIndexEntry extends Pick<
 > {
   /** False only when no run, request, work item, or watch can make the shell live. */
   readonly mayBeLive: boolean;
+  readonly mayBeAgent?: boolean;
   /** Whether it delegated a task to a linked environment, whose clients nest that task under it. */
   readonly hasRemoteTasks: boolean;
 }
@@ -2435,6 +2438,9 @@ export function threadShellFromProjection(
     pinOrderKey: projection.thread.pinOrderKey ?? null,
     ...(projection.thread.group ? { group: projection.thread.group } : {}),
     ...(projection.thread.tags?.length ? { tags: projection.thread.tags } : {}),
+    ...(isAgentThread(projection.thread)
+      ? { agentInstructions: projection.thread.agentInstructions ?? "" }
+      : {}),
     ...(projection.thread.toolOverrides === undefined
       ? {}
       : { toolOverrides: projection.thread.toolOverrides }),
@@ -2719,6 +2725,9 @@ function shellFromState(input: {
     pinOrderKey: input.state.thread.pinOrderKey ?? null,
     ...(input.state.thread.group ? { group: input.state.thread.group } : {}),
     ...(input.state.thread.tags?.length ? { tags: input.state.thread.tags } : {}),
+    ...(isAgentThread(input.state.thread)
+      ? { agentInstructions: input.state.thread.agentInstructions ?? "" }
+      : {}),
     ...(input.state.thread.toolOverrides === undefined
       ? {}
       : { toolOverrides: input.state.thread.toolOverrides }),
@@ -12845,6 +12854,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         readonly snoozed_until: string | null;
         readonly may_be_live: number;
         readonly has_remote_tasks: number;
+        readonly may_be_agent: number;
       }>`
         SELECT
           t.thread_id,
@@ -12861,6 +12871,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ${indexedField("$.pinnedAt")} AS pinned_at,
           ${indexedField("$.pinOrderKey")} AS pin_order_key,
           ${indexedField("$.snoozedUntil")} AS snoozed_until,
+          -- Tags are not indexed. Only probe settled rows for the literal, then check the
+          -- decoded tags in ShellStream before keeping a candidate.
+          CASE WHEN ${indexedField("$.settledOverride")} = 'settled'
+            THEN instr(t.payload_json, ${AGENT_THREAD_TAG}) ELSE 0 END AS may_be_agent,
           -- A superset of isLiveSubagentShell: the sources of its run status, pending request,
           -- and pending background work. Each source is one list for the whole read, found
           -- through its partial index, so finished threads cost no lookups.
@@ -12899,6 +12913,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         pinnedAt: row.pinned_at === null ? null : DateTime.makeUnsafe(row.pinned_at),
         pinOrderKey: row.pin_order_key,
         snoozedUntil: row.snoozed_until === null ? null : DateTime.makeUnsafe(row.snoozed_until),
+        ...(row.may_be_agent > 0 ? { mayBeAgent: true } : {}),
         mayBeLive: row.may_be_live === 1,
         hasRemoteTasks: row.has_remote_tasks === 1,
       }));

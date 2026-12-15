@@ -608,6 +608,20 @@ export async function unpinThread(input: Thread) {
   return true;
 }
 
+export async function setThreadAgent(thread: Thread, enabled: boolean) {
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    threadEnvironment.setAgent,
+    { environmentId: thread.environmentId, input: { threadId: thread.id, enabled } },
+    { reportFailure: false },
+  );
+  if (result._tag === "Failure")
+    alert(
+      m(msg("Could not update agent role")),
+      failureText(result.cause, m(msg("An error occurred."))),
+    );
+}
+
 export async function setThreadAutoSettle(input: Thread, enabled: boolean) {
   const thread = liveThread(input);
   const title = m(msg("Could not update auto-settle"));
@@ -680,6 +694,32 @@ export async function regenerateThreadTitle(input: Thread) {
     return true;
   } finally {
     titleRegenerationsInFlight.delete(key);
+  }
+}
+
+export async function editAgentInstructions(input: Thread) {
+  const thread = liveThread(input);
+  const previous = thread.source.agentInstructions ?? "";
+  const text = await prompt({
+    title: m(msg("Agent instructions")),
+    initialValue: previous,
+    confirmText: m(msg("Save")),
+  });
+  if (text === undefined || text.trim() === previous) return;
+  const result = await runAtomCommand(
+    appAtomRegistry,
+    threadEnvironment.updateMetadata,
+    {
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, agentInstructions: { previous, text } },
+    },
+    { reportFailure: false },
+  );
+  if (result._tag === "Failure") {
+    alert(
+      m(msg("Could not save agent instructions")),
+      failureText(result.cause, m(msg("An error occurred."))),
+    );
   }
 }
 

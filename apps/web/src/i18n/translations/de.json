@@ -6493,6 +6493,10 @@
   "77494a56d6315a2e": "Klonen über",
   "1c7a3992dd8e38af": "Ignorierte Dateien kopieren",
   "7d4bb884e519b298": "Dateien werden nach dem Klonen kopiert. Ordner, die git komplett ignoriert, etwa node_modules, werden ausgelassen.",
+  "44047c23dd588715": "Anweisungen für den Agenten konnten nicht gespeichert werden",
+  "1e1535f46876d4ad": "Anweisungen für den Agenten",
+  "2c182cee0cbacfff": "Anweisungen für den Agenten",
+  "ba1ae4379d6ccabd": "Der Agent erhält diese Anweisungen bei jeder Anfrage und kann sie bearbeiten. Leere das Feld, um sie zu entfernen.",
   "10da7d087cc8511f": "Schließen",
   "68c3fc91482c027e": "Schließen (Esc)",
   "cfbdf75fdb0c8102": "Eigenes Frontend",
@@ -7969,6 +7973,8 @@
   "a775ec2c21165f4b": "Threads konnten nicht zurückgestellt werden",
   "f6781685f0d26730": "Zur Gruppe hinzufügen…",
   "78b96e6088c4cb45": "Aus Gruppe entfernen",
+  "046368270c7792da": "Agentenrolle entfernen",
+  "48f37248094c057d": "Als Agent markieren",
   "67b15904fced4288": [
     [
       "count",
@@ -9030,6 +9036,7 @@
   "d76787f796274a3c": ["Thread „", ["title"], "“ loslösen?"],
   "6695b76e97426e7a": "Dadurch wird der Thread aus deinem Bereich „Angeheftet“ entfernt.",
   "705d2c620bd5c963": "Thread gelöscht, aber die Navigation ist fehlgeschlagen",
+  "869594dd491ea767": "Agentenrolle konnte nicht geändert werden",
   "e7948a6f2bea1555": "Archivieren konnte nicht rückgängig gemacht werden",
   "99a1e8b0fadf39c2": "Dieser Thread ist der einzige, der mit diesem Worktree verknüpft ist:",
   "82c8341b89d7abbf": "Den Worktree auch löschen?",

@@ -1,4 +1,6 @@
 import {
+  AGENT_THREAD_TAG,
+  isAgentThread,
   type CommandId,
   type ProviderUserInputAnswers,
   type RuntimeRequestId,
@@ -310,14 +312,18 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     ),
   ),
   t3_thread_configure: McpToolAccess.either(
-    (input) => input.modelSelection === undefined,
+    (input) => input.modelSelection === undefined && input.agentInstructions === undefined,
     McpToolAccess.reads((input) =>
       Effect.gen(function* () {
         const {
+          caller,
           projection: { thread },
         } = yield* readThread(input.threadId);
         return {
           threadId: thread.id,
+          ...(caller?.id === thread.id && isAgentThread(thread)
+            ? { agentInstructions: thread.agentInstructions ?? "" }
+            : {}),
           modelSelection: thread.modelSelection,
           runtimeMode: thread.runtimeMode,
           interactionMode: thread.interactionMode,
@@ -326,11 +332,33 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     ),
     writesThread((input) =>
       Effect.gen(function* () {
-        const modelSelection = yield* required(input.modelSelection, "modelSelection");
         const {
           threads,
+          caller,
           projection: { thread },
         } = yield* readThread(input.threadId);
+        if (input.agentInstructions !== undefined) {
+          if (
+            caller?.id !== thread.id ||
+            !isAgentThread(thread) ||
+            input.modelSelection !== undefined
+          ) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "Edit instructions separately, only on your own agent thread.",
+            });
+          }
+          const result = yield* threads
+            .dispatch({
+              type: "thread.metadata.update",
+              threadId: thread.id,
+              commandId: yield* newCommandId(),
+              agentInstructions: input.agentInstructions,
+            })
+            .pipe(Effect.mapError(dispatchFailure));
+          return { sequence: result.sequence };
+        }
+        const modelSelection = yield* required(input.modelSelection, "modelSelection");
         const providers = yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;
         yield* refuseAgentModePick({
           callerRuntimeMode: (yield* readCaller()).limits.runtimeMode,
@@ -557,6 +585,15 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         case "unsnooze":
         case "unsettle":
           command = { ...common, type: `thread.${input.action}`, reason: "user" };
+          break;
+        case "mark_agent":
+        case "remove_agent":
+          command = {
+            ...common,
+            type: "thread.tag.set",
+            tag: AGENT_THREAD_TAG,
+            tagged: input.action === "mark_agent",
+          };
           break;
         case "mark_unread":
           command = { ...common, type: "thread.mark-unread" };

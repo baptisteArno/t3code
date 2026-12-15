@@ -21,6 +21,7 @@ import {
   filterSearchableThreads,
   threadSearchMatchKey,
 } from "@t3tools/client-runtime/state/thread-search";
+import { isAgentThread } from "@t3tools/contracts";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import {
   createInboxReturnTracker,
@@ -311,6 +312,7 @@ export function getThreadListOrderedSection(input: {
       effectiveSnoozed(thread, { now: input.now });
     const settled =
       (input.settlementEnvironmentIds?.has(thread.environmentId) ?? true) &&
+      !isAgentThread(thread.source) &&
       thread.settledOverride === "settled" &&
       queuedThreadKeys?.has(`${thread.environmentId}:${thread.id}`) !== true;
     return (

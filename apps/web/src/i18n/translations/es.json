@@ -6425,6 +6425,10 @@
   "77494a56d6315a2e": "Clonar por",
   "1c7a3992dd8e38af": "Copiar archivos ignorados",
   "7d4bb884e519b298": "Los archivos se copian cuando termina la clonación. Las carpetas que git ignora por completo, como node_modules, se omiten.",
+  "44047c23dd588715": "No se pudieron guardar las instrucciones del agente",
+  "1e1535f46876d4ad": "Instrucciones del agente",
+  "2c182cee0cbacfff": "Instrucciones del agente",
+  "ba1ae4379d6ccabd": "El agente recibe estas instrucciones en cada turno y puede editarlas. Vacía el campo para eliminarlas.",
   "10da7d087cc8511f": "Cerrar",
   "68c3fc91482c027e": "Cerrar (Esc)",
   "cfbdf75fdb0c8102": "Frontend personalizado",
@@ -7907,6 +7911,8 @@
   "a775ec2c21165f4b": "No se pudieron posponer los hilos",
   "f6781685f0d26730": "Añadir a un grupo…",
   "78b96e6088c4cb45": "Quitar del grupo",
+  "046368270c7792da": "Quitar rol de agente",
+  "48f37248094c057d": "Marcar como agente",
   "67b15904fced4288": [
     [
       "count",
@@ -8935,6 +8941,7 @@
   "d76787f796274a3c": ["¿Desfijar el hilo \"", ["title"], "\"?"],
   "6695b76e97426e7a": "Esto sacará el hilo de tu sección de fijados.",
   "705d2c620bd5c963": "Hilo eliminado, pero falló la navegación",
+  "869594dd491ea767": "No se pudo actualizar el rol de agente",
   "e7948a6f2bea1555": "No se pudo deshacer el archivado",
   "99a1e8b0fadf39c2": "Este hilo es el único vinculado a este worktree:",
   "82c8341b89d7abbf": "¿Eliminar también el worktree?",

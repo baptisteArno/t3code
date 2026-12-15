@@ -42,6 +42,7 @@ vi.mock("gt-react", async (importOriginal) => {
 vi.mock("../components/customSnoozeDialogStore", () => ({
   requestCustomSnooze: async () => ({ snoozedUntil: "2099-01-02T00:00:00Z" }),
 }));
+vi.mock("../components/AgentInstructionsDialog", () => ({ openAgentInstructions: vi.fn() }));
 vi.mock("../components/ThreadGroupDialog", () => ({
   joinableGroups: () => [],
   openThreadGroupDialog: vi.fn(),
@@ -70,6 +71,7 @@ vi.mock("../state/entities", () => ({
     environmentId: "secondary",
     projectId: "project",
     title: "Thread",
+    source: {},
     branch: "main",
     worktreePath: null,
     lineage: { relationshipToParent: null },

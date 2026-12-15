@@ -1,4 +1,4 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { AGENT_THREAD_TAG, EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { previewThreads } from "../threadRowPreviewThreads.ts";
@@ -66,6 +66,25 @@ it("swaps Snooze into full swipe without promoting the second button when snooze
 });
 
 describe("buildThreadListItems", () => {
+  it("keeps a settled agent in Active without counting it in Settled", () => {
+    const agent = {
+      ...settledOther!,
+      source: { ...settledOther!.source, tags: [AGENT_THREAD_TAG] },
+      settledOverride: "settled" as const,
+    };
+    const layout = buildThreadListItems({
+      threads: [agent],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      settledShelfExpanded: false,
+    });
+    expect(layout.settledCount).toBe(0);
+    expect(layout.items.map(({ thread, variant }) => [thread.id, variant])).toEqual([
+      [agent.id, "card"],
+    ]);
+  });
+
   it("starts each shelf where its rows begin and keeps the open thread under a collapsed one", () => {
     const threads = [
       { ...settledOther!, settledOverride: "settled" as const },

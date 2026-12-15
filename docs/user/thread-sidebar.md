@@ -39,9 +39,17 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 - **Undo** (web/desktop): Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
 
+### Keep a thread in Active
+
+For a conversation you return to regularly, choose **Mark as agent** in the thread menu. On mobile, long press the thread and open **More**. Look under **Organize** if the menu groups actions. A robot icon marks the thread. It stays in Active while working and after you settle it. You can still pin, snooze or archive it.
+
+Use **Agent instructions** in the same menu to describe how the agent should work. For example, “Start each review with the decisions I need to make.” The agent can update its own instructions, so you can also ask it to remember a preference. T3 includes the current instructions with each new prompt, even after compaction. Clear the field and save to reset them.
+
+The role never starts a run or keeps terminals alive after you settle the thread. **Remove agent role** restores normal placement and pauses the instructions until you mark the thread as an agent again. A settled thread then moves to Settled.
+
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
+Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to Active when they finish, fail, or need input. Threads marked as agents and threads in a group (beta) stay in Active or Pinned.
 
 Active then works as a queue: the thread that has waited longest stays at the top, and threads that come back later join at the bottom. On web and desktop, drag a thread to another place in the queue; it keeps that place until it works again. A thread dragged into Active from another section joins the end of the queue.
 
@@ -106,7 +114,7 @@ On web and desktop, set **Settings → General → Project order** to **Manual**
 
 | Action      | When to use          | Effect                                                                                                                                         |
 | ----------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Settle**  | Task is done for now | Moves to **Settled**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnSettle: true`).   |
+| **Settle**  | Task is done for now | Moves to **Settled** unless marked as an agent. New messages reactivate it. Closes idle terminals and stops actions with `stopOnSettle: true`. |
 | **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                  |
 | **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archive**. Refuses new messages (including from agents and scheduled tasks) until unarchived. |
 

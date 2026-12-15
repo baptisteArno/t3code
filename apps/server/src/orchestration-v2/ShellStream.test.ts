@@ -6,6 +6,7 @@ import type {
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import {
+  AGENT_THREAD_TAG,
   OrchestrationV2ShellStreamItem as ShellStreamItemSchema,
   ProjectId,
   ProviderInstanceId,
@@ -445,7 +446,7 @@ describe("omitOlderSettledShells", () => {
   });
 
   it.effect(
-    "keeps older settled threads and idle subagents that host remote tasks when trimming",
+    "keeps older settled agents and threads that host remote tasks when trimming the shell snapshot",
     () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
@@ -473,7 +474,8 @@ describe("omitOlderSettledShells", () => {
           settledAt: null,
         });
         const old = row("old", 30);
-        const all = [...newest, old, remoteParent, remoteChildParent, idleChild];
+        const agent = row("agent", 35, { tags: ["other", AGENT_THREAD_TAG] });
+        const all = [...newest, old, agent, remoteParent, remoteChildParent, idleChild];
         const { snapshot } = yield* loadSubscriberShellSnapshot({
           sql,
           listShellIndex: Effect.succeed(
@@ -483,6 +485,7 @@ describe("omitOlderSettledShells", () => {
               snoozedUntil: null,
               mayBeLive: false,
               hasRemoteTasks: thread.id.startsWith("remote-"),
+              mayBeAgent: thread === agent,
             })),
           ),
           readThreads: (threadIds) =>
@@ -500,10 +503,11 @@ describe("omitOlderSettledShells", () => {
         });
         expect(snapshot.threads.map((thread) => thread.id)).toEqual([
           ...newest.map((thread) => thread.id),
+          "agent",
           "remote-parent",
           "remote-child-parent",
         ]);
-        expect(snapshot.olderSettled?.counts).toEqual([{ projectId: "project-a", count: 2 }]);
+        expect(snapshot.olderSettled?.counts).toEqual([{ projectId: "project-a", count: 3 }]);
       }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
   );
 });

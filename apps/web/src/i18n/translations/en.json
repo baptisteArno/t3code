@@ -6295,6 +6295,10 @@
   "77494a56d6315a2e": "Clone over",
   "1c7a3992dd8e38af": "Copy ignored files",
   "7d4bb884e519b298": "Files are copied after the clone finishes. Folders git ignores whole, like node_modules, are left out.",
+  "44047c23dd588715": "Could not save agent instructions",
+  "1e1535f46876d4ad": "Agent instructions",
+  "2c182cee0cbacfff": "Agent instructions",
+  "ba1ae4379d6ccabd": "The agent receives these instructions each turn and can edit them. Clear the field to remove them.",
   "10da7d087cc8511f": "Close",
   "68c3fc91482c027e": "Close (Esc)",
   "cfbdf75fdb0c8102": "Custom frontend",
@@ -7768,6 +7772,8 @@
   "a775ec2c21165f4b": "Failed to snooze threads",
   "f6781685f0d26730": "Add to group…",
   "78b96e6088c4cb45": "Remove from group",
+  "046368270c7792da": "Remove agent role",
+  "48f37248094c057d": "Mark as agent",
   "67b15904fced4288": [
     [
       "count",
@@ -8789,6 +8795,7 @@
   "d76787f796274a3c": ["Unpin thread \"", ["title"], "\"?"],
   "6695b76e97426e7a": "This will move the thread out of your pinned section.",
   "705d2c620bd5c963": "Thread deleted, but navigation failed",
+  "869594dd491ea767": "Could not update agent role",
   "e7948a6f2bea1555": "Failed to undo archive",
   "99a1e8b0fadf39c2": "This thread is the only one linked to this worktree:",
   "82c8341b89d7abbf": "Delete the worktree too?",

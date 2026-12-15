@@ -6425,6 +6425,10 @@
   "77494a56d6315a2e": "Clonar via",
   "1c7a3992dd8e38af": "Copiar arquivos ignorados",
   "7d4bb884e519b298": "Os arquivos são copiados depois que o clone termina. Pastas que o git ignora por inteiro, como node_modules, ficam de fora.",
+  "44047c23dd588715": "Não foi possível salvar as instruções do agente",
+  "1e1535f46876d4ad": "Instruções do agente",
+  "2c182cee0cbacfff": "Instruções do agente",
+  "ba1ae4379d6ccabd": "O agente recebe estas instruções a cada turno e pode editá-las. Limpe o campo para removê-las.",
   "10da7d087cc8511f": "Fechar",
   "68c3fc91482c027e": "Fechar (Esc)",
   "cfbdf75fdb0c8102": "Frontend personalizado",
@@ -7907,6 +7911,8 @@
   "a775ec2c21165f4b": "Falha ao adiar as threads",
   "f6781685f0d26730": "Adicionar ao grupo…",
   "78b96e6088c4cb45": "Remover do grupo",
+  "046368270c7792da": "Remover função de agente",
+  "48f37248094c057d": "Marcar como agente",
   "67b15904fced4288": [
     [
       "count",
@@ -8972,6 +8978,7 @@
   "d76787f796274a3c": ["Desafixar a thread \"", ["title"], "\"?"],
   "6695b76e97426e7a": "A thread sairá da seção de fixadas.",
   "705d2c620bd5c963": "Thread excluída, mas a navegação falhou",
+  "869594dd491ea767": "Não foi possível alterar a função de agente",
   "e7948a6f2bea1555": "Falha ao desfazer o arquivamento",
   "99a1e8b0fadf39c2": "Esta é a única thread vinculada a este worktree:",
   "82c8341b89d7abbf": "Excluir o worktree também?",

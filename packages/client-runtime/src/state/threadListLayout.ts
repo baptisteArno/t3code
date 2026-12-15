@@ -9,7 +9,11 @@ import {
   threadGroupPullRequestCount,
 } from "./threadGroups.ts";
 import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
-import { isListedThreadLineage, isProviderNativeSubagentThread } from "@t3tools/contracts";
+import {
+  isAgentThread,
+  isListedThreadLineage,
+  isProviderNativeSubagentThread,
+} from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import * as Schema from "effect/Schema";
@@ -144,6 +148,11 @@ export function resolveThreadListProviderDrivers(
 export type { ThreadListStatus };
 export type ThreadListSwipeAction = "archive" | "settle" | "unsettle" | "snooze" | "unsnooze";
 
+export function mobileThreadRowTitle(thread: EnvironmentThreadShell) {
+  if (!isAgentThread(thread.source)) return thread.title;
+  return thread.settledOverride === "settled" ? `🤖 ✓ ${thread.title}` : `🤖 ${thread.title}`;
+}
+
 export function threadTitleDeadline(thread: EnvironmentThreadShell | null) {
   if (!thread) return null;
   const grace = resolveThreadListSnoozeGateExpiryMs(thread, {
@@ -228,6 +237,7 @@ export function resolveThreadListSnoozeMenuSelection(input: {
 
 export function resolveThreadListSwipeActions(input: {
   readonly variant: ThreadListVariant;
+  readonly settled?: boolean;
   readonly settlementSupported: boolean;
   readonly snoozeSupported: boolean;
   readonly snoozable: boolean;
@@ -240,7 +250,7 @@ export function resolveThreadListSwipeActions(input: {
     return { primary: "unsnooze", secondary: null };
   }
   const primary = input.settlementSupported
-    ? input.variant === "slim"
+    ? input.settled || input.variant === "slim"
       ? "unsettle"
       : "settle"
     : "archive";
@@ -470,6 +480,7 @@ export function getThreadListOrderedSection(input: {
       effectiveSnoozed(thread, { now: input.now });
     const settled =
       (input.settlementEnvironmentIds?.has(thread.environmentId) ?? true) &&
+      !isAgentThread(thread.source) &&
       thread.settledOverride === "settled" &&
       queuedThreadKeys?.has(`${thread.environmentId}:${thread.id}`) !== true;
     return (

@@ -40,6 +40,7 @@ import {
   type EnvironmentMachineKind,
   type ThreadGroup,
   INDEFINITE_SNOOZE_UNTIL,
+  isAgentThread,
 } from "@t3tools/contracts";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
@@ -136,6 +137,7 @@ import {
   ungroupThreadGroup,
 } from "./threadGroupActions";
 import {
+  mobileThreadRowTitle,
   resolveThreadListSwipeActions,
   resolveThreadSwipeButtons,
   type ThreadSwipePreferences,
@@ -1398,7 +1400,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const pinnedRow = props.pinned === true;
   const selectionMode = props.selectionMode === true;
   const multiSelected = selectionMode && props.multiSelected === true;
-  const inFolder = variant === "folder";
+  const agent = isAgentThread(thread.source) === true;
+  const inlineStatus = variant === "folder" || (agent && !snoozedRow);
   const dormant = useSwipeRowDormant(props.activationKey);
 
   const { providerStack, providerIconUrl } = useMemo(() => {
@@ -1433,6 +1436,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const sidebarPane = props.pane === "sidebar";
   const selected = props.selected === true;
   const grouped = props.outline !== undefined;
+  const showCard = !agent && (variant === "card" || grouped);
   const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
 
   const swipeContainerStyle =
@@ -1496,7 +1500,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : null;
   const baseAccessibilityLabel = threadListRowAccessibilityLabel(
     {
-      title: thread.title,
+      title: mobileThreadRowTitle(thread),
       variant,
       woke: !pendingSync && showsWoke,
       statusLabel: pendingSync ? undefined : (statusLabel?.label ?? undefined),
@@ -1513,6 +1517,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       ? baseAccessibilityLabel
       : `${baseAccessibilityLabel}, ${hostPressure.title}`;
 
+  const updateAgentInstructions = useAtomCommand(threadEnvironment.updateMetadata, {
+    reportFailure: false,
+  });
+  const setAgent = useAtomCommand(threadEnvironment.setAgent, { reportFailure: false });
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
   const handleAcknowledgeWoke = useCallback(() => {
@@ -1598,7 +1606,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const handleMoveDown = useCallback(() => onMoveThread?.(thread, "down"), [onMoveThread, thread]);
   const handleArchive = useCallback(() => onArchiveThread(thread), [onArchiveThread, thread]);
 
-  const canUnsettle = variant === "slim";
+  const canUnsettle = variant === "slim" || (agent && thread.settledOverride === "settled");
   // The gate's only time-dependent edge is the queued-turn grace window, so its
   // expiry is known without a clock: evaluate at the message's own timestamp.
   // A gate held by runtime status has no expiry, and no clock tick opens it.
@@ -1609,6 +1617,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const snoozeGateNowMs = useNowAfter(snoozeGateExpiryMs === null ? null : snoozeGateExpiryMs + 1);
   const snoozeGateNow = new Date(snoozeGateNowMs).toISOString();
   const swipeActions = resolveThreadListSwipeActions({
+    settled: canUnsettle,
     variant,
     settlementSupported: props.settlementSupported,
     snoozeSupported: props.snoozeSupported,
@@ -1788,6 +1797,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     // submenu would lose its children there.
     const groupsUnderMore = Platform.OS === "ios";
     const organizeBase: MenuAction[] = [
+      ...(agent && thread.source.agentInstructions !== undefined
+        ? [{ id: "agent-instructions", title: gt`Agent instructions`, image: "text.alignleft" }]
+        : []),
+      {
+        id: agent ? "remove-agent" : "set-agent",
+        title: agent ? gt`Remove agent role` : gt`Mark as agent`,
+        image: "person.crop.circle",
+      },
       ...(groupsUnderMore ? [] : groupMenuItems),
       ...(canMoveWorkspace
         ? [
@@ -1911,6 +1928,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       m,
     );
   }, [
+    agent,
+    thread.source.agentInstructions,
     autoSettleMenuItems,
     canShareWithGuest,
     canContinueElsewhere,
@@ -1948,6 +1967,34 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       if (nativeEvent.event === "settle") handleSettle();
       if (nativeEvent.event === "unsettle") handleUnsettle();
       if (nativeEvent.event === "unsnooze") handleUnsnooze();
+      if (nativeEvent.event === "agent-instructions") {
+        const previous = thread.source.agentInstructions ?? "";
+        void Dialog.prompt({
+          title: gt`Agent instructions`,
+          message: gt`The agent receives these instructions each turn and can edit them. Clear the field to remove them.`,
+          confirmText: gt`Save`,
+          initialValue: previous,
+          onConfirm: (text) => {
+            if (previous === text.trim()) return;
+            void updateAgentInstructions({
+              environmentId: thread.environmentId,
+              input: { threadId: thread.id, agentInstructions: { previous, text } },
+            }).then((result) => {
+              if (result._tag === "Failure") Dialog.alert(gt`Could not save agent instructions`);
+            });
+          },
+        });
+        return;
+      }
+      if (nativeEvent.event === "set-agent" || nativeEvent.event === "remove-agent") {
+        void setAgent({
+          environmentId: thread.environmentId,
+          input: { threadId: thread.id, enabled: nativeEvent.event === "set-agent" },
+        }).then((result) => {
+          if (result._tag === "Failure") Dialog.alert(gt`Could not update agent role`);
+        });
+        return;
+      }
       if (nativeEvent.event === "pin") handlePin();
       if (nativeEvent.event === "unpin") handleUnpin();
       if (nativeEvent.event === "auto-settle:enabled") handleSetAutoSettle(true);
@@ -2048,6 +2095,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       handlePin,
       handleSettle,
       handleSnooze,
+      setAgent,
+      updateAgentInstructions,
       handleSetAutoSettle,
       handleUnpin,
       handleUnsettle,
@@ -2259,12 +2308,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   ) : undefined;
   const replacesProjectIcon =
     selectionMode &&
+    !agent &&
     !grouped &&
     Boolean(props.project) &&
     VISIBLE_ROW_LINES.some((line) => rowLayout[line].some((token) => token.id === "projectIcon"));
+  const showSlimProject = variant === "slim" && !agent && props.project != null;
   const checkboxSize =
-    replacesProjectIcon ||
-    (selectionMode && variant !== "card" && !inFolder && Boolean(props.project))
+    replacesProjectIcon || (selectionMode && showSlimProject)
       ? Math.round(metrics.projectIconSize)
       : 22;
   const selectionCheckbox = selectionMode ? (
@@ -2272,9 +2322,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       className="justify-center"
-      style={
-        variant === "card" && !replacesProjectIcon ? { height: metrics.titleLineHeight } : undefined
-      }
+      style={showCard && !replacesProjectIcon ? { height: metrics.titleLineHeight } : undefined}
     >
       <View
         className={cn(
@@ -2396,7 +2444,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       ...(showsSlimIssues && issueBadgeLabel && !props.preview
         ? [{ name: "openIssues", label: issueBadgeLabel }]
         : []),
-      ...(inFolder && showsWoke && !pendingSync && !props.preview
+      ...(inlineStatus && showsWoke && !pendingSync && !props.preview
         ? [{ name: "dismissWoke", label: gt`Dismiss Woke notification` }]
         : []),
       ...(hostPressure ? [{ name: "hostPressure", label: hostPressure.title }] : []),
@@ -2404,7 +2452,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     [
       gt,
       hostPressure,
-      inFolder,
+      inlineStatus,
       issueBadgeLabel,
       pendingSync,
       props.preview,
@@ -2445,8 +2493,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       else onSelectThread(thread);
     },
   });
+  const groupRail = grouped ? (
+    <ThreadGroupRail
+      end={props.groupEnd === true}
+      active={props.groupActive === true}
+      sidebarPane={sidebarPane}
+    />
+  ) : null;
   const rowContent = (close: () => void) =>
-    variant === "card" || props.outline ? (
+    showCard ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
         interactionClassName={rowAppearance.interactionClassName}
@@ -2477,13 +2532,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={cardStyle}
       >
-        {grouped ? (
-          <ThreadGroupRail
-            end={props.groupEnd === true}
-            active={props.groupActive === true}
-            sidebarPane={sidebarPane}
-          />
-        ) : null}
+        {groupRail}
         {sidebarPane ? (
           selectableCardContent
         ) : (
@@ -2524,11 +2573,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={slimStyle}
       >
+        {groupRail}
         <View
           style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
           className={cn(
             "flex-row items-center gap-2",
-            inFolder
+            variant === "folder" || grouped
               ? cn(
                   "min-h-[38px] py-1.5",
                   sidebarPane
@@ -2538,12 +2588,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               : cn("min-h-[44px] py-2", THREAD_LIST_ROW_CONTENT_CLASS_NAME, sidebarPane && "px-3"),
           )}
         >
-          {selectionMode && !inFolder && props.project ? (
+          {selectionMode && showSlimProject ? (
             selectionCheckbox
           ) : (
             <>
               {selectionCheckbox}
-              {!inFolder && props.project ? (
+              {showSlimProject ? (
                 <View className={selected && snoozedRow ? undefined : "opacity-40"}>
                   <ProjectFavicon
                     environmentId={thread.environmentId}
@@ -2562,15 +2612,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             <Text
               className={cn(
                 "text-base",
-                inFolder && !recede && "font-t3-medium",
-                inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
-                (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
+                inlineStatus && !recede && "font-t3-medium",
+                inlineStatus || selected ? titleColor : rowAppearance.mutedForegroundClassName,
+                (isRegeneratingTitle || (inlineStatus && fadeCard)) && "opacity-55",
               )}
               numberOfLines={1}
             >
-              {thread.title}
+              {mobileThreadRowTitle(thread)}
             </Text>
-            {!inFolder && providerNameLabel ? (
+            {variant === "slim" && !agent && providerNameLabel ? (
               <Text
                 className={cn(
                   "text-xs",
@@ -2617,7 +2667,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             ? threadRowItemNode({ id: "issues", form: null, key: "issues" }, rowItemContent, m)
             : null}
           {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
-          {inFolder && statusNode ? (
+          {inlineStatus && statusNode ? (
             fadeCard ? (
               <View className="opacity-55">{statusNode}</View>
             ) : (
@@ -2651,7 +2701,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           ) : (
             <Text
               className={cn(
-                inFolder ? "text-xs tabular-nums" : "font-mono text-sm tabular-nums",
+                inlineStatus ? "text-xs tabular-nums" : "font-mono text-sm tabular-nums",
                 selected
                   ? selectedThreadRowColors.mutedForegroundClassName
                   : rowAppearance.tertiaryForegroundClassName,

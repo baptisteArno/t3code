@@ -50,7 +50,14 @@ import {
   adjacentGroupMembers,
   placePinnedGroups,
 } from "@t3tools/client-runtime/state/thread-groups";
-import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  AGENT_THREAD_TAG,
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
 
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
@@ -466,15 +473,16 @@ describe("next thread after sending", () => {
     archivedAt,
     environmentId,
     id: ThreadId.make(id),
-  });
-  const pinned = (id: string, working = false) => ({
-    ...thread(local, id),
     hasActionableProposedPlan: false,
     hasPendingApprovals: false,
     hasPendingUserInput: false,
     pendingSubagentRequest: null,
     interactionMode: "default" as const,
     latestRun: null,
+    runtime: null,
+  });
+  const pinned = (id: string, working = false) => ({
+    ...thread(local, id),
     runtime: working
       ? {
           status: "running" as const,
@@ -487,6 +495,22 @@ describe("next thread after sending", () => {
       : null,
   });
   it.each([
+    [
+      "past settled and working agents still listed in Active",
+      [],
+      [
+        {
+          ...thread(local, "done"),
+          source: { tags: [AGENT_THREAD_TAG] },
+          settledOverride: "settled",
+        },
+        { ...pinned("busy", true), source: { tags: [AGENT_THREAD_TAG] } },
+        thread(local, "a"),
+      ],
+      null,
+      "c",
+      "a",
+    ],
     ["the top thread", [], [thread(local, "a"), thread(local, "b")], null, "c", "a"],
     ["past the sent thread", [], [thread(local, "a"), thread(local, "b")], null, "a", "b"],
     [

@@ -6466,6 +6466,10 @@
   "77494a56d6315a2e": "Cloner via",
   "1c7a3992dd8e38af": "Copier les fichiers ignorés",
   "7d4bb884e519b298": "Les fichiers sont copiés une fois le clonage terminé. Les dossiers entièrement ignorés par git, comme node_modules, sont exclus.",
+  "44047c23dd588715": "Impossible d’enregistrer les consignes de l’agent",
+  "1e1535f46876d4ad": "Consignes de l’agent",
+  "2c182cee0cbacfff": "Consignes de l’agent",
+  "ba1ae4379d6ccabd": "L’agent reçoit ces consignes à chaque tour et peut les modifier. Videz le champ pour les supprimer.",
   "10da7d087cc8511f": "Fermer",
   "68c3fc91482c027e": "Fermer (Esc)",
   "cfbdf75fdb0c8102": "Frontend personnalisé",
@@ -7954,6 +7958,8 @@
   "a775ec2c21165f4b": "Échec du report des fils",
   "f6781685f0d26730": "Ajouter à un groupe…",
   "78b96e6088c4cb45": "Retirer du groupe",
+  "046368270c7792da": "Retirer le rôle d’agent",
+  "48f37248094c057d": "Marquer comme agent",
   "67b15904fced4288": [
     [
       "count",
@@ -8991,6 +8997,7 @@
   "d76787f796274a3c": ["Désépingler le fil « ", ["title"], " » ?"],
   "6695b76e97426e7a": "Le fil sera retiré de votre section des épinglés.",
   "705d2c620bd5c963": "Fil supprimé, mais la navigation a échoué",
+  "869594dd491ea767": "Impossible de modifier le rôle d’agent",
   "e7948a6f2bea1555": "Échec de l’annulation de l’archivage",
   "99a1e8b0fadf39c2": "Ce fil est le seul associé à ce worktree :",
   "82c8341b89d7abbf": "Supprimer aussi le worktree ?",

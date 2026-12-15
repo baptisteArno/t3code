@@ -427,6 +427,53 @@ it.effect("captures send_to_user results for providers that drop MCP outputs", (
   ),
 );
 
+it.effect("an agent can only revise its own current instructions", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const call = (name: string, args: Record<string, unknown>) =>
+      server
+        .callTool({ name, arguments: args })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+    const write = (previous: string, text: string, target?: ThreadId) =>
+      call("t3_thread_configure", {
+        agentInstructions: { previous, text },
+        ...(target ? { threadId: target } : {}),
+      });
+    const read = () => call("t3_thread_configure", {});
+    const organize = (action: string, target = threadId) =>
+      call("t3_thread_organize", { action, threadId: target });
+    expect((yield* write("", "Too early")).isError).toBe(true);
+    expect((yield* organize("mark_agent")).isError).toBe(false);
+    expect((yield* organize("mark_agent", fullAccessThreadId)).isError).toBe(false);
+    expect((yield* read()).structuredContent).toMatchObject({ agentInstructions: "" });
+    expect((yield* write("", "Start with risks.", fullAccessThreadId)).isError).toBe(true);
+    expect((yield* write("", "Start with risks.")).isError).toBe(false);
+    expect((yield* write("", "Stale edit")).isError).toBe(true);
+    expect((yield* read()).structuredContent).toMatchObject({
+      agentInstructions: "Start with risks.",
+    });
+    expect((yield* organize("remove_agent")).isError).toBe(false);
+    expect((yield* read()).structuredContent).not.toHaveProperty("agentInstructions");
+    expect((yield* organize("mark_agent")).isError).toBe(false);
+    expect((yield* write("Start with risks.", "")).isError).toBe(false);
+    expect((yield* read()).structuredContent).toMatchObject({ agentInstructions: "" });
+  }).pipe(
+    Effect.provide(
+      layerThreadServer({
+        seedThreads: [threadId, fullAccessThreadId].map((id) =>
+          McpToolAccessTestkit.liveThreadShell(id, {
+            runtimeMode: "full-access",
+            activeRunId: RunId.make(`run:${id}`),
+          }),
+        ),
+      }),
+    ),
+  ),
+);
+
 it.effect("rejects an unknown organize target instead of archiving the calling thread", () => {
   const dispatched: Array<unknown> = [];
   return Effect.gen(function* () {

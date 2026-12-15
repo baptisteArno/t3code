@@ -1,3 +1,4 @@
+import { openAgentInstructions } from "../components/AgentInstructionsDialog";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -17,6 +18,8 @@ import {
 import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
   AuthOrchestrationOperateScope,
+  isAgentThread,
+  isListedThreadLineage,
   type ScopedThreadRef,
   type ThreadId,
   type ContextMenuSource,
@@ -111,6 +114,7 @@ export function useThreadActionMenu(input: {
     unsnoozeThread,
     pinThread,
     confirmAndUnpinThread,
+    setThreadAgent,
     setThreadAutoSettle,
     archiveThread,
     deleteThread,
@@ -172,6 +176,12 @@ export function useThreadActionMenu(input: {
         canRename: onStartRename !== undefined,
         ...(groups ? { grouped: !!thread.group, groups } : {}),
         branch: thread.branch ?? null,
+        ...(configLoaded && isListedThreadLineage(thread.lineage)
+          ? {
+              isAgent: isAgentThread(thread.source),
+              canEditAgentInstructions: thread.source.agentInstructions !== undefined,
+            }
+          : {}),
         isPinned: thread.pinnedAt != null,
         isSettled: supports.settlement && thread.settledOverride === "settled",
         autoSettleEnabled: thread.autoSettleDisabledAt == null,
@@ -318,6 +328,13 @@ export function useThreadActionMenu(input: {
           );
           return;
         }
+        case "agent-instructions":
+          openAgentInstructions(readThreadShell(threadRef) ?? thread);
+          return;
+        case "set-agent":
+        case "remove-agent":
+          await setThreadAgent(threadRef, action === "set-agent");
+          return;
         case "auto-settle:enabled":
         case "auto-settle:disabled":
           await reportFailure(m(msg("Failed to update auto-settle")), () =>

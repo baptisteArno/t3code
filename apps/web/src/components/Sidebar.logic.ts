@@ -27,6 +27,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
 import {
+  isAgentThread,
   type ContextMenuItem,
   type EnvironmentId,
   type ProjectId,
@@ -88,15 +89,22 @@ export function shouldNavigateAfterThreadPark(input: {
   );
 }
 
-type QueueThread = Pick<SidebarThreadSummary, "environmentId" | "id">;
-type PinnedQueueThread = QueueThread & Parameters<typeof isThreadWorking>[0];
+type QueueThread = Pick<SidebarThreadSummary, "environmentId" | "id"> &
+  Parameters<typeof isThreadWorking>[0] & {
+    readonly settledOverride?: SidebarThreadSummary["settledOverride"];
+    readonly source?: Pick<SidebarThreadSummary["source"], "tags">;
+  };
+
+function isWorkingAgent(thread: QueueThread) {
+  return isAgentThread(thread.source) && isThreadWorking(thread);
+}
 
 /**
  * The thread a sent draft was opened from, else the first pinned thread not working, else the top
  * active thread, other than `leavingRef` and the threads in `skipKeys`; null when none is left.
  */
 export function resolveNextThreadAfterSend(input: {
-  readonly pinnedThreads: readonly PinnedQueueThread[];
+  readonly pinnedThreads: readonly QueueThread[];
   readonly activeThreads: readonly QueueThread[];
   readonly openedFrom: Pick<SidebarThreadSummary, "archivedAt" | "environmentId" | "id"> | null;
   readonly leavingRef: ScopedThreadRef;
@@ -109,13 +117,14 @@ export function resolveNextThreadAfterSend(input: {
   const leavingKey = scopedThreadKey(input.leavingRef);
   const queue = [
     ...input.pinnedThreads.filter((thread) => !isThreadWorking(thread)),
-    ...input.activeThreads,
+    ...input.activeThreads.filter((thread) => !isWorkingAgent(thread)),
   ];
   for (const thread of queue) {
     const ref = scopeThreadRef(thread.environmentId, thread.id);
     const key = scopedThreadKey(ref);
     // Without its server config, a thread's snooze and settle state is unknown.
     if (
+      thread.settledOverride !== "settled" &&
       key !== leavingKey &&
       !input.skipKeys?.has(key) &&
       input.serverConfigs.has(thread.environmentId)
@@ -136,7 +145,7 @@ export function resolveInboxWait(input: {
   readonly routeThreadKey: string | null;
   readonly draftSent: boolean;
   readonly draftHasContent: boolean;
-  readonly pinnedThreads: readonly PinnedQueueThread[];
+  readonly pinnedThreads: readonly QueueThread[];
   readonly activeThreads: readonly QueueThread[];
   readonly workingThreads: readonly QueueThread[];
   readonly serverConfigs: ReadonlyMap<EnvironmentId, unknown>;
@@ -150,6 +159,7 @@ export function resolveInboxWait(input: {
     scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) === sentKey;
   const sentRef =
     input.workingThreads.some(isSent) ||
+    input.activeThreads.some((thread) => isSent(thread) && isWorkingAgent(thread)) ||
     input.pinnedThreads.some((thread) => isSent(thread) && isThreadWorking(thread))
       ? null
       : wait.sentRef;

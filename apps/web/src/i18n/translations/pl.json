@@ -7153,6 +7153,10 @@
   "77494a56d6315a2e": "Klonowanie przez",
   "1c7a3992dd8e38af": "Kopiuj ignorowane pliki",
   "7d4bb884e519b298": "Pliki są kopiowane po zakończeniu klonowania. Foldery ignorowane w całości przez gita, jak node_modules, są pomijane.",
+  "44047c23dd588715": "Nie udało się zapisać instrukcji agenta",
+  "1e1535f46876d4ad": "Instrukcje agenta",
+  "2c182cee0cbacfff": "Instrukcje agenta",
+  "ba1ae4379d6ccabd": "Agent otrzymuje te instrukcje w każdej turze i może je edytować. Aby je usunąć, wyczyść pole.",
   "10da7d087cc8511f": "Zamknij",
   "68c3fc91482c027e": "Zamknij (Esc)",
   "cfbdf75fdb0c8102": "Własny frontend",
@@ -8677,6 +8681,8 @@
   "a775ec2c21165f4b": "Nie udało się uśpić wątków",
   "f6781685f0d26730": "Dodaj do grupy…",
   "78b96e6088c4cb45": "Usuń z grupy",
+  "046368270c7792da": "Usuń rolę agenta",
+  "48f37248094c057d": "Oznacz jako agenta",
   "67b15904fced4288": [
     [
       "count",
@@ -9901,6 +9907,7 @@
   "d76787f796274a3c": ["Odepnąć wątek \\\"", ["title"], "\\\"?"],
   "6695b76e97426e7a": "To przeniesie wątek poza sekcję przypiętych.",
   "705d2c620bd5c963": "Wątek usunięty, ale nawigacja nie powiodła się",
+  "869594dd491ea767": "Nie udało się zmienić roli agenta",
   "e7948a6f2bea1555": "Nie udało się cofnąć archiwizacji",
   "99a1e8b0fadf39c2": "Ten wątek jest jedynym powiązanym z tym worktree:",
   "82c8341b89d7abbf": "Usunąć również worktree?",

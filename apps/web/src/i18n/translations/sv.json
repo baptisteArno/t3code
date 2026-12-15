@@ -6368,6 +6368,10 @@
   "77494a56d6315a2e": "Klona via",
   "1c7a3992dd8e38af": "Kopiera ignorerade filer",
   "7d4bb884e519b298": "Filerna kopieras när kloningen är klar. Mappar som git ignorerar helt, som node_modules, utelämnas.",
+  "44047c23dd588715": "Det gick inte att spara agentens instruktioner",
+  "1e1535f46876d4ad": "Agentens instruktioner",
+  "2c182cee0cbacfff": "Agentens instruktioner",
+  "ba1ae4379d6ccabd": "Agenten får dessa instruktioner vid varje tur och kan redigera dem. Töm fältet för att ta bort dem.",
   "10da7d087cc8511f": "Stäng",
   "68c3fc91482c027e": "Stäng (Esc)",
   "cfbdf75fdb0c8102": "Anpassat gränssnitt",
@@ -7845,6 +7849,8 @@
   "a775ec2c21165f4b": "Det gick inte att snooza trådarna",
   "f6781685f0d26730": "Lägg till i grupp…",
   "78b96e6088c4cb45": "Ta bort från grupp",
+  "046368270c7792da": "Ta bort agentrollen",
+  "48f37248094c057d": "Markera som agent",
   "67b15904fced4288": [
     [
       "count",
@@ -8888,6 +8894,7 @@
   "d76787f796274a3c": ["Lossa tråden ”", ["title"], "”?"],
   "6695b76e97426e7a": "Det här flyttar tråden från dina fästa trådar.",
   "705d2c620bd5c963": "Tråden togs bort, men navigeringen misslyckades",
+  "869594dd491ea767": "Det gick inte att ändra agentrollen",
   "e7948a6f2bea1555": "Det gick inte att ångra arkiveringen",
   "99a1e8b0fadf39c2": "Den här tråden är den enda som är länkad till den här worktree:n:",
   "82c8341b89d7abbf": "Ta bort worktree:n också?",
