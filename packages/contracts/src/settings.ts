@@ -628,7 +628,7 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   foldBackgroundUpdates: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   openThreadsAtLastUserMessage: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
+    Schema.withDecodingDefault(Effect.succeed(true)),
   ),
   screenReaderAnnouncements: ScreenReaderAnnouncements.pipe(
     Schema.withDecodingDefault(Effect.succeed("status" as const)),

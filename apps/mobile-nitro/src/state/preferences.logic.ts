@@ -17,6 +17,7 @@ import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contra
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
 import {
+  DEFAULT_CLIENT_SETTINGS,
   DiffColorScheme,
   SidebarProjectGroupingMode,
   ToolCallVisibility,
@@ -398,7 +399,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notificationsOnlyWhenNeeded: false,
   streamingHapticsEnabled: false,
   resizeImageAttachments: true,
-  openThreadsAtLastUserMessage: false,
+  openThreadsAtLastUserMessage: DEFAULT_CLIENT_SETTINGS.openThreadsAtLastUserMessage,
   usageLimitsShowUsed: false,
   usageLimitsShowOtherModels: false,
 };

@@ -56,6 +56,8 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
+  openingHistory,
+  selectOpeningPromptOrdinal,
   threadErrorText,
 } from "@t3tools/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
@@ -79,7 +81,10 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ThreadGuestMessage } from "@t3tools/contracts/guestShare";
-import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
+import {
+  isProviderNativeSubagentThread,
+  isCompactionCommandMessage,
+} from "@t3tools/contracts/orchestrationV2";
 import { imageMimeType } from "@t3tools/shared/image";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -1535,6 +1540,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         <ThreadTimelinePane
           threadRef={threadRef}
           guestShare={guestShare}
+          hasUserMessage={shell?.latestUserMessageAt != null}
           shellPreparing={shell?.runtime?.status === "preparing"}
           hasWorktree={shell?.worktreePath != null}
           syncingMessages={syncingMessages}
@@ -1623,6 +1629,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
 interface ThreadTimelinePaneProps {
   readonly threadRef: ScopedThreadRef;
   readonly guestShare: ReturnType<typeof useThreadGuestShare>;
+  readonly hasUserMessage: boolean;
   readonly shellPreparing: boolean;
   readonly hasWorktree: boolean;
   readonly syncingMessages: boolean;
@@ -1691,11 +1698,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.environment.capabilities.windowsDrivePaths,
   );
-  const {
-    hasMoreHistory,
-    loading: historyLoading,
-    error: historyError,
-  } = useAtomValue(environmentThreadDetails.historyAtom(threadRef));
+  const threadLive = useAtomValue(environmentThreadDetails.statusAtom(threadRef)) === "live";
+  const history = useAtomValue(environmentThreadDetails.historyAtom(threadRef));
+  const { hasMoreHistory, loading: historyLoading, error: historyError } = history;
   const threadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
   const loadError =
     projection === null && threadError !== null ? threadErrorText(threadError, m) : null;
@@ -1758,6 +1763,25 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const [openAnchorKey, setOpenAnchorKey] = useState<string | null | undefined>(() =>
     openAtLastUserMessage ? undefined : null,
   );
+  const missing =
+    openAnchorKey === undefined && jumpId === null
+      ? openingHistory(history, selectOpeningPromptOrdinal(items), props.hasUserMessage)
+      : undefined;
+  const loadCursor = threadLive && !historyLoading ? missing?.cursor : undefined;
+  const gapSeamItemId = missing?.gapSeamItemId;
+  useEffect(() => {
+    if (loadCursor === undefined) return;
+    void runAtomCommand(
+      appAtomRegistry,
+      threadEnvironment.loadEarlierHistory,
+      {
+        environmentId,
+        input: { threadId, ...(gapSeamItemId === undefined ? {} : { gapSeamItemId }) },
+      },
+      { reportFailure: false },
+    );
+  }, [environmentId, threadId, loadCursor, gapSeamItemId]);
+  const awaitingHistory = !!missing || !threadLive;
   const [rows] = useState(
     () =>
       new ListDataSource<Rows>({
@@ -2059,21 +2083,31 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       });
     }
 
-    const lastUserMessage = listed.findLast((item) => item.type === "user-message");
+    const lastUserMessage = presented.findLast(
+      (entry) =>
+        entry.type === "message" &&
+        entryCellType(entry) === "user-message" &&
+        !isCompactionCommandMessage(entry.message),
+    );
     // Setup and pending rows can arrive before the feed; only its own rows decide the anchor.
-    if (openAnchorKey === undefined && presented.length > 0) {
+    if (
+      jumpId === null &&
+      openAnchorKey === undefined &&
+      presented.length > 0 &&
+      !awaitingHistory
+    ) {
       const anchor = openAtLastUserMessage ? lastUserMessage : undefined;
       // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows decide the opening anchor once.
-      setOpenAnchorKey(anchor?.key ?? null);
+      setOpenAnchorKey(anchor?.id ?? null);
       // The anchor reaches the list before its first rows, so it never paints the end first.
       if (anchor) return;
     } else if (
       typeof openAnchorKey === "string" &&
       lastUserMessage !== undefined &&
-      lastUserMessage.key !== openAnchorKey
+      lastUserMessage.id !== openAnchorKey
     ) {
       // A message sent after opening takes the anchor, so its turn comes into view.
-      setOpenAnchorKey(lastUserMessage.key);
+      setOpenAnchorKey(lastUserMessage.id);
     }
     if (jumpId !== null) {
       const step = threadMessageJumpStep({
@@ -2091,7 +2125,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           // The list only moves for a changed anchor, so a repeated jump to one row must differ.
           alignment: previous?.key === key && previous.alignment === 0 ? 0.001 : 0,
           sourceId: jumpId,
-          lastUserMessageKey: lastUserMessage?.key,
+          lastUserMessageKey: lastUserMessage?.id,
         }));
         finishThreadMessageJump(threadKey);
       } else if (step._tag === "unfold") {
@@ -2112,10 +2146,10 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       } else {
         finishThreadMessageJump(threadKey);
       }
-    } else if (jumpAnchor !== null && lastUserMessage?.key !== jumpAnchor.lastUserMessageKey) {
+    } else if (jumpAnchor !== null && lastUserMessage?.id !== jumpAnchor.lastUserMessageKey) {
       // A sent message takes the view back from the jump.
       setJumpAnchor(null);
-      if (openAtLastUserMessage && lastUserMessage) setOpenAnchorKey(lastUserMessage.key);
+      if (openAtLastUserMessage && lastUserMessage) setOpenAnchorKey(lastUserMessage.id);
     }
     // Retaining row versions alone still queues a UIKit snapshot.
     let cancelled = false;
@@ -2261,6 +2295,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     items,
     jumpAnchor,
     jumpId,
+    awaitingHistory,
     openAnchorKey,
     openAtLastUserMessage,
     latestRun,

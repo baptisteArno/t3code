@@ -327,6 +327,7 @@ export interface ThreadDetailScreenProps {
   readonly onCloseBackground?: (() => void) | undefined;
   readonly onOpenAgentsInspector?: () => void;
   readonly contentPresentation: ThreadContentPresentation;
+  readonly threadLive: boolean;
   /** The thread's cached messages are checking in; see `ThreadFeedProps.syncing`. */
   readonly syncing?: boolean;
   readonly screenTone: StatusTone;
@@ -793,6 +794,7 @@ function ThreadDetailBody(
     : "showAll";
   const foldBackgroundUpdates =
     AsyncResult.isSuccess(preferences) && preferences.value.foldBackgroundUpdates === true;
+  const [leftOpening, setLeftOpening] = useState(false);
   const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
     ? preferences.value.openThreadsAtLastUserMessage === true
     : false;
@@ -1834,6 +1836,7 @@ function ThreadDetailBody(
       return messageId;
     }
 
+    setLeftOpening(true);
     clearUsageLimitsFor(targetThreadKey);
     // A draft advances from its own submit, before its route turns into the new thread.
     if (
@@ -1943,6 +1946,7 @@ function ThreadDetailBody(
   });
 
   const handleScrollToEnd = () => {
+    setLeftOpening(true);
     void Haptics.selectionAsync();
     void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
       freeze.set(false);
@@ -2069,7 +2073,8 @@ function ThreadDetailBody(
     listRef,
     freeze,
     anchorMessageId,
-    openAtLastUserMessage,
+    threadLive: props.threadLive,
+    openAtLastUserMessage: openAtLastUserMessage && !leftOpening && jumpMessageId === null,
     jumpToMessageId: jumpMessageLoaded ? jumpMessageId : null,
     onJumpedToMessage: () => finishThreadMessageJump(selectedThreadKey),
     contentInsetEndAdjustment: combinedContentInsetEndAdjustment,

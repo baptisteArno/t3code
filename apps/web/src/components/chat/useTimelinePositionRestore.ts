@@ -1,3 +1,4 @@
+import { isCompactionCommandMessage } from "@t3tools/contracts/orchestrationV2";
 import type { LegendListRef } from "@legendapp/list/react";
 import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
 import { observeResize } from "~/lib/observeResize";
@@ -77,7 +78,12 @@ function rowTargetOffset(
 }
 
 export const lastUserMessageRowIndex = (rows: ReadonlyArray<MessagesTimelineRow>) =>
-  rows.findLastIndex((row) => row.kind === "message" && row.message.role === "user");
+  rows.findLastIndex(
+    (row) =>
+      row.kind === "message" &&
+      row.message.role === "user" &&
+      !isCompactionCommandMessage(row.message),
+  );
 
 /**
  * Where a thread opens: the remembered reading position, else (when enabled)
@@ -113,11 +119,14 @@ export function startTimelinePositionRestore({
   listOpenedOn,
   rememberedPosition: position,
   anchorLastUserMessage,
+  provisional,
+  waitingAtTop,
   citationPending,
   releaseForFind,
   onLeftEnd,
   onAnchored,
   onAligned,
+  onOpened,
   onPositioned,
 }: {
   readonly list: LegendListRef;
@@ -136,6 +145,8 @@ export function startTimelinePositionRestore({
   readonly onAnchored: (target: TimelineRowTarget) => void;
   /** The target row first sits where it belongs; the settle may still confirm it. */
   readonly onAligned: () => void;
+  readonly provisional?: boolean;
+  readonly waitingAtTop?: boolean;
   readonly citationPending: boolean;
   /**
    * Find was open when the list started showing the thread. Opening find is
@@ -143,6 +154,8 @@ export function startTimelinePositionRestore({
    * and MessagesTimeline holds find's reveal until this reports it positioned.
    */
   readonly releaseForFind: boolean;
+  /** The restore landed on its own; onPositioned also reports a reader who took over. */
+  readonly onOpened: () => void;
   readonly onPositioned: (identity: string) => void;
 }): () => void {
   if (citationPending) {
@@ -158,9 +171,11 @@ export function startTimelinePositionRestore({
   // Reading history or finding: follow lets go before the restore claims the viewport.
   if (position?.atEnd === false || releaseForFind) viewport.navigate({ releasesFollow: true });
   const releaseScrollHold = viewport.holdProgrammaticScroll();
+  const releaseOpening = target !== null || waitingAtTop ? viewport.holdOpening() : () => {};
   const stop = () => {
     cancelled = true;
     releaseScrollHold();
+    releaseOpening();
     unsubscribe();
   };
   const unsubscribe = viewport.subscribe(() => {
@@ -170,6 +185,12 @@ export function startTimelinePositionRestore({
     onPositioned(listIdentityKey);
   });
   const finish = () => {
+    // Keep listening for navigation until the cached window catches up or the missing page lands.
+    if (provisional) {
+      releaseScrollHold();
+      onAligned();
+      return;
+    }
     stop();
     onAligned();
     const element = list.getScrollableNode();
@@ -179,10 +200,12 @@ export function startTimelinePositionRestore({
       // Find moves to its result next; holding the message would pull the view back.
       if (!releaseForFind) onAnchored(target);
     }
+    onOpened();
     onPositioned(listIdentityKey);
   };
-  const scrolling =
-    target !== null
+  const scrolling = waitingAtTop
+    ? list.scrollToOffset({ offset: 0, animated: false })
+    : target !== null
       ? index >= 0
         ? list.scrollToIndex({
             index,
@@ -195,7 +218,7 @@ export function startTimelinePositionRestore({
         listOpenedOn === listIdentityKey && !anchorLastUserMessage
         ? undefined
         : list.scrollToEnd({ animated: false });
-  const settlesAtEnd = target === null && scrolling !== undefined;
+  const settlesAtEnd = !waitingAtTop && target === null && scrolling !== undefined;
   void Promise.resolve(scrolling).then(async () => {
     if (cancelled) return;
     if (settlesAtEnd) {

@@ -62,6 +62,12 @@ export interface TimelineViewport {
    * upward scroll it causes is not read as the user's. Returns the release.
    */
   readonly holdProgrammaticScroll: () => () => void;
+  /**
+   * Marks a restore that opens the thread away from its end, so layout growth
+   * meanwhile does not follow the end over it. Returns the release.
+   */
+  readonly holdOpening: () => () => void;
+  readonly isOpening: () => boolean;
   /** Follow announces letting go, so the list can remember it is reading history. */
   readonly followReleased: () => void;
   readonly onFollowReleased: (listener: () => void) => () => void;
@@ -105,6 +111,7 @@ export function attachTimelineViewport(
   const listeners = new Set<(navigation: TimelineNavigation) => void>();
   const followReleasedListeners = new Set<() => void>();
   let programmaticHolds = 0;
+  const openings = new Set<symbol>();
   const emit = (navigation: TimelineNavigation) => {
     for (const listener of listeners) listener(navigation);
   };
@@ -265,6 +272,12 @@ export function attachTimelineViewport(
         programmaticHolds -= 1;
       };
     },
+    holdOpening: () => {
+      const opening = Symbol();
+      openings.add(opening);
+      return () => void openings.delete(opening);
+    },
+    isOpening: () => openings.size > 0,
     followReleased: () => {
       for (const listener of followReleasedListeners) listener();
     },

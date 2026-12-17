@@ -1,4 +1,5 @@
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -52,7 +53,8 @@ export function createMobilePreferencesState(
     const stored = get(storedPreferencesAtom);
     const confirmed = get(confirmedPreferencesAtom);
     const optimistic = get(optimisticPatchAtom);
-    return AsyncResult.map(stored, (preferences) => ({
+    return AsyncResult.map(stored, (preferences): MobilePreferences.Preferences => ({
+      openThreadsAtLastUserMessage: DEFAULT_CLIENT_SETTINGS.openThreadsAtLastUserMessage,
       ...preferences,
       ...confirmed,
       ...optimistic.values,
