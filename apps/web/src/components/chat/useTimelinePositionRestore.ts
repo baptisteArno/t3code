@@ -1,3 +1,4 @@
+import { isCompactionCommandMessage } from "@t3tools/contracts";
 import type { LegendListRef } from "@legendapp/list/react";
 import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
 import { observeResize } from "~/lib/observeResize";
@@ -74,7 +75,12 @@ function rowTargetOffset(
 }
 
 export const lastUserMessageRowIndex = (rows: ReadonlyArray<MessagesTimelineRow>) =>
-  rows.findLastIndex((row) => row.kind === "message" && row.message.role === "user");
+  rows.findLastIndex(
+    (row) =>
+      row.kind === "message" &&
+      row.message.role === "user" &&
+      !isCompactionCommandMessage(row.message),
+  );
 
 /**
  * Where a thread opens: the remembered reading position, else (when enabled)
@@ -110,6 +116,8 @@ export function startTimelinePositionRestore({
   listOpenedOn,
   rememberedPosition: position,
   anchorLastUserMessage,
+  provisional,
+  waitingAtTop,
   citationPending,
   releaseForFind,
   onLeftEnd,
@@ -133,6 +141,8 @@ export function startTimelinePositionRestore({
   readonly onAnchored: (target: TimelineRowTarget) => void;
   /** The target row first sits where it belongs; the settle may still confirm it. */
   readonly onAligned: () => void;
+  readonly provisional?: boolean;
+  readonly waitingAtTop?: boolean;
   readonly citationPending: boolean;
   /**
    * Find was open when the list started showing the thread. Opening find is
@@ -167,6 +177,12 @@ export function startTimelinePositionRestore({
     onPositioned(listIdentityKey);
   });
   const finish = () => {
+    // Keep listening for navigation until the cached window catches up or the missing page lands.
+    if (provisional) {
+      releaseScrollHold();
+      onAligned();
+      return;
+    }
     stop();
     onAligned();
     const element = list.getScrollableNode();
@@ -178,8 +194,9 @@ export function startTimelinePositionRestore({
     }
     onPositioned(listIdentityKey);
   };
-  const scrolling =
-    target !== null
+  const scrolling = waitingAtTop
+    ? list.scrollToOffset({ offset: 0, animated: false })
+    : target !== null
       ? index >= 0
         ? list.scrollToIndex({
             index,
@@ -192,7 +209,7 @@ export function startTimelinePositionRestore({
         listOpenedOn === listIdentityKey && !anchorLastUserMessage
         ? undefined
         : list.scrollToEnd({ animated: false });
-  const settlesAtEnd = target === null && scrolling !== undefined;
+  const settlesAtEnd = !waitingAtTop && target === null && scrolling !== undefined;
   void Promise.resolve(scrolling).then(async () => {
     if (cancelled) return;
     if (settlesAtEnd) {

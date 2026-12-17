@@ -314,6 +314,7 @@ import {
   type ThreadHistoryAutoLoadGap,
   type ThreadHistoryAutoLoadState,
   type ThreadHistoryAutoLoadViewport,
+  type OpeningHistory,
   type ThreadHistoryGapSeam,
 } from "@t3tools/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
@@ -458,6 +459,7 @@ function nowTimestampMs(): number {
 }
 
 export interface ThreadFeedHistoryControls {
+  readonly opening?: OpeningHistory | undefined;
   readonly hasMoreHistory: boolean;
   readonly loading: boolean;
   readonly error: string | null;
@@ -506,6 +508,7 @@ export interface ThreadFeedProps {
   readonly onJumpedToMessage?: () => void;
   /** Open at the last user message instead of the end. */
   readonly openAtLastUserMessage?: boolean;
+  readonly threadLive: boolean;
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly keyboardOffset: number;
   readonly sendingWithKeyboard?: boolean;
@@ -4518,18 +4521,43 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   // Opening at a message: once the filled list has loaded, the render that sees
   // the jump unfolds a run hiding the message and stops following the end, so
   // the committed list holds the target row with end maintenance off.
-  // Opening at the last user message rides the same path once, from the first rows the feed shows.
-  const [openAnchorMessageId, setOpenAnchorMessageId] = useState<MessageId | null | undefined>();
-  if (openAnchorMessageId === undefined && props.feed.length > 0) {
-    const lastUserMessage =
-      props.openAtLastUserMessage && !props.jumpToMessageId
-        ? props.feed.findLast((entry) => entry.type === "message" && entry.message.role === "user")
-        : undefined;
-    setOpenAnchorMessageId(lastUserMessage?.type === "message" ? lastUserMessage.message.id : null);
-  }
-  // An explicit jump owns the opening; the feed must not return to the anchor after it lands.
-  if (props.jumpToMessageId && openAnchorMessageId) setOpenAnchorMessageId(null);
-  const jumpToMessageId = props.jumpToMessageId ?? openAnchorMessageId ?? null;
+  const [openingDone, setOpeningDone] = useState(false);
+  const navigated = props.jumpToMessageId || props.anchorMessageId || props.dispatchingMessageId;
+  if (!openingDone && navigated) setOpeningDone(true);
+  const opening = !openingDone && props.openAtLastUserMessage && !navigated;
+  const history = props.historyControls;
+  const missing = opening ? history?.opening : undefined;
+  const loadCursor = props.threadLive && !history?.loading ? missing?.cursor : undefined;
+  const loadOpening = useEffectEvent(() => {
+    if (missing?.gapSeamItemId) void history?.onLoadGap(missing.gapSeamItemId);
+    else history?.onLoadEarlier();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- request the next missing range only after the previous page reached the feed
+  useEffect(() => {
+    if (loadCursor !== undefined) loadOpening();
+  }, [loadCursor]);
+
+  const lastUserIndex = opening
+    ? props.feed.findLastIndex(
+        (entry) =>
+          entry.type === "message" &&
+          entry.message.role === "user" &&
+          !isCompactionCommandFeedEntry(entry),
+      )
+    : -1;
+  const prompt = props.feed[lastUserIndex];
+  const openAnchorMessageId = prompt?.type === "message" ? prompt.message.id : null;
+  const jumpToMessageId = props.jumpToMessageId ?? openAnchorMessageId;
+  // A cached prompt can be the last row. Its reply arriving later would pull the list to the end.
+  const finalOpening =
+    openAnchorMessageId !== null &&
+    props.threadLive &&
+    !missing &&
+    (unsettledTurnId === null ||
+      props.feed.findLastIndex(
+        (entry) => entry.type === "message" && entry.message.role === "assistant",
+      ) > lastUserIndex);
+  const waitingAtTop = !!missing && !openAnchorMessageId && props.threadLive;
   const jumpsToOpenAnchor = !props.jumpToMessageId && jumpToMessageId !== null;
   const jumpReady = !!jumpToMessageId && loadedListKey === feedThreadKey;
   if (jumpReady && revealedMessageId !== jumpToMessageId) {
@@ -4618,9 +4646,17 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     const bottom = contentInsetEndAdjustment.get();
     if (list && bottom > 0) list.reportContentInset({ bottom });
   };
-  const jumpIndex = jumpReady
+  const targetIndex = jumpToMessageId
     ? presentedFeed.findIndex((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
-    : null;
+    : -1;
+  const jumpIndex = jumpReady ? targetIndex : null;
+  // A native content inset already clears the bars.
+  const promptOffset = (usesNativeAutomaticInsets ? 0 : anchorTopInset) + CHAT_LIST_ANCHOR_OFFSET;
+  const initialPrompt =
+    jumpsToOpenAnchor && targetIndex >= 0
+      ? { index: targetIndex, viewOffset: promptOffset, viewPosition: 0 }
+      : undefined;
+  const pendingRows = opening && props.feed.length === 0;
   const landJump = useEffectEvent((index: number) => {
     const list = listRef.current;
     if (!list) return;
@@ -4633,9 +4669,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               ? {
                   index,
                   viewPosition: 0,
-                  // A native content inset already clears the bars.
-                  viewOffset:
-                    (usesNativeAutomaticInsets ? 0 : anchorTopInset) + CHAT_LIST_ANCHOR_OFFSET,
+                  viewOffset: promptOffset,
                   animated: false,
                 }
               : { index, viewPosition: 0.2, animated: false },
@@ -4643,7 +4677,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     void Promise.resolve(positioning).then(() => {
       if (cancelled || listRef.current !== list) return;
       if (jumpsToOpenAnchor) {
-        setOpenAnchorMessageId(null);
+        if (finalOpening || index < 0) setOpeningDone(true);
         setLandedListKey(feedThreadKey);
       } else props.onJumpedToMessage?.();
     });
@@ -4656,7 +4690,16 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   useEffect(() => {
     if (jumpIndex !== null) return landJump(jumpIndex);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Jumping to a different message whose row index is unchanged must still land the jump.
-  }, [jumpToMessageId, jumpIndex]);
+  }, [jumpToMessageId, jumpIndex, finalOpening]);
+
+  const [waitedAtTop, setWaitedAtTop] = useState(false);
+  if (waitingAtTop && !waitedAtTop) setWaitedAtTop(true);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- show the loading control and return to the end if history contained no prompt
+  useEffect(() => {
+    if (!waitedAtTop || !opening || jumpToMessageId || loadedListKey !== feedThreadKey) return;
+    if (waitingAtTop) void listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    else void listRef.current?.scrollToEnd({ animated: false });
+  }, [feedThreadKey, jumpToMessageId, listRef, loadedListKey, opening, waitedAtTop, waitingAtTop]);
 
   const viewportRef = useRef<ViewInstance>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this feed so read aloud can scroll the word it reads into view
@@ -4697,6 +4740,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const contentTopInsetOffset = usesNativeAutomaticInsets ? anchorTopInset : 0;
   const historyAutoLoadSuppressed =
     settling ||
+    !!missing ||
     loadedListKey !== feedThreadKey ||
     jumpToMessageId !== null ||
     anchoredEndSpace !== undefined;
@@ -5427,10 +5471,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             // A send with the keyboard open scrolls to the end once the keyboard has closed; following
             // the new row while it closes jumps the feed against the keyboard.
             maintainScrollAtEnd={
-              jumpReady || props.sendingWithKeyboard ? false : THREAD_FEED_MAINTAIN_SCROLL_AT_END
+              jumpReady || initialPrompt || pendingRows || waitingAtTop || props.sendingWithKeyboard
+                ? false
+                : THREAD_FEED_MAINTAIN_SCROLL_AT_END
             }
             maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
-            maintainVisibleContentPosition
+            maintainVisibleContentPosition={!waitingAtTop}
             data={groupedFeed}
             extraData={listExtraData}
             renderItem={renderItem}
@@ -5468,7 +5514,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             scrollToOverflowEnabled
             estimatedItemSize={180}
             alignItemsAtEnd
-            initialScrollAtEnd
+            {...(initialPrompt
+              ? { initialScrollIndex: initialPrompt }
+              : { initialScrollAtEnd: !waitedAtTop && !pendingRows })}
             onReady={() => {
               setLoadedListKey(feedThreadKey);
               reportMetrics(true);
@@ -5484,6 +5532,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onItemSizeChanged={handleItemSizeChanged}
             onScroll={handleScroll}
             onScrollBeginDrag={(event) => {
+              if (!openingDone) setOpeningDone(true);
               isDraggingRef.current = true;
               keyboardDismissDragOriginRef.current =
                 Platform.OS === "ios" && KeyboardController.isVisible()

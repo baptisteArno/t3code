@@ -32,6 +32,7 @@ import {
   mergeOlderSubagentsIntoProjection,
   mergeRestoredHistoryMessagesIntoProjection,
   nextEarlierHistoryContinuationBudget,
+  openingHistory,
   type ThreadHistoryMeta,
 } from "./threadHistoryMerge.ts";
 import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
@@ -462,6 +463,39 @@ describe("threadHistoryMerge", () => {
       });
     },
   );
+
+  it("loads the latest prompt and its reply without crossing into older gaps", () => {
+    const prompt = (index: number, text: string): OrchestrationV2ProjectedTurnItem => ({
+      ...row(index),
+      item: {
+        ...row(index).item,
+        type: "user_message",
+        createdBy: "user",
+        creationSource: "web",
+        inputIntent: "turn_start",
+        messageId: row(index).sourceItemId as never,
+        text,
+        attachments: [],
+      },
+    });
+    const history = {
+      ...EMPTY_THREAD_HISTORY_META,
+      historyCursor: "earlier",
+      hasMoreHistory: true,
+    };
+    const recent = [prompt(8, "/compact"), row(9)];
+    expect(openingHistory(history, recent, true)).toEqual({ cursor: "earlier" });
+    const items = [prompt(3, "Explain this"), ...recent];
+    const gap = { afterOrdinal: 4, ordinal: 9, cursor: "middle", seamItemId: "item-8" };
+    expect(openingHistory({ ...history, gaps: [gap] }, items, true)).toEqual({
+      cursor: "middle",
+      gapSeamItemId: "item-8",
+    });
+    expect(
+      openingHistory({ ...history, gaps: [gap] }, [...items, prompt(10, "Next")], true),
+    ).toBeUndefined();
+    expect(openingHistory({ ...history, error: "Offline" }, recent, true)).toBeUndefined();
+  });
 
   it("keeps paging across notifications and agent turns when hasEarlierUserMessage is set, within per-click bounds", () => {
     const notification = {

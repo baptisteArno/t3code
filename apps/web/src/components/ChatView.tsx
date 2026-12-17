@@ -145,6 +145,7 @@ import {
   codexFeedbackMessage,
   deriveWorkspaceMutationId,
   isCompleteTurnItemRow,
+  openingHistory,
   shouldShowLoadEarlierControl,
   type CodexFeedbackSubmission,
 } from "@t3tools/client-runtime/state/threads";
@@ -756,6 +757,11 @@ export default function ChatView(props: ChatViewProps) {
       return undefined;
     }
     return {
+      opening: openingHistory(
+        serverThreadHistory,
+        serverVisibleTurnItems,
+        serverThread?.latestUserMessageAt != null,
+      ),
       hasMoreHistory: serverThreadHistory.hasMoreHistory,
       loading: serverThreadHistory.loading,
       error: serverThreadHistory.error,

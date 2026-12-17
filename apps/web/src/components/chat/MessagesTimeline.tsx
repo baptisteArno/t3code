@@ -14,6 +14,7 @@ import {
   type ThreadHistoryAutoLoadGap,
   type ThreadHistoryAutoLoadState,
   type ThreadHistoryAutoLoadViewport,
+  type OpeningHistory,
   type ThreadHistoryGapSeam,
 } from "@t3tools/client-runtime/state/threads";
 import { threadEnvironment } from "../../state/threads";
@@ -263,6 +264,7 @@ const TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH = {
 const CITED_HISTORY_LOADING: CitedHistory = { _tag: "loading" };
 
 export interface MessagesTimelineHistoryControls {
+  readonly opening?: OpeningHistory | undefined;
   readonly hasMoreHistory: boolean;
   readonly loading: boolean;
   readonly error: string | null;
@@ -802,12 +804,29 @@ const ConversationTimeline = memo(function ConversationTimeline({
     runSpans,
   });
   const rows = useStableRows(rawRows, listIdentityKey);
-  // A long turn can page its user message out; that thread opens at the end like any other.
-  const anchorLastUserMessage =
+  const openingAtPrompt =
     openAtLastUserMessage &&
     rememberedPosition?.atEnd !== false &&
-    lastUserMessageRowIndex(rows) >= 0;
-  const opensAwayFromEnd = rememberedPosition?.atEnd === false || anchorLastUserMessage;
+    anchorMessageId === null &&
+    citationRequest === null &&
+    !findOpen;
+  const anchorLastUserMessage = openingAtPrompt && lastUserMessageRowIndex(rows) >= 0;
+  const missing =
+    restoringThreadPosition && openingAtPrompt && !syncing ? historyControls?.opening : undefined;
+  const loadCursor =
+    !historyControls?.loading && missing ? `${listIdentityKey}:${missing.cursor}` : undefined;
+  const loadOpening = useEffectEvent(() => {
+    if (missing?.gapSeamItemId) void historyControls?.onLoadGap?.(missing.gapSeamItemId);
+    else historyControls?.onLoadEarlier();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load the missing prompt or reply from the current server window
+  useEffect(() => {
+    if (loadCursor !== undefined) loadOpening();
+  }, [loadCursor]);
+  const provisional = openingAtPrompt && (syncing || !!missing);
+  const waitingAtTop = !!missing && !anchorLastUserMessage;
+  const opensAwayFromEnd =
+    rememberedPosition?.atEnd === false || anchorLastUserMessage || waitingAtTop;
   // A shrinking bottom inset is a layout settle: it can reveal an earlier row whose measured
   // height the animated follow only chases, so the end follows instantly until new rows land.
   const [insetShrink, setInsetShrink] = useState({
@@ -941,10 +960,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
       list,
       viewport,
       listIdentityKey,
-      listOpenedOn,
+      // A wait at the history control may have replaced the initial end scroll.
+      listOpenedOn: openingAtPrompt && !anchorLastUserMessage ? null : listOpenedOn,
       rememberedPosition,
       anchorLastUserMessage,
-      citationPending: citationRequest !== null,
+      provisional,
+      waitingAtTop,
+      citationPending: citationRequest !== null || anchorMessageId !== null,
       releaseForFind: findOpenAtOpening,
       onLeftEnd: reportLeftEnd,
       onAnchored: (target) => setHeldOpeningTarget({ identity: listIdentityKey, target }),
@@ -953,6 +975,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
     });
   }, [
     anchorLastUserMessage,
+    anchorMessageId,
+    openingAtPrompt,
+    provisional,
+    waitingAtTop,
     attachedViewport,
     citationRequest,
     findOpenAtOpening,

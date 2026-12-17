@@ -18,7 +18,7 @@ import {
   PullRequestMergeMethod,
   SidebarProjectGroupingMode,
 } from "@t3tools/contracts";
-import { ToolCallVisibility } from "@t3tools/contracts/settings";
+import { DEFAULT_CLIENT_SETTINGS, ToolCallVisibility } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { MOBILE_THEME_IDS, type MobileThemeId } from "@t3tools/shared/mobileTheme";
@@ -363,7 +363,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notificationsOnlyWhenNeeded: false,
   streamingHapticsEnabled: false,
   resizeImageAttachments: true,
-  openThreadsAtLastUserMessage: false,
+  openThreadsAtLastUserMessage: DEFAULT_CLIENT_SETTINGS.openThreadsAtLastUserMessage,
   usageLimitsShowUsed: false,
 };
 

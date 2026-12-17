@@ -1,3 +1,4 @@
+import { isCompactionCommandMessage } from "@t3tools/contracts";
 import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2ProjectedTurnItem,
@@ -10,6 +11,7 @@ import { isOrchestrationV2TurnItemVisible } from "@t3tools/shared/orchestrationV
 import * as DateTime from "effect/DateTime";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
+import type { ThreadStructureVisibleTurnItem } from "./models.ts";
 
 export type ThreadHistoryRow = OrchestrationV2ProjectedTurnItem & {
   /** The disclosure still owns its loaded rows after the last page clears the cursor. */
@@ -765,6 +767,34 @@ export function historyGapSeamsByRow<Row extends { readonly id: string }>(
     else byRow.set(key, [seam.seamItemId]);
   }
   return byRow;
+}
+
+export interface OpeningHistory {
+  readonly cursor: string;
+  readonly gapSeamItemId?: string;
+}
+
+/** A bounded snapshot may omit the prompt, or keep it and omit the start of its reply. */
+export function openingHistory(
+  history: ThreadHistoryMeta,
+  items: ReadonlyArray<ThreadStructureVisibleTurnItem>,
+  hasUserMessage: boolean,
+): OpeningHistory | undefined {
+  if (history.error !== null || !hasUserMessage || items.length === 0) return;
+  if (!history.hasMoreHistory && !history.gaps?.length) return;
+  const prompt = items.findLast(
+    ({ item }) =>
+      item.type === "user_message" &&
+      startsTurn(item) &&
+      !isCompactionCommandMessage({ role: "user", ...item }),
+  );
+  const gap = history.gaps?.at(-1);
+  if (gap && (!prompt || gap.afterOrdinal >= prompt.item.ordinal)) {
+    return { cursor: gap.cursor, gapSeamItemId: gap.seamItemId };
+  }
+  if (!prompt && history.hasMoreHistory && history.historyCursor !== null) {
+    return { cursor: history.historyCursor };
+  }
 }
 
 export function shouldShowLoadEarlierControl(history: ThreadHistoryMeta): boolean {
