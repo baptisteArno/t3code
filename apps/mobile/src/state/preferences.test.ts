@@ -71,7 +71,9 @@ describe("mobile preferences state", () => {
       });
       const registry = AtomRegistry.make();
       const unmountPreferences = registry.mount(state.preferencesAtom);
-      yield* AtomRegistry.getResult(registry, state.preferencesAtom, { suspendOnWaiting: true });
+      const readPreferences = () =>
+        AtomRegistry.getResult(registry, state.preferencesAtom, { suspendOnWaiting: true });
+      expect((yield* readPreferences()).openThreadsAtLastUserMessage).toBe(true);
 
       function useSavePreferences() {
         return useAtomCommand(state.savePreferences, { reportFailure: false });
@@ -113,6 +115,10 @@ describe("mobile preferences state", () => {
         }),
       );
       expect(persisted.modelFavorites).toEqual([{ provider, model: "sol" }]);
+
+      expect(persisted.openThreadsAtLastUserMessage).toBeUndefined();
+      yield* Effect.promise(() => savePreferences({ openThreadsAtLastUserMessage: false }));
+      expect((yield* readPreferences()).openThreadsAtLastUserMessage).toBe(false);
 
       expect(persisted.streamingHapticsEnabled).toBeUndefined();
       yield* Effect.promise(() => savePreferences({ streamingHapticsEnabled: true }));

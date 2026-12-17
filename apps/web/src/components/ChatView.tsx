@@ -150,6 +150,7 @@ import {
   deriveWorkspaceMutationId,
   isCompleteTurnItemRow,
   resolveThreadSyncPhase,
+  openingHistory,
   shouldShowLoadEarlierControl,
   type CodexFeedbackSubmission,
   resolveLatestForkTarget,
@@ -767,6 +768,11 @@ export default function ChatView(props: ChatViewProps) {
       return undefined;
     }
     return {
+      opening: openingHistory(
+        serverThreadHistory,
+        serverVisibleTurnItems,
+        serverThread?.latestUserMessageAt != null,
+      ),
       hasMoreHistory: serverThreadHistory.hasMoreHistory,
       loading: serverThreadHistory.loading,
       error: serverThreadHistory.error,

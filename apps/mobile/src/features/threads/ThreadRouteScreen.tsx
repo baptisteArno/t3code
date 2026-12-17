@@ -124,7 +124,11 @@ import {
 } from "@t3tools/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@t3tools/client-runtime/state/thread-workflows";
 import { threadEnvironment, unconfirmedEnvironmentAtom } from "../../state/threads";
-import { threadErrorText, type ThreadSyncError } from "@t3tools/client-runtime/state/threads";
+import {
+  openingHistory,
+  threadErrorText,
+  type ThreadSyncError,
+} from "@t3tools/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
 import { useProjects, useSideChats } from "../../state/entities";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
@@ -818,6 +822,11 @@ function ThreadRouteContent(
       return undefined;
     }
     return {
+      opening: openingHistory(
+        history,
+        selectedThreadDetail?.visibleTurnItems ?? [],
+        selectedThread.latestUserMessageAt !== null,
+      ),
       hasMoreHistory: history.hasMoreHistory,
       loading: history.loading,
       error: history.error === null ? null : threadErrorText(history.error, m),
@@ -1648,6 +1657,7 @@ function ThreadRouteContent(
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
         contentPresentation={contentPresentation}
+        threadLive={props.detailStatus === "live"}
         syncing={syncingMessages}
         screenTone={connectionTone(
           routeConnectionState,

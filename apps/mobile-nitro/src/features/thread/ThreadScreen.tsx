@@ -34,6 +34,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
+  openingHistory,
   threadErrorText,
 } from "@t3tools/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
@@ -53,6 +54,7 @@ import {
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   AuthOrchestrationOperateScope,
+  isCompactionCommandMessage,
   isProviderNativeSubagentThread,
   type RunId,
   type ScopedThreadRef,
@@ -1372,6 +1374,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           threadRef={threadRef}
           projection={projection}
           guestShare={guestShare}
+          hasUserMessage={shell?.latestUserMessageAt != null}
           shellPreparing={shell?.runtime?.status === "preparing"}
           hasWorktree={shell?.worktreePath != null}
           syncingMessages={syncingMessages}
@@ -1468,6 +1471,7 @@ interface ThreadTimelinePaneProps {
   readonly threadRef: ScopedThreadRef;
   readonly projection: ThreadStructure | null;
   readonly guestShare: ReturnType<typeof useThreadGuestShare>;
+  readonly hasUserMessage: boolean;
   readonly shellPreparing: boolean;
   readonly hasWorktree: boolean;
   readonly syncingMessages: boolean;
@@ -1523,11 +1527,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.environment.capabilities.windowsDrivePaths,
   );
-  const {
-    hasMoreHistory,
-    loading: historyLoading,
-    error: historyError,
-  } = useAtomValue(environmentThreadDetails.historyAtom(threadRef));
+  const threadLive = useAtomValue(environmentThreadDetails.statusAtom(threadRef)) === "live";
+  const history = useAtomValue(environmentThreadDetails.historyAtom(threadRef));
+  const { hasMoreHistory, loading: historyLoading, error: historyError } = history;
   const toolCallVisibility = useAtomValue(preferencesAtom, (p) => p.toolCallVisibility);
   const openAtLastUserMessage = useAtomValue(
     preferencesAtom,
@@ -1568,6 +1570,23 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const [openAnchorKey, setOpenAnchorKey] = useState<string | null | undefined>(() =>
     openAtLastUserMessage ? undefined : null,
   );
+  const missing =
+    openAnchorKey === undefined ? openingHistory(history, items, props.hasUserMessage) : undefined;
+  const loadCursor = threadLive && !historyLoading ? missing?.cursor : undefined;
+  const gapSeamItemId = missing?.gapSeamItemId;
+  useEffect(() => {
+    if (loadCursor === undefined) return;
+    void runAtomCommand(
+      appAtomRegistry,
+      threadEnvironment.loadEarlierHistory,
+      {
+        environmentId,
+        input: { threadId, ...(gapSeamItemId === undefined ? {} : { gapSeamItemId }) },
+      },
+      { reportFailure: false },
+    );
+  }, [environmentId, threadId, loadCursor, gapSeamItemId]);
+  const awaitingHistory = !!missing || !threadLive;
   const [rows] = useState(
     () =>
       new ListDataSource<Rows>({
@@ -1799,21 +1818,26 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       });
     }
 
-    const lastUserMessage = listed.findLast((item) => item.type === "user-message");
+    const lastUserMessage = presented.findLast(
+      (entry) =>
+        entry.type === "message" &&
+        entryCellType(entry) === "user-message" &&
+        !isCompactionCommandMessage(entry.message),
+    );
     // Setup and pending rows can arrive before the feed; only its own rows decide the anchor.
-    if (openAnchorKey === undefined && presented.length > 0) {
+    if (openAnchorKey === undefined && presented.length > 0 && !awaitingHistory) {
       const anchor = openAtLastUserMessage ? lastUserMessage : undefined;
       // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows decide the opening anchor once.
-      setOpenAnchorKey(anchor?.key ?? null);
+      setOpenAnchorKey(anchor?.id ?? null);
       // The anchor reaches the list before its first rows, so it never paints the end first.
       if (anchor) return;
     } else if (
       typeof openAnchorKey === "string" &&
       lastUserMessage !== undefined &&
-      lastUserMessage.key !== openAnchorKey
+      lastUserMessage.id !== openAnchorKey
     ) {
       // A message sent after opening takes the anchor, so its turn comes into view.
-      setOpenAnchorKey(lastUserMessage.key);
+      setOpenAnchorKey(lastUserMessage.id);
     }
     // Retaining row versions alone still queues a UIKit snapshot.
     let cancelled = false;
@@ -1936,6 +1960,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     historyError,
     historyLoading,
     items,
+    awaitingHistory,
     openAnchorKey,
     openAtLastUserMessage,
     latestRun,
