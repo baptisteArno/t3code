@@ -16,7 +16,11 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
-import { SidebarProjectGroupingMode, ToolCallVisibility } from "@t3tools/contracts/settings";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  SidebarProjectGroupingMode,
+  ToolCallVisibility,
+} from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { MOBILE_THEME_IDS, type MobileThemeId } from "@t3tools/shared/mobileTheme";
@@ -371,7 +375,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notificationsOnlyWhenNeeded: false,
   streamingHapticsEnabled: false,
   resizeImageAttachments: true,
-  openThreadsAtLastUserMessage: false,
+  openThreadsAtLastUserMessage: DEFAULT_CLIENT_SETTINGS.openThreadsAtLastUserMessage,
   usageLimitsShowUsed: false,
 };
 

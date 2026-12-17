@@ -281,8 +281,8 @@ async function click(element: HTMLElement) {
   await act(async () => element.click());
 }
 
-function openThreadsAtLastUserMessage(): Disposable {
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, openThreadsAtLastUserMessage: true });
+function openThreadsAtEnd(): Disposable {
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, openThreadsAtLastUserMessage: false });
   return { [Symbol.dispose]: () => __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS) };
 }
 
@@ -351,6 +351,7 @@ it("opens Edit on the first destination prompt and only offers a conversation re
 
 describe("MessagesTimeline work rows", () => {
   it("stays at the end when a shorter question reveals an unmeasured earlier reply", async () => {
+    using _settings = openThreadsAtEnd();
     setup();
     const props = baseProps();
     const runId = RunId.make("active");
@@ -477,6 +478,7 @@ describe("MessagesTimeline work rows", () => {
   );
 
   it("keeps following a streaming turn after a heading is expanded at the bottom", async () => {
+    using _settings = openThreadsAtEnd();
     const props = { ...baseProps(), isWorking: true };
     const runId = RunId.make("live-run");
     const container = document.createElement("div");
@@ -555,6 +557,7 @@ describe("MessagesTimeline work rows", () => {
   });
 
   it("pins the live end immediately when the timeline narrows or shrinks during a turn", async () => {
+    using _settings = openThreadsAtEnd();
     const props = { ...baseProps(), isWorking: true };
     const runId = RunId.make("live-run");
     const container = document.createElement("div");
@@ -1172,6 +1175,7 @@ describe("MessagesTimeline messages", () => {
   });
 
   it("opens a working parent thread at its end without landing short", async () => {
+    using _settings = openThreadsAtEnd();
     setup();
     const props = baseProps();
     const parent = Array.from({ length: 30 }, (_, index) =>
@@ -1217,7 +1221,6 @@ describe("MessagesTimeline messages", () => {
   });
 
   it("opens at the last user message and lets go of the end when the reply overflows", async () => {
-    using _settings = openThreadsAtLastUserMessage();
     const props = baseProps();
     const onIsAtEndChange = vi.fn();
     await using screen = await renderElement(
@@ -1299,6 +1302,102 @@ describe("MessagesTimeline messages", () => {
     });
     expect(button.getAttribute("aria-describedby")).toBe(popup.id);
     expect(getComputedStyle(actions).opacity).toBe("1");
+  });
+
+  it("moves an untouched opening to a prompt that arrives after the saved rows", async () => {
+    const props = baseProps();
+    const saved = [
+      message("Question 1.", {}, "question-1"),
+      message("Answer.\n\n".repeat(80), { role: "assistant" }, "answer-1"),
+    ];
+    const turn = (index: number) => [
+      message(`Question ${index}.`, {}, `question-${index}`),
+      message("Answer.\n\n".repeat(80), { role: "assistant" }, `answer-${index}`),
+    ];
+    const timeline = (routeThreadKey: string, entries: Entry[]) => (
+      <MessagesTimeline {...props} routeThreadKey={routeThreadKey} timelineEntries={entries} />
+    );
+    const viewport = () => props.listRef.current!.getScrollableNode()!;
+    const offsetOf = (text: string) =>
+      page.getByText(text).element().getBoundingClientRect().top -
+      viewport().getBoundingClientRect().top;
+    const expectAtTop = (text: string) =>
+      vi.waitFor(() => {
+        expect(offsetOf(text)).toBeGreaterThanOrEqual(0);
+        expect(offsetOf(text)).toBeLessThan(80);
+      });
+
+    // The reader left this position before question 2 was sent.
+    rememberTimelinePosition(
+      props.routeThreadKey,
+      {
+        rowId: "entry-answer-1",
+        offsetWithinRow: 400,
+        scrollOffset: 400,
+        atEnd: false,
+        promptId: MessageId.make("question-1"),
+      },
+      false,
+    );
+    await using screen = await renderElement(timeline(props.routeThreadKey, saved));
+    await vi.waitFor(() => expect(viewport().scrollTop).toBeGreaterThan(300));
+    await screen.rerender(timeline(props.routeThreadKey, [...saved, ...turn(2)]));
+    await expectAtTop("Question 2.");
+
+    // Once the reader navigates, a later prompt leaves the view alone.
+    await act(() => viewport().dispatchEvent(new WheelEvent("wheel", { deltaY: 100 })));
+    await screen.rerender(timeline(props.routeThreadKey, [...saved, ...turn(2), ...turn(3)]));
+    await expectAtTop("Question 2.");
+  });
+
+  it("loads a missing opening prompt after sync and stops when the reader takes over", async () => {
+    const props = baseProps();
+    const onLoadEarlier = vi.fn();
+    const answer = message("Latest answer.\n\n".repeat(80), { role: "assistant" }, "answer-1");
+    const timeline = (syncing: boolean, cursor?: string, key = props.routeThreadKey) => (
+      <MessagesTimeline
+        {...props}
+        routeThreadKey={key}
+        syncing={syncing}
+        historyControls={{
+          hasMoreHistory: true,
+          loading: false,
+          error: null,
+          onLoadEarlier,
+          opening: cursor ? { cursor } : undefined,
+        }}
+        timelineEntries={
+          cursor
+            ? [answer]
+            : [
+                message("Earlier answer.\n\n".repeat(40), { role: "assistant" }, "answer-0"),
+                message("Latest question.", {}, "question-1"),
+                answer,
+              ]
+        }
+      />
+    );
+    await using screen = await renderElement(timeline(true, "cached"));
+    expect(onLoadEarlier).not.toHaveBeenCalled();
+    await screen.rerender(timeline(false, "tail"));
+    await vi.waitFor(() => expect(onLoadEarlier).toHaveBeenCalledTimes(1));
+    await screen.rerender(timeline(false, "compact"));
+    await vi.waitFor(() => expect(onLoadEarlier).toHaveBeenCalledTimes(2));
+    await screen.rerender(timeline(false));
+    const viewport = props.listRef.current!.getScrollableNode()!;
+    await vi.waitFor(() => {
+      const question = page.getByText("Latest question.").element();
+      const offset = question.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      expect(offset).toBeGreaterThanOrEqual(0);
+      expect(offset).toBeLessThan(80);
+    });
+
+    const other = props.routeThreadKey + "-other";
+    await screen.rerender(timeline(false, "tail", other));
+    await vi.waitFor(() => expect(onLoadEarlier).toHaveBeenCalledTimes(3));
+    await act(() => viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 })));
+    await screen.rerender(timeline(false, "compact", other));
+    expect(onLoadEarlier).toHaveBeenCalledTimes(3);
   });
 
   it("renders unsafe user HTML as inert source text", async () => {
@@ -1440,8 +1539,8 @@ describe("MessagesTimeline messages", () => {
       routeThreadKey = `${routeThreadKey}-switched`;
       await screen.rerender(timeline());
       await vi.waitFor(() => expect(viewport.scrollHeight).toBeGreaterThan(3000));
-      await act(() => viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: -1 })));
     }
+    await act(() => viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: -1 })));
     if (mode.startsWith("grouped-")) {
       const group = () =>
         screen.container.querySelector<HTMLElement>(
@@ -1709,6 +1808,7 @@ describe("MessagesTimeline citations", () => {
   });
 
   it("shows Scroll to end after a text selection drag scrolls the timeline up", async () => {
+    using _settings = openThreadsAtEnd();
     setup();
     const routeThreadKey = `environment-local:thread-select-${Math.random().toString(36).slice(2)}`;
     const entries = Array.from({ length: 16 }, (_, index) => [

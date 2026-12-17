@@ -96,6 +96,8 @@ export interface RememberedTimelinePosition {
   readonly offsetWithinRow: number;
   readonly scrollOffset: number;
   readonly atEnd: boolean;
+  /** The thread's last prompt back then. A newer one makes this position out of date. */
+  readonly promptId?: MessageId | undefined;
   readonly disclosures?: {
     readonly runs: RunFolds;
     readonly workGroups: ReadonlySet<string>;

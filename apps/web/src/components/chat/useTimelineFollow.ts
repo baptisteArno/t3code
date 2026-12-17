@@ -14,6 +14,7 @@ import {
   CHAT_TIMELINE_ANCHOR_OFFSET,
   timelineContentOverflowsViewport,
   readTimelinePosition,
+  rememberTimelinePosition,
   observeTimelineRun,
   type TimelineRunObservation,
 } from "./timelineScrollAnchoring";
@@ -365,7 +366,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     requestAnimationFrame(() => {
       const list = legendListRef.current;
       const isCancelled = () =>
-        readCurrentVisit() !== visit || readCurrentFollow().mode !== "following";
+        readCurrentVisit() !== visit ||
+        readCurrentFollow().mode !== "following" ||
+        viewportRef.current?.isOpening() === true;
       if (!list || isCancelled()) return;
       void Promise.resolve(
         list.scrollToEnd?.({
@@ -381,6 +384,11 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     });
   };
   const scrollToEndStable = useStableCallback(scrollToEnd);
+  // The list ignores footer layout, so a new queued turn, status line or notice would land under
+  // the composer. A thread still opening at its prompt keeps that position when the layout below it grows.
+  const followGrowth = useStableCallback(() => {
+    if (readFollow().mode === "following" && !viewportRef.current?.isOpening()) scrollToEnd();
+  });
 
   const boundaryScrollRef = useRef<{
     key: "Home" | "End";
@@ -440,8 +448,8 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   useLayoutEffect(() => {
     const grew = composerTimelineInset > followedInsetRef.current;
     followedInsetRef.current = composerTimelineInset;
-    if (grew && readCurrentFollow().mode === "following") scrollToEndStable();
-  }, [composerTimelineInset, readCurrentFollow, scrollToEndStable]);
+    if (grew) followGrowth();
+  }, [composerTimelineInset, followGrowth]);
 
   const handleNavigation = (navigation: TimelineNavigation) => {
     cancelBoundaryScroll();
@@ -564,13 +572,6 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   };
   const onTimelineAnchorSizeChangedStable = useStableCallback(onTimelineAnchorSizeChanged);
 
-  // The list ignores footer layout, so a new queued turn or status line there would land
-  // under the composer. Follow it when the reader was following the end.
-  const onTimelineFooterGrow = () => {
-    if (readFollow().mode === "following") scrollToEndStable();
-  };
-  const onTimelineFooterGrowStable = useStableCallback(onTimelineFooterGrow);
-
   const onIsAtEndChange = (isAtEnd: boolean) => {
     const scroll = visitScroll();
     if (!isAtEnd && readFollow().mode === "following") {
@@ -626,6 +627,9 @@ export function useTimelineFollow(input: TimelineFollowInput) {
 
   /** Arms the anchor for a message the user just sent, before its run exists. */
   const anchorNewTurn = (threadKey: string, messageId: MessageId) => {
+    // Send and next can leave before the first scroll event replaces a history position.
+    const position = readTimelinePosition(threadKey);
+    if (position && !position.atEnd) rememberTimelinePosition(threadKey, position, true);
     if (boundaryScrollRef.current?.visit === visit) cancelBoundaryScroll();
     followStore.dispatch(visit, { type: "followEnd" });
     visitScroll().showScrollDebouncer.cancel();
@@ -642,7 +646,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     scrollToEnd: scrollToEndStable,
     onTimelineAnchorReadyStable,
     onTimelineAnchorSizeChangedStable,
-    onTimelineFooterGrowStable,
+    onTimelineFooterGrowStable: followGrowth,
     onIsAtEndChangeStable,
     anchorNewTurn,
     attachTimelineViewport,

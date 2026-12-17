@@ -165,6 +165,8 @@ import {
   codexFeedbackMessage,
   isCompleteTurnItemRow,
   resolveThreadSyncPhase,
+  openingHistory,
+  selectOpeningPromptOrdinal,
   shouldShowLoadEarlierControl,
   type CodexFeedbackSubmission,
   resolveLatestForkTarget,
@@ -803,6 +805,10 @@ export default function ChatView(props: ChatViewProps) {
       { signal },
     );
   };
+  const openingPromptOrdinal = useQuietThreadVisibleTurnItemsValue(
+    routeThreadDetailRef,
+    selectOpeningPromptOrdinal,
+  );
   const hasDeferredTurnWork = useQuietThreadVisibleTurnItemsValue(
     routeThreadDetailRef,
     selectHasDeferredTurnWork,
@@ -818,6 +824,11 @@ export default function ChatView(props: ChatViewProps) {
       return undefined;
     }
     return {
+      opening: openingHistory(
+        serverThreadHistory,
+        openingPromptOrdinal,
+        serverThread?.latestUserMessageAt != null,
+      ),
       hasMoreHistory: serverThreadHistory.hasMoreHistory,
       loading: serverThreadHistory.loading,
       error: serverThreadHistory.error,

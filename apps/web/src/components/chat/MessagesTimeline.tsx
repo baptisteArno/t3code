@@ -15,6 +15,7 @@ import {
   type ThreadHistoryAutoLoadGap,
   type ThreadHistoryAutoLoadState,
   type ThreadHistoryAutoLoadViewport,
+  type OpeningHistory,
   type ThreadHistoryGapSeam,
 } from "@t3tools/client-runtime/state/threads";
 import { threadEnvironment } from "../../state/threads";
@@ -271,6 +272,7 @@ const TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH = {
 const CITED_HISTORY_LOADING: CitedHistory = { _tag: "loading" };
 
 export interface MessagesTimelineHistoryControls {
+  readonly opening?: OpeningHistory | undefined;
   readonly hasMoreHistory: boolean;
   readonly loading: boolean;
   readonly error: string | null;
@@ -569,14 +571,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
   let paintedExpandedWorkGroupIds = expandedWorkGroupIds;
   let paintedExpandedAttemptIds = expandedAttemptIds;
   const identityChanged = listState.identity !== listIdentityKey;
-  const { rememberedPosition, workGroupViewState } = identityChanged
+  const { rememberedPosition: savedPosition, workGroupViewState } = identityChanged
     ? timelineListStateFor(listIdentityKey)
     : listState;
   if (identityChanged) {
     setPlayingAudioRows(new Map());
     setListState({
       identity: listIdentityKey,
-      rememberedPosition,
+      rememberedPosition: savedPosition,
       workGroupViewState,
       findOpenAtOpening: findOpen,
     });
@@ -585,9 +587,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
     // A viewer pinned in another thread must not keep live follow off here,
     // nor when that thread comes back.
     setFullscreenAppRowId(null);
-    paintedRunFolds = rememberedPosition?.disclosures?.runs ?? INITIAL_RUN_FOLDS;
-    paintedExpandedWorkGroupIds = rememberedPosition?.disclosures?.workGroups ?? new Set();
-    paintedExpandedAttemptIds = rememberedPosition?.disclosures?.attempts ?? new Set();
+    paintedRunFolds = savedPosition?.disclosures?.runs ?? INITIAL_RUN_FOLDS;
+    paintedExpandedWorkGroupIds = savedPosition?.disclosures?.workGroups ?? new Set();
+    paintedExpandedAttemptIds = savedPosition?.disclosures?.attempts ?? new Set();
     setRunFolds(paintedRunFolds);
     setExpandedWorkGroupIds(paintedExpandedWorkGroupIds);
     setExpandedAttemptIds(paintedExpandedAttemptIds);
@@ -788,12 +790,40 @@ const ConversationTimeline = memo(function ConversationTimeline({
     runSpans,
   });
   const rows = useStableRows(rawRows, listIdentityKey);
-  // A long turn can page its user message out; that thread opens at the end like any other.
-  const anchorLastUserMessage =
+  const lastPromptRow = rows[lastUserMessageRowIndex(rows)];
+  const lastPromptId = lastPromptRow?.kind === "message" ? lastPromptRow.message.id : undefined;
+  // A prompt sent since the reader left matters more than where they were.
+  const rememberedPosition =
+    openAtLastUserMessage &&
+    savedPosition?.atEnd === false &&
+    savedPosition.promptId !== undefined &&
+    lastPromptId !== undefined &&
+    savedPosition.promptId !== lastPromptId
+      ? undefined
+      : savedPosition;
+  const openingAtPrompt =
     openAtLastUserMessage &&
     rememberedPosition?.atEnd !== false &&
-    lastUserMessageRowIndex(rows) >= 0;
-  const opensAwayFromEnd = rememberedPosition?.atEnd === false || anchorLastUserMessage;
+    anchorMessageId === null &&
+    citationRequest === null &&
+    !findOpen;
+  const anchorLastUserMessage = openingAtPrompt && lastPromptId !== undefined;
+  const missing =
+    restoringThreadPosition && openingAtPrompt && !syncing ? historyControls?.opening : undefined;
+  const loadCursor =
+    !historyControls?.loading && missing ? `${listIdentityKey}:${missing.cursor}` : undefined;
+  const loadOpening = useEffectEvent(() => {
+    if (missing?.gapSeamItemId) void historyControls?.onLoadGap?.(missing.gapSeamItemId);
+    else historyControls?.onLoadEarlier();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- load the missing prompt or reply from the current server window
+  useEffect(() => {
+    if (loadCursor !== undefined) loadOpening();
+  }, [loadCursor]);
+  const provisional = openingAtPrompt && (syncing || !!missing);
+  const waitingAtTop = !!missing && !anchorLastUserMessage;
+  const opensAwayFromEnd =
+    rememberedPosition?.atEnd === false || anchorLastUserMessage || waitingAtTop;
   // A shrinking bottom inset is a layout settle: it can reveal an earlier row whose measured
   // height the animated follow only chases, so the end follows instantly until new rows land.
   const [insetShrink, setInsetShrink] = useState({
@@ -914,6 +944,28 @@ const ConversationTimeline = memo(function ConversationTimeline({
   ) {
     setHeldOpeningTarget(null);
   }
+  // A thread can open on saved rows that already count as live, before the prompt sent since then
+  // arrives. Until the reader navigates, that prompt takes over the opening.
+  const [untouchedOpening, setUntouchedOpening] = useState<{
+    readonly identity: string;
+    readonly promptId: MessageId | undefined;
+  } | null>(null);
+  if (untouchedOpening) {
+    if (
+      !openAtLastUserMessage ||
+      untouchedOpening.identity !== listIdentityKey ||
+      anchorMessageId !== null ||
+      citationRequest !== null ||
+      findOpen
+    ) {
+      setUntouchedOpening(null);
+    } else if (lastPromptId !== undefined && untouchedOpening.promptId !== lastPromptId) {
+      setUntouchedOpening(null);
+      setHeldOpeningTarget(null);
+      setListState((current) => ({ ...current, rememberedPosition: undefined }));
+      setPositionedThreadKey(null);
+    }
+  }
   // Z: syncs LegendList's scroll position with which thread it shows. The list
   // is not keyed per thread and reports no "new data" event, and the restore
   // must land before paint, after LegendList's own layout effects applied the
@@ -928,21 +980,30 @@ const ConversationTimeline = memo(function ConversationTimeline({
       list,
       viewport,
       listIdentityKey,
-      listOpenedOn,
+      // A wait at the history control may have replaced the initial end scroll.
+      listOpenedOn: openingAtPrompt && !anchorLastUserMessage ? null : listOpenedOn,
       rememberedPosition,
       anchorLastUserMessage,
-      citationPending: citationRequest !== null,
+      provisional,
+      waitingAtTop,
+      citationPending: citationRequest !== null || anchorMessageId !== null,
       releaseForFind: findOpenAtOpening,
       onLeftEnd: reportLeftEnd,
       onAnchored: (target) => setHeldOpeningTarget({ identity: listIdentityKey, target }),
       onAligned: () => setAlignedThreadKey(listIdentityKey),
+      onOpened: () => setUntouchedOpening({ identity: listIdentityKey, promptId: lastPromptId }),
       onPositioned: setPositionedThreadKey,
     });
   }, [
     anchorLastUserMessage,
+    anchorMessageId,
+    openingAtPrompt,
+    provisional,
+    waitingAtTop,
     attachedViewport,
     citationRequest,
     findOpenAtOpening,
+    lastPromptId,
     listIdentityKey,
     listOpenedOn,
     listRef,
@@ -963,6 +1024,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
       onDone: () => setHeldOpeningTarget(null),
     });
   }, [attachedViewport, heldOpeningTarget, listIdentityKey, listRef]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hears the viewport's navigation, which ends the opening
+  useLayoutEffect(() => {
+    if (!untouchedOpening || !attachedViewport) return;
+    return attachedViewport.subscribe((navigation) => {
+      // Following the end is not the reader leaving; layout growth does it too.
+      if (navigation.source !== "command" || navigation.releasesFollow) setUntouchedOpening(null);
+    });
+  }, [attachedViewport, untouchedOpening]);
 
   const [timelineViewportElement, setTimelineViewportElement] = useState<HTMLDivElement | null>(
     null,
@@ -1154,6 +1223,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           offsetWithinRow: element.getBoundingClientRect().top - row.getBoundingClientRect().top,
           scrollOffset: element.scrollTop,
           atEnd: isAtEnd,
+          promptId: lastPromptId,
           disclosures: {
             runs: paintedRunFolds,
             workGroups: paintedExpandedWorkGroupIds,

@@ -1,15 +1,17 @@
-import type {
-  OrchestrationV2ConversationMessage,
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2Subagent,
-  OrchestrationV2ThreadHistoryPage,
-  OrchestrationV2ThreadProjection,
-  OrchestrationV2TurnItem,
+import {
+  isCompactionCommandMessage,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadHistoryPage,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import { isOrchestrationV2TurnItemVisible } from "@t3tools/shared/orchestrationV2Timeline";
 import * as DateTime from "effect/DateTime";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
+import type { ThreadStructureVisibleTurnItem } from "./models.ts";
 
 export type ThreadHistoryRow = OrchestrationV2ProjectedTurnItem & {
   /** The disclosure still owns its loaded rows after the last page clears the cursor. */
@@ -796,6 +798,41 @@ export function historyGapSeamsByRow<Row extends { readonly id: string }>(
     else byRow.set(key, [seam.seamItemId]);
   }
   return byRow;
+}
+
+export interface OpeningHistory {
+  readonly cursor: string;
+  readonly gapSeamItemId?: string;
+}
+
+/** Undefined until rows arrive, null when the loaded rows omit the prompt. */
+export function selectOpeningPromptOrdinal(
+  items: ReadonlyArray<ThreadStructureVisibleTurnItem>,
+): number | null | undefined {
+  if (items.length === 0) return;
+  const prompt = items.findLast(
+    ({ item }) =>
+      item.type === "user_message" &&
+      startsTurn(item) &&
+      !isCompactionCommandMessage({ role: "user", ...item }),
+  );
+  return prompt?.item.ordinal ?? null;
+}
+
+/** A bounded snapshot may omit the prompt, or keep it and omit the start of its reply. */
+export function openingHistory(
+  history: ThreadHistoryMeta,
+  promptOrdinal: number | null | undefined,
+  hasUserMessage: boolean,
+): OpeningHistory | undefined {
+  if (history.error !== null || !hasUserMessage || promptOrdinal === undefined) return;
+  const gap = history.gaps?.at(-1);
+  if (gap && (promptOrdinal === null || gap.afterOrdinal >= promptOrdinal)) {
+    return { cursor: gap.cursor, gapSeamItemId: gap.seamItemId };
+  }
+  if (promptOrdinal === null && history.hasMoreHistory && history.historyCursor !== null) {
+    return { cursor: history.historyCursor };
+  }
 }
 
 export function shouldShowLoadEarlierControl(history: ThreadHistoryMeta): boolean {
