@@ -120,6 +120,7 @@ export function idleCompactionWindow(
   if (message === undefined || message.text.trim().toLowerCase() === "/compact") return null;
   // Delegated children report later as their own message, so they never count as native work.
   const pendingNativeBackgroundWork = derivePendingBackgroundWork({
+    externalWaits: thread.externalWaits,
     latestRun,
     runs,
     providerThreads,

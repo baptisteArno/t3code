@@ -105,6 +105,29 @@ const commandTool = {
     SecureRandom.SecureRandom,
   ],
 };
+
+const ExternalWaitTool = Tool.make("t3_thread_external_wait", {
+  ...commandTool,
+  description:
+    "Track work owned by an outside service. Finish with a queued result or cancel without a message.",
+  parameters: Schema.Struct({
+    threadId: ThreadId,
+    id: TrimmedNonEmptyString,
+    operation: Schema.Union([
+      Schema.Struct({
+        type: Schema.Literal("start"),
+        description: TrimmedNonEmptyString,
+        until: IsoDateTime,
+      }),
+      Schema.Struct({ type: Schema.Literal("finish"), message: TrimmedNonEmptyString }),
+      Schema.Struct({ type: Schema.Literal("cancel") }),
+    ]),
+  }),
+})
+  .annotate(Tool.Title, "Track external work")
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromThreads);
+
 // Its own tool, so a machine with Labs → Thread groups off advertises nothing about groups.
 const ThreadGroupTool = Tool.make("t3_thread_group", {
   ...commandTool,
@@ -368,6 +391,7 @@ const ThreadCaptainClaimTool = Tool.make("t3_thread_captain_claim", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly);
 
 export const ThreadToolkit = Toolkit.make(
+  ExternalWaitTool,
   ScheduledTaskRunTool,
   ThreadSearchTool,
   ThreadConfigureTool,

@@ -11,6 +11,7 @@ import * as AgentPullRequestEnds from "./orchestration-v2/AgentPullRequestEnds.t
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as CaptainReplyReactor from "./orchestration-v2/CaptainReplyReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
+import { startExternalWaitExpiry } from "./orchestration-v2/ExternalWaitExpiry.ts";
 import * as SnoozeTargetReactor from "./orchestration-v2/SnoozeTargetReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
@@ -1106,6 +1107,7 @@ const layerMakeRoutes = Layer.mergeAll(
   ),
   // Shares the WebSocket's ProviderMaintenanceRunner, so its updates queue behind manual ones.
   ProviderAutoUpdate.layer,
+  Layer.effectDiscard(startExternalWaitExpiry()).pipe(Layer.provide(ProjectionStoreV2.layer)),
   // Wakes threads snoozed until another thread settles, here or in a linked environment.
   Layer.effectDiscard(
     SnoozeTargetReactor.SnoozeTargetReactor.pipe(Effect.flatMap((reactor) => reactor.start())),
