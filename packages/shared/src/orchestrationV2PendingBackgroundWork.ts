@@ -1,4 +1,5 @@
 import type {
+  OrchestrationV2AppThread,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ProviderThread,
   OrchestrationV2Run,
@@ -295,6 +296,7 @@ export function derivePendingBackgroundWork(input: {
   readonly hasActiveRun?: boolean;
   /** Excludes rolled-back runs; optional only when the caller already filtered them, as SQL shell reads do. */
   readonly runs?: ReadonlyArray<PendingBackgroundWorkRun>;
+  readonly externalWaits?: OrchestrationV2AppThread["externalWaits"];
   readonly pullRequests?: ReadonlyArray<PendingBackgroundWorkPullRequest> | undefined;
 }): ReadonlyArray<PendingBackgroundWorkTask> {
   const hasActiveRun =
@@ -306,9 +308,18 @@ export function derivePendingBackgroundWork(input: {
   if (hasActiveRun) {
     return [];
   }
-  // A rewind leaves the thread's pull request watches in place.
+  // These belong to the thread, so a rewind or a follow-up does not disown them.
+  const threadTasks = pullRequestWatchTasks(input.pullRequests);
+  for (const wait of input.externalWaits ?? []) {
+    threadTasks.push({
+      taskId: `external:${wait.id}`,
+      description: wait.description,
+      kind: "background_task",
+      awaited: true,
+    });
+  }
   if (input.latestRun == null || input.latestRun.status === "rolled_back") {
-    return pullRequestWatchTasks(input.pullRequests);
+    return threadTasks;
   }
   if (!isLatestRunSettledForBackgroundWait(input.latestRun)) {
     return [];
@@ -352,7 +363,7 @@ export function derivePendingBackgroundWork(input: {
     }
   }
 
-  for (const task of pullRequestWatchTasks(input.pullRequests)) byTaskId.set(task.taskId, task);
+  for (const task of threadTasks) byTaskId.set(task.taskId, task);
 
   // Follow-up tasks can share a child thread; the pending list counts agents, not messages.
   const childKeys = new Set<string>();

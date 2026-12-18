@@ -622,9 +622,18 @@ export const AgentInstructionsUpdate = Schema.Struct({
 
 export type AgentInstructionsUpdate = typeof AgentInstructionsUpdate.Type;
 
+export const EXTERNAL_WAIT_MAX_MS = 24 * 60 * 60 * 1000;
+
+const ExternalWait = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  description: TrimmedNonEmptyString,
+  until: IsoDateTime,
+});
+
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
+  externalWaits: Schema.optional(Schema.Array(ExternalWait)),
   projectId: ProjectId,
   title: TrimmedNonEmptyString,
   providerInstanceId: ProviderInstanceId,
@@ -3809,6 +3818,9 @@ export const OrchestrationV2Command = Schema.Union([
     title: Schema.optional(TrimmedNonEmptyString),
     agentInstructions: Schema.optional(AgentInstructionsUpdate),
     regenerateTitle: Schema.optional(Schema.Boolean),
+    externalWait: Schema.optional(ExternalWait),
+    finishExternalWait: Schema.optional(TrimmedNonEmptyString),
+    expireExternalWaits: Schema.optional(Schema.Boolean),
     branch: Schema.optional(Schema.NullOr(GitRefName)),
     worktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
     expectedWorktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),

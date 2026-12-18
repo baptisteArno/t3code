@@ -257,6 +257,10 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Stop", "Stopping", "Requested a stop for", "a workflow"],
     "workflow-stop",
   ),
+  t3_thread_external_wait: tool(
+    ["Update", "Updating", "Updated", "external waits"],
+    "background-wait",
+  ),
   t3_background_wait: tool(
     ["Update", "Updating", "Updated", "background waits"],
     "background-wait",

@@ -540,6 +540,7 @@ export function deriveThreadStructureRuntime(
       turnItems: projection.turnItems,
       activeProviderThreadId: projection.thread.activeProviderThreadId,
       runs: projection.runs,
+      externalWaits: projection.thread.externalWaits,
       pullRequests: projection.thread.pullRequests,
     }),
   );
@@ -948,6 +949,7 @@ export function deriveThreadPendingBackgroundTasks(
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     hasActiveRun: false,
     runs: projection.runs,
+    externalWaits: projection.thread.externalWaits,
     pullRequests: projection.thread.pullRequests,
   });
 }

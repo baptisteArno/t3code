@@ -1,6 +1,7 @@
 import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
 import {
   AGENT_THREAD_TAG,
+  EXTERNAL_WAIT_MAX_MS,
   isAgentThread,
   isIntermediateCheckpointBaseline,
   isOrchestrationV2WorkActive,
@@ -910,6 +911,10 @@ export interface ProjectionStoreV2Shape {
     threadId: ThreadId,
     providerThreadId: ProviderThreadId,
   ) => Effect.Effect<boolean, ProjectionStoreV2Error>;
+  readonly listExternalWaitThreadIds: Effect.Effect<
+    ReadonlyArray<ThreadId>,
+    ProjectionStoreV2Error
+  >;
   /** Threads snoozed until another thread settles. Scans thread rows; only startup uses it. */
   readonly listSnoozedUntilThreads: Effect.Effect<
     ReadonlyArray<{
@@ -2382,6 +2387,7 @@ export function threadShellFromProjection(
     turnItems: projection.turnItems,
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     runs,
+    externalWaits: projection.thread.externalWaits,
     pullRequests: projection.thread.pullRequests,
   });
   const runningSubagentCount = deriveRunningSubagentCount({
@@ -12457,6 +12463,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     turnItems: pendingTurnItemsByThreadId.get(thread.id) ?? [],
                     activeProviderThreadId: thread.activeProviderThreadId,
                     hasActiveRun: false,
+                    externalWaits: thread.externalWaits,
                     pullRequests: thread.pullRequests,
                   }),
                 } satisfies ProjectionSettlementCandidate;
@@ -12710,6 +12717,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             turnItems: pendingTurnItems,
             activeProviderThreadId: thread.activeProviderThreadId,
             hasActiveRun: row.active_run_id !== null,
+            externalWaits: thread.externalWaits,
             pullRequests: thread.pullRequests,
           }),
         ];
@@ -12961,7 +12969,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         THEN json_array_length(provider_thread.payload_json, '$.pendingBackgroundTasks') > 0
         ELSE 0 END
     `;
-    const mayBeLiveSql = sql`
+    const mayBeLiveSql = Effect.map(
+      DateTime.now,
+      (now) => sql`
       t.thread_id IN (${liveRunThreadIds})
       -- Matches migration 079's partial index: an open delegated completion delivery can hold a
       -- completed parent in running until its wake run starts.
@@ -12992,6 +13002,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         FROM orchestration_v2_projection_provider_threads provider_thread
         WHERE ${providerThreadHasPendingTasksSql}
       )
+      -- Registering a wait bumps updated_at. The index rules out older threads without
+      -- reading their payload, and the shell confirms the precise status of recent hits.
+      OR CASE WHEN t.updated_at >= ${DateTime.formatIso(DateTime.subtract(now, { milliseconds: EXTERNAL_WAIT_MAX_MS }))}
+        THEN instr(t.payload_json, '"externalWaits"') > 0 ELSE 0 END
       -- Only a thread with a pull request link reads its payload. CASE, not AND: SQLite
       -- 3.50 evaluates both AND operands here.
       OR CASE WHEN ${indexedField("$.pullRequests[0]", "json_type")} IS NOT NULL
@@ -13000,7 +13014,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           WHERE json_type(link.value, '$.watch') IS NOT NULL
         )
         ELSE 0 END
-    `;
+    `,
+    );
 
     // Match the active shell index, whose lineage omits workflowStep.
     const activeListedShellSql = sql`
@@ -13030,7 +13045,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 FROM orchestration_v2_projection_threads t
                 WHERE ${activeListedShellSql}
                   AND (
-                    ${mayBeLiveSql}
+                    ${yield* mayBeLiveSql}
                     OR EXISTS (
                       SELECT 1 FROM orchestration_v2_projection_runs r
                       WHERE r.thread_id = t.thread_id
@@ -13049,7 +13064,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 WHERE t.deleted_at IS NULL
                   AND t.archived_at IS NULL
                   AND ${indexedField("$.lineage.relationshipToParent")} = 'subagent'
-                  AND (${mayBeLiveSql})
+                  AND (${yield* mayBeLiveSql})
                 UNION ALL
                 -- A side chat reaches its parent only through a wait that needs the user.
                 SELECT t.thread_id, 1 AS is_child
@@ -13279,7 +13294,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           -- A superset of isLiveSubagentShell: the sources of its run status, pending request,
           -- and pending background work. Each source is one list for the whole read, found
           -- through its partial index, so finished threads cost no lookups.
-          (${mayBeLiveSql}) AS may_be_live,
+          (${yield* mayBeLiveSql}) AS may_be_live,
           -- One list for the whole read, found through the child_thread_id index. A lookup per
           -- thread would parse the payload of every subagent row.
           t.thread_id IN (
@@ -13369,7 +13384,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           AND t.archived_at IS NULL
           ${projectId === undefined ? sql`` : sql`AND t.project_id = ${projectId}`}
           ${threadId === undefined ? sql`` : sql`AND t.thread_id = ${threadId}`}
-          ${liveCandidatesOnly ? sql`AND (${mayBeLiveSql})` : sql``}
+          ${liveCandidatesOnly ? sql`AND (${yield* mayBeLiveSql})` : sql``}
       `;
       return rows.map((row): ActiveThreadListEntry => ({
         id: ThreadId.make(row.thread_id),
@@ -13440,6 +13455,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       `;
       return rows[0] === undefined ? null : ThreadId.make(rows[0].thread_id);
     }, Effect.mapError(shellSnapshotReadError));
+
+    const listExternalWaitThreadIds = sql<{ readonly thread_id: string }>`
+      SELECT thread_id FROM orchestration_v2_projection_threads
+      WHERE deleted_at IS NULL AND archived_at IS NULL
+        AND CASE WHEN json_valid(payload_json) THEN json_array_length(payload_json, '$.externalWaits') > 0 END
+    `.pipe(
+      Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+      Effect.mapError(shellSnapshotReadError),
+      Effect.withSpan("ProjectionStore.listExternalWaitThreadIds"),
+    );
 
     const listSnoozedUntilThreads = Effect.gen(function* () {
       const rows = yield* sql<{
@@ -13576,6 +13601,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getThreadShell: readOnReader(getThreadShell),
       hasProviderThread: readOnReader(hasProviderThread),
       findGuestShareThreadId: readOnReader(findGuestShareThreadId),
+      listExternalWaitThreadIds: listExternalWaitThreadIds.pipe(NodeSqliteClient.readOnly),
       listSnoozedUntilThreads: listSnoozedUntilThreads.pipe(NodeSqliteClient.readOnly),
       getThread: readOnReader(getThread),
       findThread: readOnReader(findThread),

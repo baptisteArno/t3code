@@ -74,6 +74,7 @@ export function idleCompactionWindow(
     // Background work reports into the next turn; compaction would swallow it. A delegated
     // child's result arrives later as its own message, so it does not count.
     derivePendingBackgroundWork({
+      externalWaits: thread.externalWaits,
       latestRun,
       runs,
       providerThreads,

@@ -1418,6 +1418,56 @@ const threadShowCommand = Command.make("show", {
 const ThreadConfiguration = Schema.Struct({ threadId: ThreadId, modelSelection: ModelSelection });
 const ThreadConfigured = Schema.Struct({ sequence: NonNegativeInt });
 
+const threadExternalWaitCommand = Command.make("external-wait", {
+  ...projectLocationFlags,
+  thread: threadArgument,
+  id: Argument.String("id").pipe(Argument.withDescription("Unique work id in this thread.")),
+  description: Flag.String("description").pipe(Flag.optional),
+  until: Flag.String("until").pipe(
+    Flag.withDescription("ISO deadline within 24 hours."),
+    Flag.optional,
+  ),
+  result: Flag.String("result").pipe(
+    Flag.withDescription("Queue this result, or - for stdin."),
+    Flag.optional,
+  ),
+  cancel: Flag.Boolean("cancel").pipe(Flag.withDefault(false)),
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription(
+    "Keep a thread waiting for an outside service. Use --until with --description to start, --result to finish, or --cancel to drop the wait.",
+  ),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const threadId = yield* decodeThreadId(flags.thread);
+      const until = Option.getOrUndefined(flags.until);
+      const description = Option.getOrUndefined(flags.description);
+      const result = Option.getOrUndefined(flags.result);
+      if (
+        (until === undefined) !== (description === undefined) ||
+        Number(until !== undefined) + Number(result !== undefined) + Number(flags.cancel) !== 1
+      ) {
+        return yield* new ThreadUsageError({
+          detail: "Pass --until and --description, --result, or --cancel.",
+        });
+      }
+      const operation = flags.cancel
+        ? { type: "cancel" }
+        : result !== undefined
+          ? { type: "finish", message: yield* readMessageArgument(result) }
+          : { type: "start", description, until };
+      const response = yield* withThreadTools(flags, (tools) =>
+        tools.call(
+          "t3_thread_external_wait",
+          { threadId, id: flags.id, operation },
+          ThreadConfigured,
+        ),
+      );
+      if (flags.json) yield* printJson(response);
+    }).pipe(reportThreadErrors),
+  ),
+);
+
 const threadConfigureCommand = Command.make("configure", {
   ...projectLocationFlags,
   thread: threadArgument,
@@ -1475,5 +1525,6 @@ export const threadCommand = Command.make("thread").pipe(
     threadSendCommand,
     threadShowCommand,
     threadConfigureCommand,
+    threadExternalWaitCommand,
   ]),
 );
