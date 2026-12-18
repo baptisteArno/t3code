@@ -46,6 +46,7 @@ import * as Quiescence from "@t3tools/shared/Quiescence";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
+import { startExternalWaitExpiry } from "./ExternalWaitExpiry.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
@@ -3723,6 +3724,116 @@ it.effect(
         (candidate) => candidate.id === runId,
       );
       assert.equal(run?.status, "running");
+    }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect(
+  "external waits survive turn end and restart, then queue their result behind a follow-up",
+  () =>
+    Effect.gen(function* () {
+      const engine = yield* Orchestrator.OrchestratorV2;
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const threadId = ThreadId.make("thread:external");
+      const now = yield* DateTime.now;
+      yield* engine.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create-external"),
+        threadId,
+        projectId: ProjectId.make("project:external"),
+        title: "Landing",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const send = (text: string) =>
+        engine.dispatch({
+          type: "message.dispatch",
+          threadId,
+          commandId: CommandId.make(text),
+          messageId: MessageId.make(text),
+          text,
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+      yield* send("go");
+      for (const [id, minutes] of [
+        ["land", 30],
+        ["lost", 1],
+      ] as const) {
+        yield* engine.dispatch({
+          type: "thread.metadata.update",
+          commandId: CommandId.make(id),
+          threadId,
+          externalWait: {
+            id,
+            description: id,
+            until: DateTime.formatIso(DateTime.add(now, { minutes })),
+          },
+        });
+      }
+      const first = (yield* store.getThreadProjection(threadId)).runs[0]!;
+      yield* store.apply({
+        id: EventId.make("event:finished"),
+        type: "run.updated",
+        threadId,
+        runId: first.id,
+        occurredAt: now,
+        payload: { ...first, status: "completed", completedAt: now },
+      });
+      const shell = yield* store.getThreadShell(threadId);
+      assert.deepEqual(
+        shell?.pendingBackgroundTasks?.map((task) => [task.taskId, task.awaited]),
+        [
+          ["external:land", true],
+          ["external:lost", true],
+        ],
+      );
+      assert.deepEqual(
+        (yield* store.listActiveThreads(undefined, true)).map((row) => row.id),
+        [threadId],
+      );
+      yield* TestClock.adjust("2 minutes");
+      const expired = yield* engine.streamDomainEvents.pipe(
+        Stream.filter(
+          (event) =>
+            event.type === "thread.metadata-updated" &&
+            event.threadId === threadId &&
+            event.payload.externalWaits?.length === 1,
+        ),
+        Stream.runHead,
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* startExternalWaitExpiry();
+      yield* Fiber.join(expired);
+      assert.deepEqual(
+        (yield* store.getThread(threadId)).externalWaits?.map((wait) => wait.id),
+        ["land"],
+      );
+      yield* send("follow-up");
+      yield* engine.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("finish"),
+        threadId,
+        finishExternalWait: "land",
+        externalWaitResult: { messageId: MessageId.make("result"), text: "Landed" },
+      });
+      const after = yield* store.getThreadProjection(threadId);
+      assert.isUndefined(after.thread.externalWaits);
+      assert.isNull(after.thread.settledOverride);
+      assert.deepEqual(
+        after.runs.map((run) => [run.userMessageId, run.status]),
+        [
+          ["go", "completed"],
+          ["follow-up", "starting"],
+          ["result", "queued"],
+        ],
+      );
     }).pipe(Effect.provide(layerTest)),
 );
 

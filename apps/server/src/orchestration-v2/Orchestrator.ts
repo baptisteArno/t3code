@@ -77,6 +77,7 @@ import {
   orchestrationV2RunWorkStartedAt,
   RUN_STOPPED_BY_USER_REASON,
   WORKSPACE_MISSING_ERROR_CODE,
+  EXTERNAL_WAIT_MAX_MS,
 } from "@t3tools/contracts/orchestrationV2";
 import { orchestratorMcpQuestionBlocksSend } from "@t3tools/contracts/orchestratorMcp";
 import { ProviderInstanceId, type ProviderDriverKind } from "@t3tools/contracts/providerInstance";
@@ -1025,9 +1026,9 @@ function askedForLinkedMachine(
 function metadataUpdateContinuation(
   command: Extract<OrchestrationV2Command, { readonly type: "thread.metadata.update" }>,
 ): Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }> | undefined {
-  const continuation = command.continuation;
+  const continuation = command.continuation ?? command.externalWaitResult;
   if (continuation === undefined) return;
-  return {
+  const message = {
     type: "message.dispatch",
     commandId: command.commandId,
     threadId: command.threadId,
@@ -1035,6 +1036,13 @@ function metadataUpdateContinuation(
     attachments: [],
     dispatchMode: { type: "queue_after_active" },
     createdBy: "agent",
+  } as const;
+  if ("text" in continuation) {
+    if (command.finishExternalWait === undefined) return;
+    return { ...message, text: continuation.text, creationSource: "mcp" };
+  }
+  return {
+    ...message,
     text: "Handoff succeeded. You're in the new worktree. If work remains, continue here. Otherwise, confirm the move and stop.",
     creationSource: "server",
     senderThreadId: command.threadId,
@@ -6124,6 +6132,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
     }
+    if (command.type === "thread.metadata.update" && command.externalWait !== undefined) {
+      const remaining = Date.parse(command.externalWait.until) - DateTime.toEpochMillis(now);
+      if (
+        thread.archivedAt !== null ||
+        thread.settledOverride === "settled" ||
+        !(remaining > 0 && remaining <= EXTERNAL_WAIT_MAX_MS)
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "An external wait needs an open thread and a deadline within the next day.",
+        });
+      }
+    }
     if (command.type === "thread.metadata.update" && command.limitRecovery != null) {
       const projection = yield* loadProjectionForCommand(
         command,
@@ -6303,6 +6325,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...thread,
             archivedAt: now,
+            externalWaits: undefined,
             titleRegeneration: null,
             guestShare: null,
             pullRequests: thread.pullRequests?.map((link) => withPullRequestWatch(link, undefined)),
@@ -6317,6 +6340,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return {
             ...thread,
             settledOverride: "settled",
+            externalWaits: undefined,
             settledAt: alreadySettled ? thread.settledAt : (command.settledAt ?? now),
             // Settled threads refuse recovery, so an armed resume would stay hidden until un-settled.
             limitRecovery: thread.limitRecovery
@@ -6502,6 +6526,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(workspaceChanged ? { branch: null, branchPullRequest: null, updatedAt: now } : {}),
           };
         case "thread.metadata.update": {
+          const waitId = command.externalWait?.id ?? command.finishExternalWait;
+          const waits = thread.externalWaits ?? [];
+          const remaining = waits.filter(
+            (wait) =>
+              wait.id !== waitId &&
+              (!command.expireExternalWaits ||
+                Date.parse(wait.until) > DateTime.toEpochMillis(now)),
+          );
+          if (command.externalWait !== undefined) remaining.push(command.externalWait);
           const previousRecovery =
             thread.limitRecovery?.runId === command.limitRecovery?.runId &&
             thread.limitRecovery?.resetAt === command.limitRecovery?.resetAt
@@ -6521,6 +6554,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   };
           return {
             ...thread,
+            ...(waitId === undefined && !command.expireExternalWaits
+              ? {}
+              : { externalWaits: remaining.length ? remaining : undefined }),
             ...(command.agentInstructions === undefined
               ? {}
               : { agentInstructions: command.agentInstructions.text.trim() }),
@@ -19315,6 +19351,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             (command.settledAt === undefined ||
               thread.snoozedUntil == null ||
               DateTime.isLessThanOrEqualTo(thread.snoozedUntil, yield* DateTime.now))) ||
+          (thread.externalWaits?.length ?? 0) > 0 ||
           DateTime.toEpochMillis(thread.updatedAt) > DateTime.toEpochMillis(command.snapshotAt)
         ) {
           return yield* new OrchestratorDispatchError({

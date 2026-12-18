@@ -16,6 +16,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Stdio from "effect/Stdio";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 import * as Command from "effect/cli/Command";
@@ -314,6 +316,65 @@ it.effect("list shows that a thread is waiting for an answer, not only that it i
       (yield* TestConsole.logLines).find((entry) => String(entry).startsWith("asking")),
     );
     assert.match(line, /input|answer|question/i);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        NetService.layer,
+        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_PORT: "3773" } })),
+      ),
+    ),
+  ),
+);
+
+it.effect("external work queues its result without trying to answer a pending question", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-thread-external-" });
+    yield* persistServerRuntimeState({
+      path: path.join(baseDir, "userdata", "server-runtime.json"),
+      state: yield* makePersistedServerRuntimeState({
+        config: { host: "127.0.0.1", devUrl: undefined },
+        port: 3_773,
+      }),
+    });
+    const calls: Array<{ readonly tool: string; readonly args: unknown }> = [];
+    const externalWait = (...args: Array<string>) =>
+      Command.runWith(threadCommand, { version: "0.0.0" })([
+        "external-wait",
+        threadId,
+        "land-1",
+        ...args,
+        "--base-dir",
+        baseDir,
+      ]).pipe(
+        provideToolSession((tool, args) => {
+          calls.push({ tool, args });
+          return Effect.succeed({ structuredContent: { sequence: 7 } });
+        }),
+      );
+    const until = "2030-01-01T00:00:00.000Z";
+    yield* externalWait("--description", "Landing", "--until", until);
+    yield* externalWait("--result", "-").pipe(
+      Effect.provide(
+        Stdio.layerTest({ stdin: Stream.succeed(new TextEncoder().encode("Landed")) }),
+      ),
+    );
+    yield* externalWait("--cancel");
+    assert.deepStrictEqual(
+      calls,
+      [
+        { type: "start", description: "Landing", until },
+        { type: "finish", message: "Landed" },
+        { type: "cancel" },
+      ].map((operation) => ({
+        tool: "t3_thread_external_wait",
+        args: { threadId, id: "land-1", operation },
+      })),
+    );
   }).pipe(
     Effect.scoped,
     Effect.provide(

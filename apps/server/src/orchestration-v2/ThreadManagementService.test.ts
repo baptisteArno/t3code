@@ -180,6 +180,25 @@ it("stamps authoritative provenance on commands that create threads or messages"
   expect(stamped).not.toHaveProperty("delegatedFrom");
   expect(stamped).not.toHaveProperty("initialMessage");
   expect(stamped).not.toHaveProperty("workflowRun");
+
+  const metadata = {
+    type: "thread.metadata.update",
+    commandId: command.commandId,
+    threadId: command.threadId,
+    title: "Updated",
+  } as const;
+  expect(
+    ThreadManagementService.withCreationProvenance(
+      {
+        ...metadata,
+        externalWait: { id: "job", description: "Job", until: "2026-01-01T00:00:00.000Z" },
+        finishExternalWait: "job",
+        externalWaitResult: { messageId: MessageId.make("result"), text: "Done" },
+        expireExternalWaits: true,
+      },
+      { createdBy: "user", creationSource: "web" },
+    ),
+  ).toEqual(metadata);
 });
 
 it.effect(

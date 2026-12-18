@@ -151,6 +151,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         settledOverride: null,
         settledAt: null,
         unsettledAt: null,
+        externalWaits: undefined,
         snoozedUntil: null,
         snoozedAt: null,
         snoozedUntilThreadId: null,

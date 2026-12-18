@@ -160,6 +160,17 @@ export function withCreationProvenance(
       } = command;
       return { ...rest, ...provenance };
     }
+    case "thread.metadata.update": {
+      // Only a local service can finish a wait and queue a message as the agent.
+      const {
+        externalWait: _externalWait,
+        finishExternalWait: _finishExternalWait,
+        externalWaitResult: _externalWaitResult,
+        expireExternalWaits: _expireExternalWaits,
+        ...rest
+      } = command;
+      return rest;
+    }
     case "message.dispatch":
     case "runtime-request.respond":
     case "thread.fork":
@@ -935,7 +946,7 @@ const make = Effect.gen(function* () {
   const assertDispatchTargetEnabled = (command: OrchestrationV2ServerCommand) => {
     switch (command.type) {
       case "thread.metadata.update":
-        return command.continuation === undefined
+        return command.continuation === undefined && command.externalWaitResult === undefined
           ? Effect.void
           : orchestrator.getThreadRecords(command.threadId, []).pipe(
               Effect.flatMap((projection) =>

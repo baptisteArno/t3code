@@ -24,6 +24,7 @@ import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { formatAssistantCitationHref } from "@t3tools/shared/assistantCitations";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -520,6 +521,50 @@ it.effect("an agent can only revise its own current instructions", () =>
           McpToolAccessTestkit.liveThreadShell(id, {
             runtimeMode: "full-access",
             activeRunId: RunId.make(`run:${id}`),
+          }),
+        ),
+      }),
+    ),
+  ),
+);
+
+it.effect("an outside client registers and finishes external work through the thread toolkit", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const call = (operation: Record<string, unknown>) =>
+      server
+        .callTool({
+          name: "t3_thread_external_wait",
+          arguments: { threadId, id: "queue-1", operation },
+        })
+        .pipe(
+          Effect.provideService(
+            McpInvocationContext.McpInvocationContext,
+            clientScope("full-access"),
+          ),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+    const started = yield* call({
+      type: "start",
+      description: "Landing",
+      until: DateTime.formatIso(DateTime.add(yield* DateTime.now, { hours: 3 })),
+    });
+    expect(started.structuredContent).toMatchObject({ sequence: expect.any(Number) });
+    const finished = yield* call({ type: "finish", message: "Landed" });
+    expect(declaredFailure(finished)).toBeUndefined();
+    expect(finished.structuredContent).toMatchObject({ sequence: expect.any(Number) });
+  }).pipe(
+    Effect.provide(
+      layerThreadServer({
+        seedThreads: [McpToolAccessTestkit.liveThreadShell(threadId, { activeRunId: null })],
+        adapterRegistry: ProviderAdapterRegistry.layerSingle(
+          McpToolkitSupport.makeScriptedProviderAdapter({
+            instanceId: ProviderInstanceId.make("codex"),
+            driver: ProviderDriverKind.make("codex"),
+            model: "gpt-5",
+            cwd: "/repo",
+            capabilities: CodexProviderCapabilities,
+            turns: [],
           }),
         ),
       }),

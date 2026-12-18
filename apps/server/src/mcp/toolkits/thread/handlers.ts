@@ -3,6 +3,7 @@ import { graphemePrefixByCodePoints } from "@t3tools/shared/graphemes";
 import { AGENT_THREAD_TAG, isAgentThread } from "@t3tools/contracts/threadTags";
 import {
   type CommandId,
+  MessageId,
   type RuntimeRequestId,
   type RunId,
   ThreadId,
@@ -189,6 +190,32 @@ const threadGroupsOn = McpInvocationContext.McpInvocationContext.pipe(
 );
 
 export const layer = McpToolAccess.toLayer(ThreadToolkit, {
+  t3_thread_external_wait: writesThread(({ threadId, id, operation }) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      if (scope.thread !== undefined || scope.client?.linked === true) {
+        return yield* new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message: "Only a local outside client can manage external waits.",
+        });
+      }
+      return yield* dispatch(threadId, (common) => ({
+        ...common,
+        type: "thread.metadata.update",
+        ...(operation.type === "start"
+          ? { externalWait: { id, description: operation.description, until: operation.until } }
+          : { finishExternalWait: id }),
+        ...(operation.type === "finish"
+          ? {
+              externalWaitResult: {
+                messageId: MessageId.make(common.commandId),
+                text: operation.message,
+              },
+            }
+          : {}),
+      }));
+    }),
+  ),
   run_scheduled_task_now: McpToolAccess.writesEnvironment((input) =>
     Effect.gen(function* () {
       const scheduler = yield* ScheduledTasks.ScheduledTaskService;
