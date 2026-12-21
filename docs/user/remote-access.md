@@ -57,6 +57,9 @@ Choose **Settings → Environments → Add environment → SSH** and enter a hos
 
 ## Browser on a remote environment
 
+- **Remote tabs** run on the thread's host by default. Desktop, web and mobile stream the same page that the agent can inspect and control.
+- **Local loading**: In the desktop app, choose **⋮ → Open on this computer** to use your local sign-ins. Save your work first. This reopens the URL and closes the original tab without transferring cookies or unsaved input. The **preview tunnel** routes `localhost` requests to the host, but the remote agent cannot control the local tab.
+
 On desktop use **Servers** or **Forwarded ports** in the command palette to forward a remote port to localhost. On mobile long-press a localhost link or choose **Open on this device**. Turning off **Settings → Sharing & access → Preview tunnel** on the host disables both. Streamed tabs still work.
 
 ### Browser host setup
