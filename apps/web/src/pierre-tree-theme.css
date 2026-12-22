@@ -17,6 +17,17 @@ button[data-type="item"],
 button[data-type="item"]::before {
   border-radius: var(--radius-md);
 }
+/* Rows are translucent and slide under pinned folders, so the tints go over an opaque base. */
+[data-file-tree-sticky-overlay-content="true"],
+[data-file-tree-sticky-row="true"] {
+  background-color: var(--background);
+}
+[data-file-tree-sticky-row="true"]:is(:hover, [data-item-context-hover="true"]) {
+  background-image: linear-gradient(var(--trees-bg-muted), var(--trees-bg-muted));
+}
+[data-file-tree-sticky-row="true"][data-item-selected="true"] {
+  background-image: linear-gradient(var(--trees-selected-bg), var(--trees-selected-bg));
+}
 svg[data-icon-name="t3-tree-icon-loading"] {
   opacity: 0.6;
 }

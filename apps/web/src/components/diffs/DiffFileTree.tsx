@@ -125,6 +125,7 @@ export function DiffFileTree({
     paths: [],
     search: false,
     sort: ordering.sort,
+    stickyFolders: true,
     unsafeCSS: `${PIERRE_TREE_UNSAFE_CSS}
       [data-item-type='file']:not([data-item-git-status]) > [data-item-section='content'] {
         color: var(--trees-fg-muted);

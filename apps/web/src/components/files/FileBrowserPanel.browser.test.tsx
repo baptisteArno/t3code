@@ -66,7 +66,9 @@ vi.mock("~/hooks/useWorkspaceMutationRefresh", () => ({ useWorkspaceMutationRefr
 
 function findTreeRow(path: string): HTMLElement | null {
   for (const host of document.querySelectorAll("*")) {
-    const row = host.shadowRoot?.querySelector<HTMLElement>(`[data-item-path="${path}"]`);
+    const row = host.shadowRoot?.querySelector<HTMLElement>(
+      `[role="treeitem"][data-item-path="${path}"]`,
+    );
     if (row) return row;
   }
   return null;

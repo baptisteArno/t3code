@@ -416,6 +416,7 @@ export default function FileBrowserPanel({
     onSearchChange: (value) => {
       if (value === null && !rebuildingTreeRef.current) setQuery("");
     },
+    stickyFolders: true,
     unsafeCSS: PIERRE_TREE_UNSAFE_CSS,
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- makes the Pierre tree model re-render row decorations when loading directories change
