@@ -854,13 +854,12 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
               ? { ...projected, group: optimisticDrop.group.to }
               : projected;
             const section: SidebarSection =
-              optimisticDrop.section === "pinned"
-                ? "pinned"
-                : optimisticDrop.section === "settled"
-                  ? "settled"
-                  : workingShelfEnabled && !grouped.group && isThreadWorking(projected)
-                    ? "working"
-                    : "active";
+              optimisticDrop.section !== "settled" &&
+              workingShelfEnabled &&
+              !grouped.group &&
+              isThreadWorking(projected)
+                ? "working"
+                : optimisticDrop.section;
             return {
               section,
               thread: optimisticDrop.clearsSnooze

@@ -19,6 +19,7 @@ import { planPinnedReorder } from "@t3tools/client-runtime/state/thread-sort";
 import {
   createPendingThreadOrder,
   createThreadMovePlanner,
+  resolveListedThreadMove,
   threadOrderAfterMove,
   threadDropLifecycle,
   reconcilePendingThreadOrder,
@@ -1398,7 +1399,13 @@ describe("Working section beta", () => {
   const threads = [
     finishedAt("finished-early", "2026-06-01T01:00:00.000Z"),
     finishedAt("finished-late", "2026-06-01T03:00:00.000Z"),
-    makeThread({ id: ThreadId.make("working"), title: "working", runtime: running }),
+    makeThread({
+      id: ThreadId.make("working"),
+      title: "working",
+      // Sent after the pinned one, which still lists first in Working.
+      createdAt: "2026-06-01T04:00:00.000Z",
+      runtime: running,
+    }),
     makeThread({
       id: ThreadId.make("asks-approval"),
       title: "asks-approval",
@@ -1409,6 +1416,7 @@ describe("Working section beta", () => {
     makeThread({
       id: ThreadId.make("pinned-working"),
       title: "pinned-working",
+      createdAt: "2026-06-01T00:00:00.000Z",
       runtime: running,
       pinnedAt: "2026-06-01T00:00:00.000Z",
     }),
@@ -1489,20 +1497,43 @@ describe("Working section beta", () => {
     ]);
   });
 
-  it("folds unpinned working threads into a collapsed shelf", () => {
+  it("folds working threads, pinned or not, into a collapsed shelf", () => {
     const layout = build();
-    expect(ids(layout)).toEqual([
-      "pinned-working",
-      "asks-approval",
-      "finished-early",
-      "finished-late",
+    expect(ids(layout)).toEqual(["asks-approval", "finished-early", "finished-late"]);
+    expect(layout.workingCount).toBe(2);
+    expect(layout.workingShelfHeaderIndex).toBe(3);
+    const open = build({ workingShelfExpanded: true });
+    expect(open.items.slice(3).map((item) => [item.thread.id, item.pinned])).toEqual([
+      ["pinned-working", true],
+      ["working", false],
     ]);
-    expect(layout.workingCount).toBe(1);
-    expect(layout.workingShelfHeaderIndex).toBe(4);
 
     const off = build({ workingShelfEnabled: false });
+    expect(ids(off)[0]).toBe("pinned-working");
     expect(ids(off)).toContain("working");
     expect(off.workingCount).toBe(0);
+  });
+
+  it("moves a pin past the pins shown in Working to the next pin the list shows", () => {
+    const pin = (id: string, pinOrderKey: string, runtime: EnvironmentThreadShell["runtime"]) =>
+      makeThread({ id: ThreadId.make(id), title: id, pinnedAt: NOW, pinOrderKey, runtime });
+    const pins = [pin("first", "f", null), pin("busy", "m", running), pin("last", "t", null)];
+    const key = (id: string) => `${environmentId}:${id}`;
+    const section = { threads: pins, section: "pinned" as const, now: NOW };
+    const listed = getThreadListOrderedSection({
+      ...section,
+      inWorkingSection: (thread) => thread.id === "busy",
+    });
+    const move = resolveListedThreadMove({
+      listed,
+      movedId: key("last"),
+      direction: "up",
+      section: "pinned",
+    })!;
+    const whole = getThreadListOrderedSection(section).map((row) => key(row.id));
+    expect(threadOrderAfterMove(whole, move.movedId, move.destination)).toEqual(
+      ["last", "first", "busy"].map(key),
+    );
   });
 });
 

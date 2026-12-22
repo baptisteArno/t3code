@@ -222,6 +222,8 @@ export function useThreadList(input: {
         pendingOrder: input.pendingOrder,
         now: layoutTime,
         queuedThreadKeys: input.queuedThreadKeys,
+        inWorkingSection:
+          workingShelfEnabled && projectFolders === null ? inbox.isWorking : undefined,
       }),
       active: activeReorderDisabled
         ? []
@@ -233,7 +235,16 @@ export function useThreadList(input: {
             queuedThreadKeys: input.queuedThreadKeys,
           }),
     }),
-    [threads, input.pendingOrder, layoutTime, input.queuedThreadKeys, activeReorderDisabled],
+    [
+      threads,
+      input.pendingOrder,
+      layoutTime,
+      input.queuedThreadKeys,
+      activeReorderDisabled,
+      workingShelfEnabled,
+      projectFolders,
+      inbox,
+    ],
   );
   const agentReorderMask =
     input.pendingOrder != null

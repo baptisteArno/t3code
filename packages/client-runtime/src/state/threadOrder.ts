@@ -111,6 +111,28 @@ function resolveStep(
     : { movedId, destination: { targetId: rowId(ordered[last]!), placement: "after" } };
 }
 
+/**
+ * Move up or Move down over the rows a list shows, as a move within the whole section, where
+ * pinned threads the list keeps in Working hold their places.
+ */
+export function resolveListedThreadMove(input: {
+  readonly listed: readonly OrderRow[];
+  readonly movedId: string;
+  readonly direction: "up" | "down";
+  readonly section: PendingThreadOrder["section"];
+}): { readonly movedId: string; readonly destination: ThreadMoveDestination } | null {
+  const step = resolveStep(input.listed, input.movedId, input.direction, input.section);
+  if (step === null || typeof step.destination !== "string") return step;
+  const up = step.destination === "up";
+  const index = input.listed.findIndex((row) => rowId(row) === step.movedId);
+  const target = input.listed[index + (up ? -1 : 1)];
+  if (target === undefined) return null;
+  return {
+    movedId: step.movedId,
+    destination: { targetId: rowId(target), placement: up ? "before" : "after" },
+  };
+}
+
 export interface PendingThreadOrder {
   readonly section: "agents" | "pinned" | "active";
   readonly orderedIds: readonly string[];

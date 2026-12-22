@@ -1387,10 +1387,10 @@ function ThreadListRowView(props: ThreadRowData) {
         void Actions.setThreadAutoSettle(thread, false);
         return;
       case "move-up":
-        void Actions.moveThread(thread, "up");
+        void Actions.moveThread(thread, "up", { fromList: true });
         return;
       case "move-down":
-        void Actions.moveThread(thread, "down");
+        void Actions.moveThread(thread, "down", { fromList: true });
         return;
       case "arrange":
         navigation.push("ThreadArrangement", undefined);

@@ -2,10 +2,14 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { getThreadListOrderedSection } from "@t3tools/client-runtime/state/thread-list";
+import {
+  getThreadListOrderedSection,
+  threadListInboxReturns,
+} from "@t3tools/client-runtime/state/thread-list";
 import {
   createPendingThreadOrder,
   createThreadMovePlanner,
+  resolveListedThreadMove,
   threadDropLifecycle,
   type ThreadMoveDestination,
 } from "@t3tools/client-runtime/state/thread-order";
@@ -794,8 +798,13 @@ export function acknowledgeWoke(thread: Thread, wokeAt: string) {
 /**
  * Moves a thread within its section or across sections (pin, unpin, wake, unsettle, settle),
  * planned against the whole section. Keeps the row in place while commands are in flight.
+ * `fromList` steps over the pins the thread list shows in Working.
  */
-export async function moveThread(input: Thread, direction: ThreadMoveDestination) {
+export async function moveThread(
+  input: Thread,
+  direction: ThreadMoveDestination,
+  options?: { readonly fromList?: boolean },
+) {
   const thread = liveThread(input);
   const title = m(msg("Could not move thread"));
   if (!checkPermission(thread, title) || thread.archivedAt !== null) return false;
@@ -852,11 +861,28 @@ export async function moveThread(input: Thread, direction: ThreadMoveDestination
   const shells = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
   const loaded = new Set(configs.keys());
   const nowIso = new Date().toISOString();
-  const ordered = getThreadListOrderedSection({
+  const sectionInput = {
     threads: appAtomRegistry.get(steadyNavigationThreadShellsAtom),
     section,
     now: nowIso,
-  });
+  };
+  const ordered = getThreadListOrderedSection(sectionInput);
+  const move =
+    options?.fromList === true &&
+    typeof direction === "string" &&
+    prefs.workingShelfEnabled &&
+    !prefs.boringSidebarEnabled
+      ? resolveListedThreadMove({
+          listed: getThreadListOrderedSection({
+            ...sectionInput,
+            inWorkingSection: threadListInboxReturns.isWorking,
+          }),
+          movedId: threadKey(thread),
+          direction,
+          section,
+        })
+      : { movedId: threadKey(thread), destination: direction };
+  if (move === null) return false;
   const assignments = createThreadMovePlanner({
     allThreads: shells,
     ordered,
@@ -864,7 +890,7 @@ export async function moveThread(input: Thread, direction: ThreadMoveDestination
     reorderableEnvironmentIds: new Set(
       [...loaded].filter((id) => connected.has(id) && !holding.has(id)),
     ),
-  })(threadKey(thread), direction);
+  })(move.movedId, move.destination);
   if (assignments === null) return false;
   const lifecycle = threadDropLifecycle(thread, section, nowIso);
   const crossSection = !ordered.some(
@@ -883,8 +909,8 @@ export async function moveThread(input: Thread, direction: ThreadMoveDestination
         createPendingThreadOrder({
           section,
           ordered,
-          movedId: threadKey(thread),
-          direction,
+          movedId: move.movedId,
+          direction: move.destination,
           assignments,
         }),
       );

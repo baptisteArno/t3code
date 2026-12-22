@@ -65,7 +65,7 @@ The role never starts a run or keeps terminals alive after you settle the thread
 
 ### Working section (beta)
 
-Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to Active when they finish, fail, or need input. Agents stay above **Pinned**. Other threads in a group (beta) stay in Active or Pinned.
+Enabled by default (**Settings → General → Working section**, per device). Threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, with pinned threads first. When they finish, fail, or need input, pinned threads return to their place in **Pinned** and the others return to Active. Agents stay above **Pinned**. Other threads in a group (beta) stay in Active or Pinned.
 
 Active then works as a queue: the thread that has waited longest stays at the top, and threads that come back later join at the bottom. On web and desktop, drag a thread to another place in the queue; it keeps that place until it works again. A thread dragged into Active from another section joins the end of the queue.
 

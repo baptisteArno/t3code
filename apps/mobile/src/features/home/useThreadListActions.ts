@@ -3,7 +3,10 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { atomCommandFailureMessage } from "@t3tools/client-runtime/state/runtime";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { getThreadListOrderedSection } from "@t3tools/client-runtime/state/thread-list";
+import {
+  getThreadListOrderedSection,
+  threadListInboxReturns,
+} from "@t3tools/client-runtime/state/thread-list";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
@@ -41,6 +44,7 @@ import {
 import {
   createPendingThreadOrder,
   createThreadMovePlanner,
+  resolveListedThreadMove,
   threadDropLifecycle,
 } from "../threads/threadOrder";
 import { threadCanArchive } from "./threadArchive";
@@ -58,6 +62,12 @@ function environmentSupportsAutoSettleOptOut(
     appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.environment.capabilities
       .threadAutoSettleOptOut === true
   );
+}
+
+export interface ThreadMoveOptions {
+  readonly skipActiveReorder?: boolean;
+  /** Up and down step over the pins the list shows in Working. */
+  readonly skipWorkingSection?: boolean;
 }
 
 type ThreadListAction = "archive" | "unarchive" | "delete" | "settle" | "unsettle";
@@ -294,7 +304,7 @@ export function useThreadListActions(): {
   readonly moveThread: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
-    options?: { readonly skipActiveReorder?: boolean },
+    options?: ThreadMoveOptions,
   ) => Promise<boolean>;
   readonly renameThread: (thread: EnvironmentThreadShell) => void;
   readonly regenerateThreadTitle: (thread: EnvironmentThreadShell) => Promise<boolean>;
@@ -842,7 +852,7 @@ export function useThreadListActions(): {
   const moveThread = async (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
-    options?: { readonly skipActiveReorder?: boolean },
+    options?: ThreadMoveOptions,
   ) => {
     if (!checkThreadOperationPermission(m, thread, m(msg("Could not move thread")))) return false;
     if (getPendingThreadOrder() !== null || appAtomRegistry.get(threadDropBusyAtom)) return false;
@@ -900,12 +910,27 @@ export function useThreadListActions(): {
       );
       return false;
     }
-    const ordered = getThreadListOrderedSection({
+    const sectionInput = {
       threads: shells,
       section,
       now: new Date().toISOString(),
       queuedThreadKeys: appAtomRegistry.get(queuedThreadKeysAtom),
-    });
+    };
+    const ordered = getThreadListOrderedSection(sectionInput);
+    const threadKey = scopedThreadKey(thread.environmentId, thread.id);
+    const move =
+      options?.skipWorkingSection === true && typeof direction === "string"
+        ? resolveListedThreadMove({
+            listed: getThreadListOrderedSection({
+              ...sectionInput,
+              inWorkingSection: threadListInboxReturns.isWorking,
+            }),
+            movedId: threadKey,
+            direction,
+            section,
+          })
+        : { movedId: threadKey, destination: direction };
+    if (move === null) return false;
     const assignments = createThreadMovePlanner({
       allThreads: shells,
       ordered,
@@ -913,7 +938,7 @@ export function useThreadListActions(): {
       reorderableEnvironmentIds: new Set(
         [...configs.keys()].filter((environmentId) => connectedEnvironmentIds.has(environmentId)),
       ),
-    })(scopedThreadKey(thread.environmentId, thread.id), direction);
+    })(move.movedId, move.destination);
     if (assignments === null) return false;
     const lifecycle = threadDropLifecycle(thread, section, new Date().toISOString());
     const crossSection = !ordered.some(
@@ -935,8 +960,8 @@ export function useThreadListActions(): {
           createPendingThreadOrder({
             section,
             ordered,
-            movedId: scopedThreadKey(thread.environmentId, thread.id),
-            direction,
+            movedId: move.movedId,
+            direction: move.destination,
             assignments,
           }),
         );
