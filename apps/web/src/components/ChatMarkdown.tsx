@@ -250,10 +250,12 @@ import {
   MarkdownLinkContext,
   markdownDestination,
   markdownImageCopy,
+  linksOutsidePanelRoot,
   resolvePanelFilePath,
   threadPanelRoot,
 } from "./chat/ChatMarkdownMedia";
 import { MarkdownExternalLinkContent } from "./chat/MarkdownExternalLink";
+import { useOpenFileWithDiff } from "../hooks/useOpenFileWithDiff";
 import { MarkdownFileLink } from "./chat/MarkdownFileLink";
 import { canUseMarkdownFileShellActions } from "./chat/MarkdownFileLink.logic";
 import { markdownFileChips, type MarkdownLinkBase } from "./chat/markdownFileChips";
@@ -838,6 +840,8 @@ function useChatMarkdownState(
   const canOperateHost = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperatePreview = useEnvironmentScope(environmentId, AuthPreviewOperateScope);
   const isClientHost = useAtomValue(clientHostEnvironmentAtom(environmentId));
+  const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const openFileWithDiff = useOpenFileWithDiff();
   const remoteOpen = useRemoteOpenResolution(environmentId);
   const downloadFile = useFileDownload(environmentId);
   const copyFile = useFileCopy(environmentId);
@@ -1196,41 +1200,38 @@ function useChatMarkdownState(
       (directories.git ? findIn([directories.git]) : null)
     );
   };
-  const openFileInPanel = (
+  const previewFileLink = (threadRef: ScopedThreadRef, path: string, line?: number) =>
+    openFileLink(threadRef, resolvePanelFilePath(threadRef, path, cwd), line);
+  const openWorkspaceFile = (
+    threadRef: ScopedThreadRef,
     fileLinkMeta: MarkdownFileLinkMeta,
     panelPath: string,
-    isDirectory: boolean,
+    openAt: (
+      path: string,
+      isCurrent: () => boolean,
+      openPanel: ReturnType<typeof startPanelOpen>,
+    ) => void,
   ) => {
-    if (!threadRef) return;
-    if (isDirectory) {
-      useRightPanelStore
-        .getState()
-        .openFile(threadRef, resolvePanelFilePath(threadRef, panelPath, cwd));
-      return;
-    }
-    const openAt = (path: string) =>
-      openFileLink(threadRef, resolvePanelFilePath(threadRef, path, cwd), fileLinkMeta.line);
-    if (
-      fileLinkMeta.workspaceLookupPath === null ||
-      !cwd ||
-      workspaceLinkLookupQuery(panelPath, cwd) === null
-    ) {
-      openAt(panelPath);
-      return;
-    }
     // Anything the user opens in this panel meanwhile, such as a file from the picker, wins.
     const panelRef = rightPanelHostRef(threadRef);
     const panelKey = scopedThreadKey(panelRef);
     const userActionRevision = useRightPanelStore.getState().markUserAction(panelRef);
     const openPanel = startPanelOpen();
+    const isCurrent = () =>
+      scopedThreadKey(rightPanelHostRef(threadRef)) === panelKey &&
+      useRightPanelStore.getState().getUserActionRevision(panelRef) === userActionRevision;
+    if (
+      fileLinkMeta.workspaceLookupPath === null ||
+      !cwd ||
+      workspaceLinkLookupQuery(panelPath, cwd) === null
+    ) {
+      openAt(panelPath, isCurrent, openPanel);
+      return;
+    }
     void (async () => {
       const match = await findWorkspaceFileMatch(fileLinkMeta);
-      if (
-        scopedThreadKey(rightPanelHostRef(threadRef)) !== panelKey ||
-        useRightPanelStore.getState().getUserActionRevision(panelRef) !== userActionRevision
-      )
-        return;
-      openPanel(() => openAt(match === null ? panelPath : projectPanelPath(match)));
+      if (!isCurrent()) return;
+      openAt(match ?? panelPath, isCurrent, openPanel);
     })();
   };
   // The diff panel shows the route thread, so a guest thread (side chat) or another folder's link
@@ -1273,9 +1274,10 @@ function useChatMarkdownState(
       mediaMimeTypeFromExtension(
         fileLinkMeta.basename.slice(fileLinkMeta.basename.lastIndexOf(".")),
       ) !== null;
+    const workspaceRelativePath = fileLinkMeta.workspaceRelativePath;
     const panelPath =
-      fileLinkMeta.workspaceRelativePath !== null
-        ? projectPanelPath(fileLinkMeta.workspaceRelativePath)
+      workspaceRelativePath !== null
+        ? projectPanelPath(workspaceRelativePath)
         : !canPreviewMedia && isHostPath(fileLinkMeta.filePath)
           ? fileLinkMeta.filePath
           : null;
@@ -1326,7 +1328,48 @@ function useChatMarkdownState(
         resolveCopyPaths={async () =>
           markdownFileCopyPaths(fileLinkMeta, await resolveHostPath(), cwd)
         }
-        onOpenInPanel={(path, isDirectory) => openFileInPanel(fileLinkMeta, path, isDirectory)}
+        onOpenInPanel={(path, isDirectory) => {
+          if (!threadRef) return;
+          if (isDirectory) {
+            useRightPanelStore
+              .getState()
+              .openFile(threadRef, resolvePanelFilePath(threadRef, path, cwd));
+            return;
+          }
+          openWorkspaceFile(threadRef, fileLinkMeta, path, (resolved, _, openPanel) =>
+            openPanel(() =>
+              previewFileLink(
+                threadRef,
+                resolved === path ? path : projectPanelPath(resolved),
+                fileLinkMeta.line,
+              ),
+            ),
+          );
+        }}
+        onOpenWithDiff={
+          threadRef && canReadFiles && workspaceRelativePath !== null
+            ? () =>
+                openWorkspaceFile(
+                  threadRef,
+                  fileLinkMeta,
+                  workspaceRelativePath,
+                  (resolved, isCurrent, openPanel) => {
+                    const preview = () =>
+                      previewFileLink(threadRef, projectPanelPath(resolved), fileLinkMeta.line);
+                    // The parent of a side chat can change checkouts after this link renders.
+                    if (linksOutsidePanelRoot(threadRef, cwd)) return openPanel(preview);
+                    void openFileWithDiff(
+                      threadRef,
+                      resolved,
+                      fileLinkMeta.line,
+                      preview,
+                      isCurrent,
+                      openPanel,
+                    );
+                  },
+                )
+            : undefined
+        }
         resolveOpenInDiff={() => resolveOpenInDiff(fileLinkMeta)}
         onOpenMedia={
           threadRef && canPreviewMedia

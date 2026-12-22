@@ -423,16 +423,25 @@ export function threadPanelRoot(ref: ScopedThreadRef): string | undefined {
 
 // The panel reads relative paths from its host thread's folder. A pull request body's `cwd` is
 // the checkout of its repository, and a side chat's can be its own folder.
+export function linksOutsidePanelRoot(
+  threadRef: ScopedThreadRef,
+  workspaceRoot: string | undefined,
+): boolean {
+  const panelRoot = threadPanelRoot(rightPanelHostRef(threadRef));
+  return (
+    !!workspaceRoot &&
+    panelRoot !== undefined &&
+    normalizeProjectPathForComparison(workspaceRoot) !==
+      normalizeProjectPathForComparison(panelRoot)
+  );
+}
+
 export function resolvePanelFilePath(
   threadRef: ScopedThreadRef,
   path: string,
   workspaceRoot: string | undefined,
 ): string {
-  const panelRoot = threadPanelRoot(rightPanelHostRef(threadRef));
-  return workspaceRoot &&
-    panelRoot !== undefined &&
-    normalizeProjectPathForComparison(workspaceRoot) !==
-      normalizeProjectPathForComparison(panelRoot)
+  return workspaceRoot && linksOutsidePanelRoot(threadRef, workspaceRoot)
     ? resolveWorkspaceFilePath(path, workspaceRoot)
     : path;
 }

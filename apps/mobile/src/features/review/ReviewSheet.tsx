@@ -6,7 +6,11 @@ import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { AppBar } from "../../components/ui/AppBar";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
-import { getReviewSectionIdForCheckpoint, type ReviewSectionItem } from "./reviewModel";
+import {
+  CHANGES_SECTION_ID,
+  getReviewSectionIdForCheckpoint,
+  type ReviewSectionItem,
+} from "./reviewModel";
 import { useReviewHeaderPresentation } from "./useReviewHeaderPresentation";
 import { T, useGT, Var, plural, part as gtPart } from "gt-react-native";
 import {
@@ -540,13 +544,11 @@ export function ReviewSheet(props: ReviewSheetProps) {
     repositorySelection !== null && repositorySelection.sectionId === selectedSection?.id
       ? (repositoryGroups?.find((group) => group.key === repositorySelection.key) ?? null)
       : null;
-  // A file link's Open diff names a file of one turn; it stays shown even as a hidden test file.
-  const initialFilePath =
-    initialTurnCount !== undefined &&
-    selectedSection?.id ===
-      getReviewSectionIdForCheckpoint({ checkpointTurnCount: initialTurnCount })
-      ? initialPath
-      : undefined;
+  const initialSectionId =
+    initialTurnCount === undefined
+      ? CHANGES_SECTION_ID
+      : getReviewSectionIdForCheckpoint({ checkpointTurnCount: initialTurnCount });
+  const initialFilePath = selectedSection?.id === initialSectionId ? initialPath : undefined;
   const {
     headerDiffSummary,
     nativeReviewDiffData,
@@ -672,7 +674,9 @@ export function ReviewSheet(props: ReviewSheetProps) {
       key === null || !selectedSection ? null : { sectionId: selectedSection.id, key },
     );
   };
+  const [revealDone, setRevealDone] = useState(false);
   const handleSelectFile = async (fileId: string | null) => {
+    setRevealDone(true);
     loadVisibleFile(fileId, true);
     commentSelection.clearSelection();
     if (fileId !== null && collapsedFileIds.includes(fileId)) {
@@ -692,7 +696,12 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const handleVisibleFileChange = (
     event: NativeSyntheticEvent<{ readonly fileId?: string | null }>,
   ) => {
-    loadVisibleFile(event.nativeEvent.fileId ?? null);
+    const fileId = event.nativeEvent.fileId;
+    if (!revealDone && fileId && fileId === initialFileId) {
+      setRevealDone(true);
+      if (collapsedFileIds.includes(fileId)) toggleExpandedFile(fileId);
+    }
+    loadVisibleFile(fileId ?? null);
     reviewFileNavigatorRef.current?.setVisibleFile(event.nativeEvent.fileId ?? null);
   };
   const renderInspector = () => (
@@ -707,6 +716,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const handleNativeToggleFile = (event: NativeSyntheticEvent<{ readonly fileId?: string }>) => {
     const { fileId } = event.nativeEvent;
     if (fileId) {
+      setRevealDone(true);
       loadVisibleFile(fileId, true);
       toggleExpandedFile(fileId);
     }
@@ -912,7 +922,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
                     collapsedFileIdsJson={nativeBridge.collapsedFileIdsJson}
                     collapsedCommentIdsJson={nativeBridge.collapsedCommentIdsJson}
                     contentResetKey={`${reviewCache.threadKey}:${reviewContentKey}`}
-                    initialFileId={initialFileId ?? ""}
+                    initialFileId={revealDone ? "" : (initialFileId ?? "")}
                     contentWidth={NATIVE_REVIEW_DIFF_CONTENT_WIDTH}
                     contentInsetTop={listHeader ? 0 : topContentInset}
                     contentInsetBottom={effectiveBottomContentInset}

@@ -55,6 +55,8 @@ interface MarkdownFileLinkProps {
   /** Opens the file in the thread's diff, or null when no turn changed it. */
   resolveOpenInDiff?: (() => (() => void) | null) | undefined;
   resolveDragPath: () => Promise<string>;
+  /** Opens the file's changes when the branch diff has them, else the preview. */
+  onOpenWithDiff?: (() => void) | undefined;
   resolveCopyPaths: () => Promise<ReturnType<typeof markdownFileCopyPaths>>;
   openInEditorMenuLabel: string;
   onOpenInBrowser?: (() => Promise<AtomCommandResult<unknown, unknown>>) | undefined;
@@ -85,6 +87,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   onOpen,
   onOpenInPanel,
   resolveOpenInDiff,
+  onOpenWithDiff,
   openInEditorMenuLabel,
   onOpenInBrowser,
   onOpenMedia,
@@ -140,7 +143,8 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
 
   const handleOpenInFilePreview = () => {
     if (threadRef && panelPath) {
-      onOpenInPanel(panelPath, isDirectory);
+      if (!isDirectory && onOpenWithDiff) onOpenWithDiff();
+      else onOpenInPanel(panelPath, isDirectory);
       return;
     }
     if (onOpenMedia) {
@@ -274,6 +278,9 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
           ...(onOpenMedia ? ([{ id: "preview-media", label: gt`Preview media` }] as const) : []),
           ...(openInDiff ? ([{ id: "open-in-diff", label: gt`Open diff` }] as const) : []),
           ...(onOpen ? ([{ id: "open", label: openInEditorMenuLabel }] as const) : []),
+          ...(onOpenWithDiff && !isDirectory && panelPath
+            ? ([{ id: "preview-file", label: gt`Preview file` }] as const)
+            : []),
           ...(onOpenInBrowser
             ? ([{ id: "open-in-browser", label: gt`Open in integrated browser` }] as const)
             : []),
@@ -306,6 +313,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       }
       if (clicked === "open-in-browser") {
         handleOpenInBrowser();
+        return;
+      }
+      if (clicked === "preview-file") {
+        if (panelPath) onOpenInPanel(panelPath, isDirectory);
         return;
       }
       if (clicked === "reveal") {
@@ -491,6 +502,7 @@ function areMarkdownFileLinkPropsEqual(
     previous.onOpen === next.onOpen &&
     previous.onOpenInPanel === next.onOpenInPanel &&
     previous.resolveOpenInDiff === next.resolveOpenInDiff &&
+    previous.onOpenWithDiff === next.onOpenWithDiff &&
     previous.openInEditorMenuLabel === next.openInEditorMenuLabel &&
     previous.onOpenInBrowser === next.onOpenInBrowser &&
     previous.onOpenMedia === next.onOpenMedia &&
