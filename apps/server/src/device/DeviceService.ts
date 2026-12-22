@@ -188,6 +188,15 @@ export class DeviceListFailedError extends Schema.TaggedError<DeviceListFailedEr
 
 export const isDeviceListFailedError = Schema.is(DeviceListFailedError);
 
+export class DeviceHeldError extends Schema.TaggedError<DeviceHeldError>()("DeviceHeldError", {
+  hostId: DeviceHostId,
+  deviceId: DeviceId,
+}) {
+  override get message(): string {
+    return `Device ${this.deviceId} is open in another thread.`;
+  }
+}
+
 export class DeviceService extends Context.Service<
   DeviceService,
   {
@@ -242,6 +251,15 @@ export class DeviceService extends Context.Service<
       input: DeviceOpenInput,
       context?: DeviceHost.DeviceOpenContext,
     ) => Effect.Effect<DeviceSession, DeviceError>;
+    /**
+     * Opens like `open`, unless a thread other than the caller and `sharesWith` has the device
+     * open. The check and the session's registration share one lock, so two callers never both win.
+     */
+    readonly openUnheld: (
+      input: DeviceOpenInput,
+      context: DeviceHost.DeviceOpenContext,
+      sharesWith: ReadonlyArray<ThreadId>,
+    ) => Effect.Effect<DeviceSession, DeviceError | DeviceHeldError>;
     readonly close: (input: DeviceCloseInput) => Effect.Effect<void, DeviceError>;
     readonly stopLocalHelpers: Effect.Effect<void>;
     readonly shutdown: (input: DeviceShutdownInput) => Effect.Effect<void, DeviceError>;
@@ -1019,160 +1037,177 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     }
   });
 
-  const open: DeviceService["Service"]["open"] = Effect.fn("DeviceService.open")(
-    function* (input, context) {
-      const host = yield* resolveHost(input.hostId);
-      yield* ensurePlatform(host, input.platform);
-      const ready = yield* readiness(host.id);
-      const fixedId = keepsId(ready, input.platform);
-      let { state } = yield* SynchronizedRef.get(stateRef);
-      // `boot: false` must not start a device that only the last listing says is on.
-      const known =
-        fixedId && input.boot !== false ? findDevice(state, host.id, input.deviceId) : undefined;
-      if (!known) state = yield* refresh(ready);
-      let device = known ?? findDeviceOrBootedAvd(state, host.id, input.deviceId, input.platform);
-      // A device that was not listed again may be gone; say so rather than how starting it failed.
-      const orMissing = (error: DeviceError): Effect.Effect<never, DeviceError> =>
-        known
-          ? refresh(ready).pipe(
-              Effect.mapError(() => error),
-              Effect.flatMap((latest) =>
-                findDevice(latest, host.id, known.id)
-                  ? Effect.fail(error)
-                  : missingAfterRefresh(latest, host.id, known.id, known.platform),
-              ),
-            )
-          : Effect.fail(error);
-      if (!device) {
-        return yield* missingAfterRefresh(state, host.id, input.deviceId, input.platform);
-      }
-      // Hosts that route their own streams never encode emulator video with serve-emu's ffmpeg.
-      if (device.platform === "android" && !device.physical && !ready.upstream) {
-        // Resolve the override on the device host the way its hub does.
-        const encoders = yield* ready.run(ready.nodePath, [
-          "-e",
-          `const { spawnSync } = require("node:child_process");
+  const openSession = Effect.fn("DeviceService.open")(function* (
+    input: DeviceOpenInput,
+    context: DeviceHost.DeviceOpenContext | undefined,
+    sharesWith: ReadonlyArray<ThreadId> | undefined,
+  ) {
+    const host = yield* resolveHost(input.hostId);
+    yield* ensurePlatform(host, input.platform);
+    const ready = yield* readiness(host.id);
+    const fixedId = keepsId(ready, input.platform);
+    let { state } = yield* SynchronizedRef.get(stateRef);
+    // `boot: false` must not start a device that only the last listing says is on.
+    const known =
+      fixedId && input.boot !== false ? findDevice(state, host.id, input.deviceId) : undefined;
+    if (!known) state = yield* refresh(ready);
+    let device = known ?? findDeviceOrBootedAvd(state, host.id, input.deviceId, input.platform);
+    // A device that was not listed again may be gone; say so rather than how starting it failed.
+    const orMissing = (error: DeviceError): Effect.Effect<never, DeviceError> =>
+      known
+        ? refresh(ready).pipe(
+            Effect.mapError(() => error),
+            Effect.flatMap((latest) =>
+              findDevice(latest, host.id, known.id)
+                ? Effect.fail(error)
+                : missingAfterRefresh(latest, host.id, known.id, known.platform),
+            ),
+          )
+        : Effect.fail(error);
+    if (!device) {
+      return yield* missingAfterRefresh(state, host.id, input.deviceId, input.platform);
+    }
+    // Hosts that route their own streams never encode emulator video with serve-emu's ffmpeg.
+    if (device.platform === "android" && !device.physical && !ready.upstream) {
+      // Resolve the override on the device host the way its hub does.
+      const encoders = yield* ready.run(ready.nodePath, [
+        "-e",
+        `const { spawnSync } = require("node:child_process");
   const result = spawnSync(process.env.SERVE_EMU_FFMPEG?.trim() || "ffmpeg", ["-hide_banner", "-encoders"], {
     stdio: "inherit", timeout: 10000, killSignal: "SIGKILL",
   });
   process.exitCode = result.error ? 1 : (result.status ?? 1);`,
-        ]);
-        if (encoders.code !== 0) {
-          return yield* new DevicePlatformUnavailableError({
-            hostId: host.id,
-            platform: "android",
-            reason:
-              "Android emulator video needs working ffmpeg with the libx264 encoder. Install it on the device host's PATH or set SERVE_EMU_FFMPEG there, then retry opening the emulator. After changing PATH or SERVE_EMU_FFMPEG, turn device support off and on for SSH hosts, or restart the local environment server.",
-          });
-        }
-        if (!/^\s*V\S*[ \t]+libx264(?:[ \t]|$)/m.test(`${encoders.stdout}\n${encoders.stderr}`)) {
-          return yield* new DevicePlatformUnavailableError({
-            hostId: host.id,
-            platform: "android",
-            reason:
-              "Android emulator video needs the libx264 encoder. Install an ffmpeg build that includes libx264 on the device host, then retry opening the emulator. After changing PATH or SERVE_EMU_FFMPEG, turn device support off and on for SSH hosts, or restart the local environment server.",
-          });
-        }
+      ]);
+      if (encoders.code !== 0) {
+        return yield* new DevicePlatformUnavailableError({
+          hostId: host.id,
+          platform: "android",
+          reason:
+            "Android emulator video needs working ffmpeg with the libx264 encoder. Install it on the device host's PATH or set SERVE_EMU_FFMPEG there, then retry opening the emulator. After changing PATH or SERVE_EMU_FFMPEG, turn device support off and on for SSH hosts, or restart the local environment server.",
+        });
       }
-      if (!device.booted && input.boot !== false) {
-        const booting = { ...device, threadId: input.threadId };
-        yield* publish((current) => ({
-          ...current,
-          bootingDevices: [
-            ...(current.bootingDevices ?? []).filter(
+      if (!/^\s*V\S*[ \t]+libx264(?:[ \t]|$)/m.test(`${encoders.stdout}\n${encoders.stderr}`)) {
+        return yield* new DevicePlatformUnavailableError({
+          hostId: host.id,
+          platform: "android",
+          reason:
+            "Android emulator video needs the libx264 encoder. Install an ffmpeg build that includes libx264 on the device host, then retry opening the emulator. After changing PATH or SERVE_EMU_FFMPEG, turn device support off and on for SSH hosts, or restart the local environment server.",
+        });
+      }
+    }
+    if (!device.booted && input.boot !== false) {
+      const booting = { ...device, threadId: input.threadId };
+      yield* publish((current) => ({
+        ...current,
+        bootingDevices: [
+          ...(current.bootingDevices ?? []).filter(
+            (entry) => entry.hostId !== booting.hostId || entry.id !== booting.id,
+          ),
+          booting,
+        ],
+      }));
+      const bootedId = yield* ready.devices.boot(device, context).pipe(
+        Effect.catch(orMissing),
+        Effect.ensuring(
+          publish((current) => ({
+            ...current,
+            bootingDevices: (current.bootingDevices ?? []).filter(
               (entry) => entry.hostId !== booting.hostId || entry.id !== booting.id,
             ),
-            booting,
-          ],
-        }));
-        const bootedId = yield* ready.devices.boot(device, context).pipe(
-          Effect.catch(orMissing),
-          Effect.ensuring(
-            publish((current) => ({
-              ...current,
-              bootingDevices: (current.bootingDevices ?? []).filter(
-                (entry) => entry.hostId !== booting.hostId || entry.id !== booting.id,
-              ),
-            })),
-          ),
-        );
-        if (fixedId) {
-          yield* publish((current) => ({
-            ...current,
-            devices: current.devices.map((entry) =>
-              entry.hostId === host.id && entry.id === booting.id
-                ? { ...entry, booted: true }
-                : entry,
-            ),
-          }));
-        } else {
-          state = yield* refresh(ready);
-          const bootedPlatform = device.platform;
-          const status = state.hostStatuses[host.id];
-          // Retained entries predate the boot, so only a complete listing confirms the booted device.
-          device = status?.incompletePlatforms?.includes(bootedPlatform)
-            ? undefined
-            : bootedPlatform === "android" && status?.androidDiscoveryIncomplete === true
-              ? findDevice(state, host.id, bootedId)
-              : (findDevice(state, host.id, bootedId) ?? findDevice(state, host.id, device.id));
-          if (!device) {
-            return yield* missingAfterRefresh(state, host.id, bootedId, bootedPlatform);
-          }
-        }
-      } else if (device.booted) {
-        yield* ready.devices.attach(device).pipe(Effect.catch(orMissing));
-      }
-      if (hosts.get(host.id) !== host)
-        return yield* new DeviceHostUnavailableError({
-          hostId: host.id,
-          hostLabel: host.label,
-          reason: "Host configuration changed. Retry the operation.",
-        });
-      const openedAt = DateTime.formatIso(yield* DateTime.now);
-      const session: DeviceSession = {
-        threadId: input.threadId,
-        hostId: host.id,
-        deviceId: device.id,
-        ...(device.id === input.deviceId ? {} : { openedAs: input.deviceId }),
-        platform: device.platform,
-        openedAt,
-      };
-      yield* lifecycleLock.withPermit(
-        Effect.gen(function* () {
-          if (!(yield* readDeviceSettings).enabled)
-            return yield* new DeviceHostUnavailableError({
-              hostId: host.id,
-              hostLabel: host.label,
-              reason: "Device support was turned off while the device was opening.",
-            });
-          if (hosts.get(host.id) !== host)
-            return yield* new DeviceHostUnavailableError({
-              hostId: host.id,
-              hostLabel: host.label,
-              reason: "Host configuration changed. Retry the operation.",
-            });
-          yield* publish((current) => {
-            const replaced = current.sessions.find(
-              (existing) =>
-                existing.threadId === session.threadId &&
-                existing.hostId === session.hostId &&
-                existing.deviceId === session.deviceId,
-            );
-            // Reopening by the booted id keeps the id the device was first opened as.
-            const openedAs = session.openedAs ?? replaced?.openedAs;
-            return {
-              ...current,
-              sessions: [
-                ...current.sessions.filter((existing) => existing !== replaced),
-                openedAs === undefined ? session : { ...session, openedAs },
-              ],
-            };
-          });
-        }),
+          })),
+        ),
       );
-      return session;
-    },
-  );
+      if (fixedId) {
+        yield* publish((current) => ({
+          ...current,
+          devices: current.devices.map((entry) =>
+            entry.hostId === host.id && entry.id === booting.id
+              ? { ...entry, booted: true }
+              : entry,
+          ),
+        }));
+      } else {
+        state = yield* refresh(ready);
+        const bootedPlatform = device.platform;
+        const status = state.hostStatuses[host.id];
+        // Retained entries predate the boot, so only a complete listing confirms the booted device.
+        device = status?.incompletePlatforms?.includes(bootedPlatform)
+          ? undefined
+          : bootedPlatform === "android" && status?.androidDiscoveryIncomplete === true
+            ? findDevice(state, host.id, bootedId)
+            : (findDevice(state, host.id, bootedId) ?? findDevice(state, host.id, device.id));
+        if (!device) {
+          return yield* missingAfterRefresh(state, host.id, bootedId, bootedPlatform);
+        }
+      }
+    } else if (device.booted) {
+      yield* ready.devices.attach(device).pipe(Effect.catch(orMissing));
+    }
+    if (hosts.get(host.id) !== host)
+      return yield* new DeviceHostUnavailableError({
+        hostId: host.id,
+        hostLabel: host.label,
+        reason: "Host configuration changed. Retry the operation.",
+      });
+    const openedAt = DateTime.formatIso(yield* DateTime.now);
+    const session: DeviceSession = {
+      threadId: input.threadId,
+      hostId: host.id,
+      deviceId: device.id,
+      ...(device.id === input.deviceId ? {} : { openedAs: input.deviceId }),
+      platform: device.platform,
+      openedAt,
+    };
+    yield* lifecycleLock.withPermit(
+      Effect.gen(function* () {
+        if (!(yield* readDeviceSettings).enabled)
+          return yield* new DeviceHostUnavailableError({
+            hostId: host.id,
+            hostLabel: host.label,
+            reason: "Device support was turned off while the device was opening.",
+          });
+        if (hosts.get(host.id) !== host)
+          return yield* new DeviceHostUnavailableError({
+            hostId: host.id,
+            hostLabel: host.label,
+            reason: "Host configuration changed. Retry the operation.",
+          });
+        if (sharesWith !== undefined) {
+          const { state: current } = yield* SynchronizedRef.get(stateRef);
+          const holders = current.sessions
+            .filter((other) => other.hostId === host.id && other.deviceId === device.id)
+            .map((other) => other.threadId);
+          if (
+            !holders.includes(input.threadId) &&
+            holders.some((holder) => !sharesWith.includes(holder))
+          )
+            return yield* new DeviceHeldError({ hostId: host.id, deviceId: device.id });
+        }
+        yield* publish((current) => {
+          const replaced = current.sessions.find(
+            (existing) =>
+              existing.threadId === session.threadId &&
+              existing.hostId === session.hostId &&
+              existing.deviceId === session.deviceId,
+          );
+          // Reopening by the booted id keeps the id the device was first opened as.
+          const openedAs = session.openedAs ?? replaced?.openedAs;
+          return {
+            ...current,
+            sessions: [
+              ...current.sessions.filter((existing) => existing !== replaced),
+              openedAs === undefined ? session : { ...session, openedAs },
+            ],
+          };
+        });
+      }),
+    );
+    return session;
+  });
+  const open: DeviceService["Service"]["open"] = (input, context) =>
+    // Without `sharesWith`, nothing is refused.
+    openSession(input, context, undefined).pipe(Effect.catchTags({ DeviceHeldError: Effect.die }));
+  const openUnheld: DeviceService["Service"]["openUnheld"] = openSession;
 
   // Only a device that changes id or disappears when it stops needs listing again, and only the
   // Device panel reads the result, so the caller does not wait for it.
@@ -1645,6 +1680,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       configure,
       list,
       open,
+      openUnheld,
       close,
       stopLocalHelpers: lifecycleLock.withPermit(
         hosts.get(LOCAL_DEVICE_HOST_ID)?.stop ?? Effect.void,

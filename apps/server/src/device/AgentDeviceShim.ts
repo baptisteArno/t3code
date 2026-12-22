@@ -11,6 +11,25 @@ const TARGETS_DIR = "device/targets";
 const STALE_RUNTIME =
   "This agent-device command is out of date because T3 Code moved or updated its runtime. Call device_open again for a fresh one.";
 
+const IN_USE_ADVICE =
+  "Another T3 Code thread or agent holds this device; do not reuse its --session or close it. Call device_list, which names the thread that has each device open, and device_open a free device. If none is free, ";
+
+/**
+ * What the launcher prints in place of agent-device's DEVICE_IN_USE advice, which is to reuse or
+ * close the holder's session: another T3 thread owns it. `waited` is agent-device's note of a spent --wait.
+ */
+export const deviceInUseAdvice = (waited?: string) =>
+  waited === undefined
+    ? `${IN_USE_ADVICE}rerun this open with --wait <ms> or tell the user which thread holds it.`
+    : `${waited}${IN_USE_ADVICE}tell the user which thread holds it.`;
+
+/**
+ * What the launcher prints in place of the advice on another daemon's claim, whose `device status`
+ * it refuses: the holder is likely a T3 Code server on another environment, which no tool here sees.
+ */
+export const deviceClaimedAdvice =
+  "Another agent-device daemon claims this device, likely T3 Code on another environment; this server cannot see which thread. Do not release or take it over. device_open another device, or tell the user about the claim this error names.";
+
 const quoteShell = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 
 /** agent-device 0.22.0's flags that take a value, so the launcher can find the command past them. */
@@ -185,6 +204,9 @@ const launcherSource = (
       bound: boundArgs,
       valueFlags: VALUE_FLAGS,
       staleRuntime: STALE_RUNTIME,
+      claimedAdvice: deviceClaimedAdvice,
+      waitedInUseAdvice: deviceInUseAdvice(""),
+      inUseAdvice: deviceInUseAdvice(),
       node,
       platform,
     }),
