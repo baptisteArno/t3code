@@ -66,6 +66,9 @@ export type ChosenDelivery =
       readonly kind: "push_notification";
       readonly token: string;
       readonly notification: ApnsNotificationPayload;
+      /** An image an agent attached to its alert. */
+      readonly imagePath?: string | undefined;
+      readonly timeSensitive?: boolean | undefined;
     };
 
 interface DeliveryInput {

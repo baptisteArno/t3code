@@ -3113,7 +3113,8 @@ const make = Effect.gen(function* () {
     notifications: Stream.fromPubSub(notifications),
     sendNotification: Effect.fn("ThreadManagementService.sendNotification")(
       function* (thread, content) {
-        if (isSnoozed(thread, yield* Clock.currentTimeMillis)) return false;
+        if (!content.timeSensitive && isSnoozed(thread, yield* Clock.currentTimeMillis))
+          return false;
         return yield* PubSub.publish(notifications, {
           ...content,
           threadId: thread.id,

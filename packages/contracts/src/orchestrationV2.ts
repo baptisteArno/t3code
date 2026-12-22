@@ -3359,6 +3359,10 @@ export type OrchestrationV2ShellResumable = typeof OrchestrationV2ShellResumable
 export const AgentNotificationContent = Schema.Struct({
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
   message: TrimmedNonEmptyString.check(Schema.isMaxLength(240)),
+  /** Absolute path, on the thread's host, of an image to show in the alert. */
+  imagePath: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(4096))),
+  /** The user must act within minutes: rings the phone even while a desktop is in use. */
+  timeSensitive: Schema.optionalKey(Schema.Boolean),
 });
 export const AgentNotification = Schema.Struct({
   ...AgentNotificationContent.fields,

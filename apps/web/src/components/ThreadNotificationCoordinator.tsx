@@ -425,6 +425,7 @@ export function startThreadNotifications(
       if (!alert) return;
     } else if (
       notificationsOnlyWhenNeeded &&
+      !alert?.timeSensitive &&
       !threadNeedsYouNow(thread, sidebarInboxQuickReplyMinutes)
     )
       return;

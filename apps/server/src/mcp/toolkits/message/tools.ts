@@ -117,7 +117,7 @@ const UserStatusUpdateTool = Tool.make(USER_STATUS_UPDATE_TOOL_NAME, {
 
 const SendNotificationTool = Tool.make("send_notification", {
   description:
-    "Alert the user about this thread without waiting for a reply. Use for requested alerts or important time-sensitive milestones, not routine progress or automatic completion alerts. Keep it plain text and safe for a lock screen. Delivery depends on connected clients and notification settings.",
+    "Alert the user about this thread without waiting for a reply. Use for requested alerts or important time-sensitive milestones, not routine progress or automatic completion alerts. `imagePath` shows a PNG, JPEG or GIF on iPhone, such as a screenshot of what is ready. Set `timeSensitive` only when the user must act within minutes, such as approving a sign-in or card payment on their phone: it rings the phone even while they use the desktop app or snoozed this thread. Keep it plain text and safe for a lock screen. Delivery depends on connected clients and notification settings.",
   parameters: AgentNotificationContent,
   success: Schema.Struct({ published: Schema.Boolean }),
   failure: OrchestratorMcpFailure,

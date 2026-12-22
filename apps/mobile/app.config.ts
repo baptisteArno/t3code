@@ -252,6 +252,25 @@ const sharingPlugin: Plugin = [
   },
 ];
 
+const pushServiceUrl = repoEnv.T3CODE_PUSH_SERVICE_URL?.trim();
+const pushServiceToken = repoEnv.T3CODE_PUSH_SERVICE_TOKEN?.trim();
+const iosDeploymentTarget = "18.0";
+// Only a build with its own push service gets notifications the extension can complete.
+const notificationServicePlugins: Array<Plugin> =
+  pushServiceUrl && pushServiceToken && !isIosPersonalTeamBuild
+    ? [
+        [
+          "./plugins/withNotificationService.cjs",
+          {
+            url: pushServiceUrl,
+            token: pushServiceToken,
+            bundleIdentifier: `${iosBundleIdentifier}.notification-service`,
+            deploymentTarget: iosDeploymentTarget,
+          },
+        ],
+      ]
+    : [];
+
 // Match iOS PostScript names on Android so RN and the native composer share fonts before runtime loading.
 
 const microphonePermission =
@@ -295,6 +314,8 @@ const config: ExpoConfig = {
         }),
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
+      // Only the fork's push service sends time-sensitive alerts.
+      ...(ownTeamId ? { "com.apple.developer.usernotifications.time-sensitive": true } : {}),
     },
     infoPlist: {
       UISupportedInterfaceOrientations: [
@@ -496,7 +517,7 @@ const config: ExpoConfig = {
           ].join("\n"),
         },
         ios: {
-          deploymentTarget: "18.0",
+          deploymentTarget: iosDeploymentTarget,
           // AppCheckCore 11.3+ includes Swift and needs module maps for these Objective-C dependencies.
           extraPods: [
             { name: "GoogleUtilities", modular_headers: true },
@@ -510,6 +531,7 @@ const config: ExpoConfig = {
     ["expo-sensors", { motionPermission: false }],
     // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.
     ...(!isIosPersonalTeamBuild ? ["./plugins/withWidgetLogoAsset.cjs", widgetsPlugin] : []),
+    ...notificationServicePlugins,
     "./plugins/withAndroidNetworkSecurityConfig.cjs",
     "./plugins/withAndroidBaselineProfile.cjs",
     "./plugins/withAndroidOptionalHardwareFeatures.cjs",
