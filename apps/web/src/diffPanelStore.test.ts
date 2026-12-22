@@ -65,7 +65,7 @@ describe("diffPanelStore", () => {
     expect(useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)]).toMatchObject({
       kind: "turn",
       turnId: latestTurnId,
-      filePath: "src/app.ts",
+      reveal: { path: "src/app.ts" },
     });
     expect(persistWrite).toHaveBeenCalledOnce();
 
@@ -88,6 +88,46 @@ describe("diffPanelStore", () => {
     const first = openFile();
     store.selectGitScope(ref, "branch");
     expect(openFile()).not.toEqual(first);
+  });
+
+  it("reveals a requested file in the open scope, then the branch diff", () => {
+    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
+    const selection = () => useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)];
+    const store = useDiffPanelStore.getState();
+
+    store.selectGitScope(ref, "unstaged");
+    store.revealFile(ref, "src/a.ts", false);
+    const requestId = selection()!.reveal!.requestId;
+    expect(selection()).toEqual({
+      kind: "unstaged",
+      reveal: { path: "src/a.ts", requestId, fallback: true },
+    });
+    const unstaged = selection();
+    store.settleFileReveal(ref, 0, null);
+    expect(selection()).toBe(unstaged);
+    store.settleFileReveal(ref, requestId, null);
+    expect(selection()).toEqual({
+      kind: "branch",
+      baseRef: null,
+      reveal: { path: "src/a.ts", requestId, fallback: true },
+    });
+    store.settleFileReveal(ref, requestId, null);
+    expect(selection()).toEqual({ kind: "branch", baseRef: null });
+
+    store.selectCommit(ref, "abc", null);
+    store.revealFile(ref, "a.ts", true);
+    const secondId = selection()!.reveal!.requestId;
+    store.settleFileReveal(ref, secondId, "pkg/a.ts");
+    const shown = selection();
+    expect(shown).toEqual({
+      kind: "branch",
+      baseRef: null,
+      reveal: { path: "pkg/a.ts", requestId: secondId, fallback: false },
+    });
+    store.settleFileReveal(ref, secondId, null);
+    expect(selection()).toBe(shown);
+    store.selectGitScope(ref, "unstaged");
+    expect(selection()).toEqual({ kind: "unstaged" });
   });
 
   it("refreshes a live tool-call target when its source item completes", () => {

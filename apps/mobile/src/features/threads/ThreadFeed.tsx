@@ -258,6 +258,7 @@ import {
   type MediaVideoPreviewSource,
 } from "../../lib/videoPreviewSource";
 import { CopyTextButton } from "./CopyTextButton";
+import { findBranchChangedReviewFile } from "../review/findBranchChangedReviewFile";
 import { Menu } from "../../components/ui/Menu";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { useBarInset, useContentTopInset } from "../../components/ui/useBarInset";
@@ -426,7 +427,7 @@ import {
   findLatestTurnChangingFile,
   type ThreadCheckpointSummary,
 } from "@t3tools/client-runtime/state/thread-checkpoints";
-import { getReviewSectionIdForCheckpoint } from "../review/reviewModel";
+import { CHANGES_SECTION_ID, getReviewSectionIdForCheckpoint } from "../review/reviewModel";
 import { setReviewSelectedSectionIdForThread } from "../review/reviewState";
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
 import { useFileChipShare } from "./useFileChipShare";
@@ -4090,6 +4091,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     imageEmbed = false,
     reply?: MarkdownLinkReply,
     withGallery?: (source: FilePreviewSource) => FilePreviewSource,
+    fileViewerOnly = false,
   ) => {
     markdownLinkRequest.current?.abort();
     const request = new AbortController();
@@ -4194,15 +4196,43 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     if (presentation.kind === "file") {
       const path = resolveFileLinkPath(props.workspaceRoot, presentation.path, readHomeDirectory());
       if (path === null) return;
-      void findFileLinkTarget(presentation.path, path, request.signal, reply).then((target) => {
-        if (request.signal.aborted) return;
-        void Haptics.selectionAsync();
+      const openFileViewer = (target: string) =>
         navigation.navigate("ThreadFile", {
           environmentId: String(props.environmentId),
           threadId: String(props.threadId),
           path: fileRoutePathSegments(projectPanelPath(target)),
           ...(presentation.line ? { line: String(presentation.line) } : {}),
         });
+      // A file the branch changed opens on its changes in review; any other in the file viewer.
+      void findFileLinkTarget(presentation.path, path, request.signal, reply).then((target) => {
+        if (request.signal.aborted) return;
+        void Haptics.selectionAsync();
+        const cwd = props.workspaceRoot;
+        if (fileViewerOnly || !cwd || isAbsolutePath(target)) {
+          openFileViewer(target);
+          return;
+        }
+        void findBranchChangedReviewFile({
+          environmentId: props.environmentId,
+          threadId: props.threadId,
+          cwd,
+          workspacePath: target,
+          signal: request.signal,
+        }).then(
+          (diffPath) => {
+            if (request.signal.aborted) return;
+            if (diffPath === null) {
+              openFileViewer(target);
+              return;
+            }
+            const ref = { environmentId: props.environmentId, threadId: props.threadId };
+            setReviewSelectedSectionIdForThread(ref, CHANGES_SECTION_ID);
+            navigation.navigate("ThreadReview", { ...ref, path: diffPath });
+          },
+          () => {
+            if (!request.signal.aborted) openFileViewer(target);
+          },
+        );
       });
       return;
     }
@@ -4386,7 +4416,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           return;
         }
         case "open-file":
-          onMarkdownLinkPress(href, false, reply);
+          onMarkdownLinkPress(href, false, reply, undefined, true);
           return;
         case "save-to-library":
           shareFileChip(target, "save-to-library");

@@ -1,3 +1,4 @@
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -58,6 +59,8 @@ import {
   useDiffPanelSessionStore,
   useDiffPanelStore,
 } from "../diffPanelStore";
+import { useRightPanelStore } from "../rightPanelStore";
+import { isLineInFileDiff } from "./pullRequest/pullRequestDiff.logic";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
 import { sanitizeNewRefName } from "@t3tools/shared/git";
@@ -461,15 +464,16 @@ export default function DiffPanel({
   const rememberedBaseRef = useDiffPanelStore((state) =>
     selectThreadBranchBaseRef(state, panelThreadRef),
   );
+  const storedReveal = storedDiffSelection.reveal ? { reveal: storedDiffSelection.reveal } : {};
   const diffSelection: DiffPanelSelection =
     latestTurn !== undefined &&
     (storedDiffSelection.kind === "latest-turn" ||
       (turnDiffsOnly &&
         storedDiffSelection.kind !== "turn" &&
         storedDiffSelection.kind !== "tool-call"))
-      ? { kind: "turn", turnId: latestTurn.runId, filePath: null, revealRequestId: 0 }
+      ? { kind: "turn", turnId: latestTurn.runId, ...storedReveal }
       : storedDiffSelection.kind === "latest-turn"
-        ? { kind: "branch", baseRef: rememberedBaseRef }
+        ? { kind: "branch", baseRef: rememberedBaseRef, ...storedReveal }
         : storedDiffSelection;
   const toolCallSelection = diffSelection.kind === "tool-call" ? diffSelection : null;
   // Turn and git diffs name files from the repository root; a tool call's diff names them as
@@ -549,9 +553,9 @@ export default function DiffPanel({
     diffSelection.kind === "branch" || diffSelection.kind === "commit"
       ? diffSelection.baseRef
       : null;
-  const selectedFilePath = diffSelection.kind === "turn" ? (diffSelection.filePath ?? null) : null;
-  const selectedFileRevealRequestId =
-    diffSelection.kind === "turn" ? diffSelection.revealRequestId : 0;
+  const fileReveal = diffSelection.reveal ?? null;
+  const selectedFilePath = fileReveal?.path ?? null;
+  const selectedFileRevealRequestId = fileReveal?.requestId ?? 0;
   const selectedTurn =
     selectedRunId === null
       ? undefined
@@ -1095,7 +1099,9 @@ export default function DiffPanel({
     remainingFileCount > 0 ? () => loadNextFiles("restore") : null,
     loadPlaceholderFile,
   );
+  const codeViewRef = useRef<AnnotatableCodeViewHandle | null>(null);
   const attachCodeView = useStableCallback((handle: AnnotatableCodeViewHandle | null) => {
+    codeViewRef.current = handle;
     codeViewScroll.attach(handle);
     codeViewReveal.attach(handle);
   });
@@ -1103,86 +1109,6 @@ export default function DiffPanel({
     codeViewScroll.flushAfterRender();
     codeViewReveal.flush();
   });
-  const revealDiffFile = (filePath: string, onPositioned?: () => void) => {
-    const index = renderableFileEntries.findIndex(
-      (candidate) => resolveFileDiffPath(candidate.fileDiff) === filePath,
-    );
-    const file = renderableFileEntries[index];
-    if (!file) return false;
-    codeViewScroll.discard();
-    updateCollapsedDiffFiles((current) => {
-      // An expanded file in folds that already record every file leaves the session unchanged.
-      if (
-        !current.has(file.fileKey) &&
-        current === storedCollapsedDiffFileKeys &&
-        knownDiffFileKeys !== undefined &&
-        diffFileKeys.every((fileKey) => knownDiffFileKeys.has(fileKey))
-      ) {
-        return current;
-      }
-      const next = new Set(current);
-      next.delete(file.fileKey);
-      return next;
-    });
-    if (lazySource) requestFile(filePath);
-    codeViewReveal.request(file.fileKey, undefined, onPositioned);
-    return true;
-  };
-
-  // A file another view asked to reveal (a chat diff link): retried as the diff loads until the
-  // viewer positions it, then not again until a new request, so it does not undo what the user did since.
-  const externalRevealKey =
-    collapseScopeKey === null || !selectedFilePath
-      ? null
-      : JSON.stringify([selectedFilePath, selectedFileRevealRequestId]);
-  const scopedExternalRevealKey =
-    externalRevealKey === null ? null : JSON.stringify([collapseScopeKey, externalRevealKey]);
-  const queuedExternalRevealRef = useRef<string | null>(null);
-  const rememberExternalReveal = () => {
-    if (collapseScopeKey === null || externalRevealKey === null) return;
-    useDiffPanelSessionStore.getState().rememberRevealedFile(collapseScopeKey, externalRevealKey);
-  };
-  const cancelCodeViewReveal = () => {
-    codeViewReveal.cancel();
-    if (
-      scopedExternalRevealKey !== null &&
-      queuedExternalRevealRef.current === scopedExternalRevealKey
-    ) {
-      queuedExternalRevealRef.current = null;
-      rememberExternalReveal();
-    }
-  };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveals an externally requested file in the diff viewer, retrying as the diff DOM loads
-  useEffect(() => {
-    if (
-      queuedExternalRevealRef.current !== null &&
-      queuedExternalRevealRef.current !== scopedExternalRevealKey
-    ) {
-      queuedExternalRevealRef.current = null;
-      codeViewReveal.cancel();
-    }
-    if (
-      !selectedFilePath ||
-      collapseScopeKey === null ||
-      queuedExternalRevealRef.current === scopedExternalRevealKey ||
-      useDiffPanelSessionStore.getState().revealedFileRequestByScopeKey[collapseScopeKey] ===
-        externalRevealKey
-    ) {
-      return;
-    }
-    if (revealDiffFile(selectedFilePath, rememberExternalReveal)) {
-      queuedExternalRevealRef.current = scopedExternalRevealKey;
-    }
-  }, [
-    codeViewReveal,
-    collapseScopeKey,
-    externalRevealKey,
-    rememberExternalReveal,
-    revealDiffFile,
-    scopedExternalRevealKey,
-    selectedFilePath,
-  ]);
-
   // A tracked repository's file is named from the thread's folder; on disk it belongs to the
   // repository's own folder, which may sit outside the thread's.
   const repositoryFileTarget = (filePath: string) => {
@@ -1217,6 +1143,135 @@ export default function DiffPanel({
       )?.cwd,
     };
   };
+  // A loading, failed, or truncated diff cannot prove a file is absent.
+  const isRevealFileListComplete =
+    !isLoadingSelectedPatch &&
+    !selectedPatchError &&
+    !(isGitSelection && preview?.incomplete) &&
+    (lazySource !== null ||
+      (hasResolvedPatch && !isSelectedPatchTruncated && renderablePatch?.kind !== "raw") ||
+      (toolCallItem !== undefined && toolCallPreview?.patch === undefined));
+
+  // A chat link names a path relative to the thread's cwd; the diff and its tree name it from the repository root.
+  const revealDiffFile = (
+    filePath: string,
+    fromWorkspace = false,
+    line?: number,
+    onPositioned?: () => void,
+  ) => {
+    const file = renderableFileEntries.find((candidate) => {
+      const diffPath = resolveFileDiffPath(candidate.fileDiff);
+      if (fromWorkspace) {
+        const target = repositoryFileTarget(diffPath);
+        if (target) return target.threadPath === filePath;
+      }
+      return fromWorkspace
+        ? resolveDiffPathForWorkspace({
+            filePath: diffPath,
+            workspaceRoot: activeCwd,
+            repositoryRoot: activeRepositoryRoot,
+          }) === filePath
+        : diffPath === filePath;
+    });
+    if (!file) {
+      const unavailable =
+        selectedPatchError || renderablePatch?.kind === "raw" || isSelectedPatchTruncated;
+      if (isRevealFileListComplete || (line !== undefined && unavailable)) return null;
+      return;
+    }
+    const diffPath = resolveFileDiffPath(file.fileDiff);
+    if (lazySource) requestFile(diffPath);
+    if (line !== undefined) {
+      if (!workerPoolReady) return;
+      if (file.fileDiff.cacheKey?.endsWith(":pending") && !fileStates.get(diffPath)?.error) return;
+      if (!isLineInFileDiff(file.fileDiff, "right", line)) return null;
+    }
+    codeViewScroll.discard();
+    updateCollapsedDiffFiles((current) => {
+      // An expanded file in folds that already record every file leaves the session unchanged.
+      if (
+        !current.has(file.fileKey) &&
+        current === storedCollapsedDiffFileKeys &&
+        knownDiffFileKeys !== undefined &&
+        diffFileKeys.every((fileKey) => knownDiffFileKeys.has(fileKey))
+      ) {
+        return current;
+      }
+      const next = new Set(current);
+      next.delete(file.fileKey);
+      return next;
+    });
+    const range =
+      line === undefined ? undefined : { start: line, end: line, side: "additions" as const };
+    if (range) codeViewRef.current?.setSelectedLines({ id: file.fileKey, range });
+    codeViewReveal.request(file.fileKey, range, onPositioned);
+    return diffPath;
+  };
+
+  // A file another view asked to reveal (a chat diff link): retried as the diff loads until the
+  // viewer positions it, then not again until a new request, so it does not undo what the user did since.
+  const externalRevealKey =
+    collapseScopeKey === null || !selectedFilePath
+      ? null
+      : JSON.stringify(selectedFileRevealRequestId);
+  const scopedExternalRevealKey =
+    externalRevealKey === null ? null : JSON.stringify([collapseScopeKey, externalRevealKey]);
+  const queuedExternalRevealRef = useRef<string | null>(null);
+  const rememberExternalReveal = () => {
+    if (collapseScopeKey === null || externalRevealKey === null) return;
+    useDiffPanelSessionStore.getState().rememberRevealedFile(collapseScopeKey, externalRevealKey);
+  };
+  const cancelCodeViewReveal = () => {
+    codeViewReveal.cancel();
+    if (
+      scopedExternalRevealKey !== null &&
+      queuedExternalRevealRef.current === scopedExternalRevealKey
+    ) {
+      queuedExternalRevealRef.current = null;
+      rememberExternalReveal();
+    }
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveals an externally requested file in the diff viewer, retrying as the diff DOM loads
+  useEffect(() => {
+    if (
+      queuedExternalRevealRef.current !== null &&
+      queuedExternalRevealRef.current !== scopedExternalRevealKey
+    ) {
+      queuedExternalRevealRef.current = null;
+      codeViewReveal.cancel();
+    }
+    if (
+      !fileReveal ||
+      collapseScopeKey === null ||
+      queuedExternalRevealRef.current === scopedExternalRevealKey ||
+      useDiffPanelSessionStore.getState().revealedFileRequestByScopeKey[collapseScopeKey] ===
+        externalRevealKey
+    ) {
+      return;
+    }
+    const { path, line, fallback, requestId } = fileReveal;
+    if (line !== undefined && !visible) return;
+    const foundPath = revealDiffFile(path, fallback, line, rememberExternalReveal);
+    if (foundPath === undefined) return;
+    if (foundPath !== null) queuedExternalRevealRef.current = scopedExternalRevealKey;
+    if (!threadRef || !fallback) return;
+    useDiffPanelStore.getState().settleFileReveal(threadRef, requestId, foundPath);
+    if (foundPath === null && line !== undefined) {
+      useRightPanelStore.getState().openFile(threadRef, projectPanelPath(path), line);
+    }
+  }, [
+    codeViewReveal,
+    collapseScopeKey,
+    externalRevealKey,
+    rememberExternalReveal,
+    revealDiffFile,
+    scopedExternalRevealKey,
+    queuedExternalRevealRef,
+    fileReveal,
+    threadRef,
+    visible,
+  ]);
+
   // Only uncommitted and branch changes end at the working tree, the one version that can be shown.
   const workingTreeImagePath = (filePath: string) => {
     if (
@@ -2251,7 +2306,7 @@ export default function DiffPanel({
                       selectedPath={selectedFilePath}
                       revealRequestId={selectedFileRevealRequestId}
                       onSelectFile={(filePath) => {
-                        revealDiffFile(filePath, rememberExternalReveal);
+                        revealDiffFile(filePath, false, undefined, rememberExternalReveal);
                       }}
                     />
                   </FileExplorerPane>

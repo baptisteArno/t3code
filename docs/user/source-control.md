@@ -45,6 +45,7 @@ On web or desktop open **Diff** in the right panel. In the source picker choose 
 
 - **Uncommitted** shows working changes. **Changes** compares against the base branch. **Commits** lists up to 100 recent local commits. Use the repository picker for [multi-repo projects](./multi-repo-projects.md).
 - Search loaded files with `Cmd/Ctrl+F`. Change layout, colors or whitespace handling in **Settings → Diffs & pull requests**.
+- **Files an agent mentions**: On web and desktop, clicking a changed file opens its diff. A link to a specific line highlights it in the branch diff. If the file or line is outside the diff, the link opens the file preview at the requested location. Right-click → **Preview file** always opens the whole file. On mobile, tapping it opens Review on **Changes** at that file; on iOS, touch and hold → **Open in file viewer**.
 - Open workspace files from the diff or chat. Edits save automatically and require `filesystem:write` remotely. Outside files are read-only. Use **Open in panel** to keep a file beside chat.
 
 ## Create, review, and merge pull requests
