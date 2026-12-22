@@ -8287,5 +8287,10 @@
   "507976f1a62a7cfe": ["Ocultar archivos de prueba y ", ["setting"]],
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " archivo oculto"], "other": [["count"], " archivos ocultos"] }]],
   "d908dcab8fb0ebfe": "Solo cambiaron archivos ocultos",
-  "d8d3790d7daaad0c": "Mostrar archivos ocultos"
+  "d8d3790d7daaad0c": "Mostrar archivos ocultos",
+  "d1358a12d37ed061": "Modificado",
+  "c11861302f6d935b": [["count", "plural", { "one": [["count"], " línea sin cambios"], "other": [["count"], " líneas sin cambios"] }]],
+  "5796d94c638231e7": "Renombrado",
+  "a994d4e4accede16": "Eliminado",
+  "93cf7fee57331f1c": "Volver a los archivos"
 }

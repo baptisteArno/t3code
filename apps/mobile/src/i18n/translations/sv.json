@@ -8047,5 +8047,10 @@
   "507976f1a62a7cfe": ["Dölj testfiler och ", ["setting"]],
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " fil dold"], "other": [["count"], " filer dolda"] }]],
   "d908dcab8fb0ebfe": "Endast dolda filer har ändrats",
-  "d8d3790d7daaad0c": "Visa dolda filer"
+  "d8d3790d7daaad0c": "Visa dolda filer",
+  "d1358a12d37ed061": "Ändrad",
+  "c11861302f6d935b": [["count", "plural", { "one": [["count"], " oförändrad rad"], "other": [["count"], " oförändrade rader"] }]],
+  "5796d94c638231e7": "Omdöpt",
+  "a994d4e4accede16": "Borttagen",
+  "93cf7fee57331f1c": "Tillbaka till filerna"
 }

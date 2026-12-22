@@ -8916,5 +8916,10 @@
   "507976f1a62a7cfe": ["Hide test files and ", ["setting"]],
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " file hidden"], "other": [["count"], " files hidden"] }]],
   "d908dcab8fb0ebfe": "Only hidden files changed",
-  "d8d3790d7daaad0c": "Show hidden files"
+  "d8d3790d7daaad0c": "Show hidden files",
+  "d1358a12d37ed061": "Modified",
+  "c11861302f6d935b": [["count", "plural", { "one": [["count"], " unmodified line"], "other": [["count"], " unmodified lines"] }]],
+  "5796d94c638231e7": "Renamed",
+  "a994d4e4accede16": "Deleted",
+  "93cf7fee57331f1c": "Back to files"
 }

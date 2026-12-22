@@ -8447,5 +8447,10 @@
   "507976f1a62a7cfe": ["Testdateien und ", ["setting"], " ausblenden"],
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " Datei ausgeblendet"], "other": [["count"], " Dateien ausgeblendet"] }]],
   "d908dcab8fb0ebfe": "Nur ausgeblendete Dateien wurden geändert",
-  "d8d3790d7daaad0c": "Ausgeblendete Dateien anzeigen"
+  "d8d3790d7daaad0c": "Ausgeblendete Dateien anzeigen",
+  "d1358a12d37ed061": "Geändert",
+  "c11861302f6d935b": [["count", "plural", { "one": [["count"], " unveränderte Zeile"], "other": [["count"], " unveränderte Zeilen"] }]],
+  "5796d94c638231e7": "Umbenannt",
+  "a994d4e4accede16": "Gelöscht",
+  "93cf7fee57331f1c": "Zurück zu den Dateien"
 }

@@ -4240,7 +4240,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             }
             const ref = { environmentId: props.environmentId, threadId: props.threadId };
             setReviewSelectedSectionIdForThread(ref, CHANGES_SECTION_ID);
-            navigation.navigate("ThreadReview", { ...ref, path: diffPath });
+            navigation.navigate("ThreadReview", { ...ref, path: diffPath, view: "diff" });
           },
           () => {
             if (!request.signal.aborted) openFileViewer(target);
@@ -4422,6 +4422,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           navigation.navigate("ThreadReview", {
             ...ref,
             turnCount: found.summary.checkpointTurnCount,
+            view: "diff",
             path: found.path,
           });
           return;

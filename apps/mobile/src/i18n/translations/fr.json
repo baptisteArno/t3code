@@ -8307,5 +8307,10 @@
   "507976f1a62a7cfe": ["Masquer les fichiers de test et ", ["setting"]],
   "2a06df13f8c3ab5d": [["count", "plural", { "one": [["count"], " fichier masqué"], "other": [["count"], " fichiers masqués"] }]],
   "d908dcab8fb0ebfe": "Seuls des fichiers masqués ont changé",
-  "d8d3790d7daaad0c": "Afficher les fichiers masqués"
+  "d8d3790d7daaad0c": "Afficher les fichiers masqués",
+  "d1358a12d37ed061": "Modifié",
+  "c11861302f6d935b": [["count", "plural", { "one": [["count"], " ligne inchangée"], "other": [["count"], " lignes inchangées"] }]],
+  "5796d94c638231e7": "Renommé",
+  "a994d4e4accede16": "Supprimé",
+  "93cf7fee57331f1c": "Retour aux fichiers"
 }
