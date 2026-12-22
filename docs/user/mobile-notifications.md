@@ -32,5 +32,6 @@ Alerts are live only. Snoozing a thread can silence alerts. While you are active
 
 ## Notes
 
+- On iPhone, opening a thread removes its notifications from Notification Center. Those of other threads stay.
 - Ordinary alerts are muted while the mobile app is in the foreground, though viewing a thread on another device does not silence your phone.
 - Force-stopping T3 Code in Android system Settings pauses push delivery until you reopen the app.

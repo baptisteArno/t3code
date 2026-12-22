@@ -78,7 +78,8 @@ export function threadDeepLinkOnScreen(pathname: string): string | null {
   if (!match?.[1] || !match[2]) {
     return null;
   }
-  return `/threads/${match[1]}/${match[2]}`;
+  // React Navigation leaves characters such as ":" unescaped, unlike the relay's deep links.
+  return normalizeThreadDeepLink(`/threads/${match[1]}/${match[2]}`);
 }
 
 export function extractAgentNotificationDeepLink(response: unknown): string | null {

@@ -201,7 +201,10 @@ export declare class T3Platform extends HybridObject {
    */
   setNotificationResponseListener(listener: ((body: string) => void) | undefined): void;
 
-  /** A notification whose `deepLink` is this path is not shown while the app is in front. */
+  /**
+   * A notification whose `deepLink` is this path is not shown while the app is in front. On iOS,
+   * those already delivered also leave Notification Center.
+   */
   setForegroundSuppressedDeepLink(deepLink: string | undefined): void;
 
   /**

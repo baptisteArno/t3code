@@ -30,6 +30,12 @@ public final class T3AppEvents: NSObject, UNUserNotificationCenterDelegate, @unc
   /// only delivered to a delegate set before launch finishes.
   public func install() {
     UNUserNotificationCenter.current().delegate = self
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(removeNotificationsOfThreadOnScreen),
+      name: UIApplication.didBecomeActiveNotification,
+      object: nil
+    )
   }
 
   public func open(_ url: URL) {
@@ -101,7 +107,28 @@ public final class T3AppEvents: NSObject, UNUserNotificationCenterDelegate, @unc
   }
 
   func setForegroundSuppressedDeepLink(_ deepLink: String?) {
-    lock.withLock { suppressedDeepLink = deepLink }
+    let changed = lock.withLock {
+      defer { suppressedDeepLink = deepLink }
+      return suppressedDeepLink != deepLink
+    }
+    if changed { removeNotificationsOfThreadOnScreen() }
+  }
+
+  @objc private func removeNotificationsOfThreadOnScreen() {
+    DispatchQueue.main.async {
+      // iOS can launch the app in the background, where a restored thread has not been seen.
+      guard
+        UIApplication.shared.applicationState == .active,
+        let opened = self.lock.withLock({ self.suppressedDeepLink })
+      else { return }
+      UNUserNotificationCenter.current().getDeliveredNotifications { delivered in
+        let identifiers = delivered
+          .filter { Self.deepLink(of: $0) == opened }
+          .map(\.request.identifier)
+        guard !identifiers.isEmpty else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
+      }
+    }
   }
 
   func setAppShortcutListener(_ listener: (any Callback<(String), Void>)?) {
@@ -200,15 +227,18 @@ public final class T3AppEvents: NSObject, UNUserNotificationCenterDelegate, @unc
     return String(data: data, encoding: .utf8)
   }
 
+  private static func deepLink(of notification: UNNotification) -> String? {
+    (notification.request.content.userInfo["body"] as? [String: Any])?["deepLink"] as? String
+  }
+
   public func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    let deepLink = (notification.request.content.userInfo["body"] as? [String: Any])?["deepLink"]
     let suppressed = lock.withLock { suppressedDeepLink }
     // The thread on screen already shows what the notification says.
-    if let deepLink = deepLink as? String, deepLink == suppressed {
+    if let deepLink = Self.deepLink(of: notification), deepLink == suppressed {
       completionHandler([])
     } else {
       completionHandler([.banner, .list, .sound])

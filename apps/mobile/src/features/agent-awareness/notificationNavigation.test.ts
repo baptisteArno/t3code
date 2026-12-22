@@ -3,7 +3,10 @@ import * as Notifications from "expo-notifications";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
-import { installAgentNotificationNavigation } from "./notificationNavigation";
+import {
+  installAgentNotificationNavigation,
+  setAgentNotificationPathname,
+} from "./notificationNavigation";
 import { consumeLastAgentNotificationResponse } from "./notificationResponseConsumer";
 
 import {
@@ -12,12 +15,22 @@ import {
 } from "./notificationPayload";
 
 const readyQueue = vi.hoisted(() => [] as Array<() => void>);
+const appState = vi.hoisted(() => ({
+  currentState: "active",
+  addEventListener: vi.fn((_type: string, _listener: (state: string) => void) => ({
+    remove: vi.fn(),
+  })),
+}));
+
+vi.mock("react-native", () => ({ AppState: appState, Platform: { OS: "ios" } }));
 
 vi.mock("expo-notifications", () => ({
   setNotificationHandler: vi.fn(),
   addNotificationResponseReceivedListener: vi.fn(() => ({ remove: vi.fn() })),
   getLastNotificationResponseAsync: vi.fn(),
   clearLastNotificationResponseAsync: vi.fn(),
+  getPresentedNotificationsAsync: vi.fn(),
+  dismissNotificationAsync: vi.fn(),
 }));
 vi.mock("../../lib/rootNavigation", () => ({
   whenRootNavigationReady: (callback: () => void) => {
@@ -216,5 +229,46 @@ describe("installAgentNotificationNavigation", () => {
     expect(readyQueue).toHaveLength(0);
     flushReady();
     expect(consumeLaunchIntent).not.toHaveBeenCalled();
+  });
+});
+
+describe("notifications of the thread on screen", () => {
+  it("leave the notification center once the thread is seen, not while the app is in the background", async () => {
+    const presented = [
+      responseWithData({ deepLink: "/threads/env/thread%3Aopened" }, "opened-1"),
+      responseWithData({ environmentId: "env", threadId: "thread:opened" }, "opened-2"),
+      responseWithData({ deepLink: "/threads/env/other" }, "other"),
+    ].map(({ notification }) => notification as NotificationResponse["notification"]);
+    vi.mocked(Notifications.getLastNotificationResponseAsync).mockReset().mockResolvedValue(null);
+    const getPresented = vi.mocked(Notifications.getPresentedNotificationsAsync);
+    getPresented.mockReset().mockResolvedValue(presented);
+    const dismiss = vi.mocked(Notifications.dismissNotificationAsync);
+    dismiss.mockReset().mockResolvedValue();
+    const dispose = installAgentNotificationNavigation(vi.fn());
+    const changeAppState = (state: string) => {
+      appState.currentState = state;
+      appState.addEventListener.mock.calls.at(-1)![1](state);
+    };
+
+    try {
+      changeAppState("background");
+      setAgentNotificationPathname("/threads/env/thread:opened");
+      expect(getPresented).not.toHaveBeenCalled();
+
+      changeAppState("active");
+      await getPresented.mock.results[0]!.value;
+      expect(dismiss.mock.calls).toEqual([["opened-1"], ["opened-2"]]);
+
+      setAgentNotificationPathname("/threads/env/thread:opened/review");
+      expect(getPresented).toHaveBeenCalledOnce();
+
+      setAgentNotificationPathname("/threads/env/other");
+      await getPresented.mock.results[1]!.value;
+      expect(dismiss).toHaveBeenLastCalledWith("other");
+    } finally {
+      dispose();
+      setAgentNotificationPathname("/");
+      appState.currentState = "active";
+    }
   });
 });
