@@ -21,6 +21,11 @@ login nor a socket handshake authorizes an RPC. Check each method in
   a check may rely on it, [before the check expires](../../packages/client-runtime/src/connection/driver.ts)
   (`ATTEMPT_CHECK_TTL_MS`) and on the same network.
   Plain pairings renew in place. CLI and Connect sessions cannot self-renew.
+- **Agents type secrets by reference.** `preview_act` takes a `request_secret` ref at any access
+  mode, since the ref is one-use and tied to the thread's project. Its `secretFile` reads and
+  deletes a file outside the workspace, so it needs a full-access thread, and
+  [`SecretRequests.consumeFile`](../../apps/server/src/secrets/SecretRequests.ts) only takes an
+  owner-only file in the temp dir, a folder of the user's own there, or a `file` request's delivery.
 - Saving or using a secret reference requires `providers:manage` in addition to the method grant.
   Hide the picker without it. Plain typed answers need only the method grant.
 - Saving project scripts requires both `settings:write` and

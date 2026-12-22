@@ -23,6 +23,8 @@ op read "op://Automation/provider-token/credential" >/dev/null && echo "Secret r
 
 Use the private request card and choose **Save securely** or **Decline**. T3 tools can use a value directly. For shell commands the agent can read the temporary file for about 24 hours.
 
+An agent can type a password you saved this way, or one its own command read from 1Password, into a sign-in page in the [preview browser](./browser.md) without seeing it. The field shows dots from the first key, in the tab, screenshots and recordings, even if the page has a "show password" button. Each saved value is used once.
+
 ## Pasting API keys
 
 On web and desktop paste one key per line or `NAME=value`. Review every line before sending. Detection can miss keys and older servers paste plain text. `Cmd/Ctrl+Shift+V` bypasses detection.
