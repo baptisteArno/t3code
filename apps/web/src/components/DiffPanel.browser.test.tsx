@@ -68,6 +68,7 @@ vi.mock("~/state/review", () => ({
     branchCommits: () => state.commits,
     diffFilePatch: ({ input }: { input: { request: { file: { path: string } } } }) =>
       state.patchByPath.get(input.request.file.path) ?? state.patch,
+    prioritizeDiffFilePatch: () => {},
     diffFileContents: {},
   },
 }));

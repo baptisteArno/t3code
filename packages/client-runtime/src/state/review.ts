@@ -14,7 +14,6 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Request from "effect/Request";
 import * as RequestResolver from "effect/RequestResolver";
-import * as Semaphore from "effect/Semaphore";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { currentSession, request, requestInSession } from "../rpc/client.ts";
 import type { RpcSession } from "../rpc/session.ts";
@@ -31,6 +30,10 @@ import {
   type QueryAnswerHandler,
 } from "./runtime.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { makePriorityReadQueue } from "./priorityReadQueue.ts";
+
+const diffFilePatchKey = (cacheKey: string, file: Pick<ReviewFile, "path" | "previousPath">) =>
+  JSON.stringify([cacheKey, file.path, file.previousPath]);
 
 type ReviewFile = NonNullable<ReviewDiffPreviewInput["file"]>;
 
@@ -58,6 +61,7 @@ export function reviewFileGroupSize(
 
 class FilePatchRequest extends Request.Class<
   {
+    readonly priorityKey: string;
     readonly comparison: Omit<ReviewDiffPreviewInput, "file" | "files">;
     readonly file: ReviewFile;
     /** The changed lines that its preview counts. */
@@ -198,10 +202,11 @@ export function createReviewEnvironmentAtoms<R, E>(
     >;
   } = {},
 ) {
-  const patchReads = Semaphore.makeUnsafe(4);
+  const patchReads = makePriorityReadQueue(4);
   const readPatches = (
     { comparison, session, supervisor }: FilePatchRequest,
     files: Pick<ReviewDiffPreviewInput, "file" | "files">,
+    keys: ReadonlyArray<string>,
   ) =>
     requestInSession(session, WS_METHODS.reviewGetDiffPreview, {
       ...comparison,
@@ -209,11 +214,11 @@ export function createReviewEnvironmentAtoms<R, E>(
       includeFileFingerprints: true,
     }).pipe(
       Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-      patchReads.withPermit,
+      (read) => patchReads.run(keys, read),
       Effect.map((result) => result.sources),
     );
   const readPatch = Effect.fnUntraced(function* (read: FilePatchRequest) {
-    const sources = yield* readPatches(read, { file: read.file });
+    const sources = yield* readPatches(read, { file: read.file }, [read.priorityKey]);
     return (
       sources.find((source) => source.kind === read.file.sourceKind) ??
       (yield* new VcsUnsupportedOperationError({
@@ -248,9 +253,13 @@ export function createReviewEnvironmentAtoms<R, E>(
         Effect.fnUntraced(function* (group) {
           let rest: ReadonlyArray<(typeof group)[number]> = group;
           while (rest.length > 1) {
-            const sources = yield* readPatches(group[0].request, {
-              files: rest.map(({ request }) => request.file),
-            }).pipe(Effect.orElseSucceed(() => []));
+            const sources = yield* readPatches(
+              group[0].request,
+              {
+                files: rest.map(({ request }) => request.file),
+              },
+              rest.map(({ request }) => request.priorityKey),
+            ).pipe(Effect.orElseSucceed(() => []));
             const left: Array<(typeof group)[number]> = [];
             for (const entry of rest) {
               const source = sources.find((source) => fileStat(source, entry.request.file));
@@ -321,10 +330,11 @@ export function createReviewEnvironmentAtoms<R, E>(
     }),
     ...(options.onDiffPreviewAnswer === undefined ? {} : { onAnswer: options.onDiffPreviewAnswer }),
   });
-  const requestPatch = Effect.fnUntraced(function* (
-    { file, ...comparison }: ReviewDiffPreviewInput & { file: ReviewFile },
-    preview: ReviewDiffPreviewInput | undefined,
-  ) {
+  const requestPatch = Effect.fnUntraced(function* (input: ReviewFilePatchInput) {
+    const {
+      request: { file, ...comparison },
+      preview,
+    } = input;
     const registry = yield* AtomRegistry.AtomRegistry;
     const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
     const session = yield* currentSession();
@@ -338,10 +348,18 @@ export function createReviewEnvironmentAtoms<R, E>(
         ),
       file,
     ) ?? { additions: 0, deletions: 0 };
+    const priorityKey = diffFilePatchKey(input.cacheKey, file);
     return yield* Effect.request(
-      new FilePatchRequest({ comparison, file, stat, session, supervisor }),
+      new FilePatchRequest({
+        priorityKey,
+        comparison,
+        file,
+        stat,
+        session,
+        supervisor,
+      }),
       patchResolver,
-    );
+    ).pipe(Effect.ensuring(Effect.sync(() => patchReads.finish(priorityKey))));
   });
   // A file patch is a slice of the comparison its preview generated. Each newly settled preview
   // re-reads a loaded patch unless the server fingerprinted both from the same file content.
@@ -425,8 +443,11 @@ export function createReviewEnvironmentAtoms<R, E>(
         input.preview === undefined
           ? undefined
           : previewRevision({ environmentId, input: input.preview }, input.request.file, patch),
-      execute: (input: ReviewFilePatchInput) => requestPatch(input.request, input.preview),
+      execute: (input: ReviewFilePatchInput) => requestPatch(input),
     }),
+    /** A file the user asked for: its patch read goes ahead of background loads. */
+    prioritizeDiffFilePatch: (scope: string, file: Pick<ReviewFile, "path" | "previousPath">) =>
+      patchReads.prioritize(diffFilePatchKey(scope, file)),
     diffFileContents: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:review:diff-file-contents",
       tag: WS_METHODS.reviewGetDiffFileContents,
