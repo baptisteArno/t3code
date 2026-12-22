@@ -56,6 +56,10 @@ function useChangedFiles(params: PullRequestDiffParams) {
   const reviewDraft = usePullRequestReviewDraft(params);
   const filter = usePullRequestFileFilter(
     diff.parsed,
+    {
+      environmentId: params.environmentId,
+      workspaceRoot: detail.data?.workspaceRoot ?? null,
+    },
     viewed,
     undefined,
     reviewDraft.draft.comments.map((comment) => comment.path),
@@ -126,15 +130,13 @@ function describeFiles(
             )}`,
           ),
     filter.hideTestFiles
-      ? resolve(
-          msg`${plural(
-            { count: filter.hiddenCount },
-            {
-              one: part`${{ count: filter.hiddenCount }} test file hidden`,
-              other: part`${{ count: filter.hiddenCount }} test files hidden`,
-            },
-          )}`,
-        )
+      ? filter.rules.hidden.length > 0
+        ? resolve(
+            msg`${plural({ count: filter.hiddenCount }, { one: part`${{ count: filter.hiddenCount }} file hidden`, other: part`${{ count: filter.hiddenCount }} files hidden` })}`,
+          )
+        : resolve(
+            msg`${plural({ count: filter.hiddenCount }, { one: part`${{ count: filter.hiddenCount }} test file hidden`, other: part`${{ count: filter.hiddenCount }} test files hidden` })}`,
+          )
       : resolve(msg("Test files included")),
   ]
     .filter(Boolean)
@@ -246,7 +248,10 @@ function FileFilterMenu({ filter }: { readonly filter: ChangedFiles["filter"] })
       actions={[
         {
           id: "hide-tests",
-          title: gt`Hide test files`,
+          title:
+            filter.rules.hidden.length > 0
+              ? gt`Hide test files and ${{ setting: "t3.json hiddenFiles" }}`
+              : gt`Hide test files`,
           image: "line.3.horizontal.decrease",
           state: filter.hideTestFiles ? "on" : "off",
         },
@@ -294,9 +299,27 @@ function NoVisibleFiles({ files }: { readonly files: ChangedFiles }) {
   if (parsed.kind === "files") {
     return parsed.files.length === 0 && filter.hiddenCount > 0 ? (
       <EmptyState
-        title={diff.nextCursor ? gt`No non-test files loaded yet` : gt`Only test files changed`}
-        detail={gt`Test files are hidden from this review.`}
-        action={<Button label={gt`Show test files`} tone="contrast" onPress={filter.showAll} />}
+        title={
+          filter.rules.hidden.length > 0
+            ? diff.nextCursor
+              ? gt`No visible files loaded yet`
+              : gt`Only hidden files changed`
+            : diff.nextCursor
+              ? gt`No non-test files loaded yet`
+              : gt`Only test files changed`
+        }
+        detail={
+          filter.rules.hidden.length > 0
+            ? gt`Test files and ${{ setting: "t3.json hiddenFiles" }} are hidden from this review.`
+            : gt`Test files are hidden from this review.`
+        }
+        action={
+          <Button
+            label={filter.rules.hidden.length > 0 ? gt`Show hidden files` : gt`Show test files`}
+            tone="contrast"
+            onPress={filter.showAll}
+          />
+        }
         variant="plain"
       />
     ) : null;
@@ -515,7 +538,10 @@ export function PullRequestFilesSheet({ route }: StaticScreenProps<PullRequestDi
             items: [
               {
                 id: "hide-tests",
-                title: gt`Hide test files`,
+                title:
+                  filter.rules.hidden.length > 0
+                    ? gt`Hide test files and ${{ setting: "t3.json hiddenFiles" }}`
+                    : gt`Hide test files`,
                 icon: "line.3.horizontal.decrease",
                 selected: filter.hideTestFiles,
                 onPress: filter.toggle,

@@ -29,10 +29,9 @@ import { reviewFileGroupSize, reviewFilePatchQueries } from "@t3tools/client-run
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { reviewEnvironment } from "../../state/review";
 import type { MessageResolver } from "../../i18n/messages";
-import {
-  filterPullRequestTestFiles,
-  shownPatchIndices,
-} from "../pull-requests/pullRequestFileFilters";
+import { diffFileRulesFromT3ProjectFile } from "@t3tools/shared/diffFileRules";
+import { useT3ProjectFileContents } from "../../state/t3-project-file";
+import { filterPullRequestFiles, shownPatchIndices } from "../pull-requests/pullRequestFileFilters";
 import { useHideTestFilesPreference } from "../pull-requests/usePullRequestFileFilter";
 
 const EMPTY_INLINE_REVIEW_COMMENTS = Object.freeze([]);
@@ -198,10 +197,14 @@ export function useReviewDiffData(input: {
     true;
   const hideTestFilesPreference = useHideTestFilesPreference();
   const { hideTestFiles } = hideTestFilesPreference;
+  const { includePath } = input;
+  const rules = diffFileRulesFromT3ProjectFile(
+    useT3ProjectFileContents(environmentId ?? null, cwd).contents,
+  );
   const lazyFiles = lazySource?.files;
   const seedIndices = useMemo(
-    () => shownPatchIndices(lazyFiles ?? [], hideTestFiles, null),
-    [lazyFiles, hideTestFiles],
+    () => shownPatchIndices(lazyFiles ?? [], rules, hideTestFiles, null, includePath),
+    [lazyFiles, rules, hideTestFiles, includePath],
   );
   const [requested, setRequested] = useState<{ scope: string; indices: number[] }>({
     scope,
@@ -267,14 +270,21 @@ export function useReviewDiffData(input: {
       setRequested((current) => {
         const previous = current.scope === scope ? current.indices : [];
         const files = lazyFiles ?? [];
-        const nearby = shownPatchIndices(files, hideTestFiles, index);
+        const nearby = shownPatchIndices(files, rules, hideTestFiles, index, includePath);
         const missing = nearby.find(
           (next) => !seedIndices.includes(next) && !previous.includes(next),
         );
         // One read of many files takes about the time of one, so the reader does not wait at each.
         const upcoming =
           readsGroups && missing !== undefined
-            ? shownPatchIndices(files, hideTestFiles, missing, REVIEW_FILE_GROUP_LIMIT)
+            ? shownPatchIndices(
+                files,
+                rules,
+                hideTestFiles,
+                missing,
+                includePath,
+                REVIEW_FILE_GROUP_LIMIT,
+              )
             : [];
         const size = reviewFileGroupSize(upcoming.map((next) => files[next]!));
         const wanted = new Set([...nearby, ...upcoming.slice(0, size)]);
@@ -294,6 +304,8 @@ export function useReviewDiffData(input: {
       seedIndices,
       hideTestFiles,
       readsGroups,
+      rules,
+      includePath,
     ],
   );
   const parsedDiff = useMemo<ReviewParsedDiff>(() => {
@@ -310,10 +322,6 @@ export function useReviewDiffData(input: {
       notice: null,
     };
   }, [lazySource, previewDiff, selectedSection, patches, messages, locale]);
-  const headerDiffSummary = useMemo(
-    () => formatHeaderDiffSummary(parsedDiff, selectedSection?.files),
-    [parsedDiff, selectedSection?.files],
-  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- queued comments live in the composer draft; a refreshed diff moves the lines they quote, so their chip, range and excerpt follow
   useEffect(() => {
     if (!threadKey || !selectedSectionId || parsedDiff.kind !== "files") return;
@@ -336,19 +344,23 @@ export function useReviewDiffData(input: {
       (comment) => comment.sectionId === selectedSectionId && comment.text.trim().length > 0,
     );
   }, [inlineReviewComments, selectedSectionId]);
-  const { includePath } = input;
   const shownDiff = useMemo(
-    () => filterPullRequestTestFiles(parsedDiff, hideTestFiles, includePath),
-    [parsedDiff, hideTestFiles, includePath],
+    () => filterPullRequestFiles(parsedDiff, rules, hideTestFiles, includePath),
+    [parsedDiff, rules, hideTestFiles, includePath],
   );
-  const fileFilter = {
-    ...hideTestFilesPreference,
-    parsed: shownDiff,
-    hiddenCount:
-      parsedDiff.kind === "files" && shownDiff.kind === "files"
-        ? parsedDiff.fileCount - shownDiff.fileCount
-        : 0,
-  };
+  const hiddenCount =
+    parsedDiff.kind === "files" && shownDiff.kind === "files"
+      ? parsedDiff.fileCount - shownDiff.fileCount
+      : 0;
+  const fileFilter = { ...hideTestFilesPreference, rules, parsed: shownDiff, hiddenCount };
+  // Like the web Diff panel, the totals leave out the files the toggle hides.
+  const headerDiffSummary = useMemo(
+    () =>
+      hiddenCount > 0
+        ? formatHeaderDiffSummary(shownDiff)
+        : formatHeaderDiffSummary(parsedDiff, selectedSection?.files),
+    [hiddenCount, shownDiff, parsedDiff, selectedSection?.files],
+  );
   const nativeReviewDiffData = getCachedNativeReviewDiffData({
     parsedDiff: fileFilter.parsed,
     comments: selectedSectionInlineComments,

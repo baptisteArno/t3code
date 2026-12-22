@@ -4,6 +4,7 @@ import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { BUILT_IN_DIFF_FILE_RULES } from "@t3tools/shared/diffFileRules";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -73,6 +74,7 @@ function Probe({
     previewInput: { cwd: "/project", metadataOnly: true },
     preview: null,
     startsFolded: true,
+    fileRules: BUILT_IN_DIFF_FILE_RULES,
   });
   if (restore) {
     // Like a post-render scroll restore whose position is beyond the patches loaded so far.
