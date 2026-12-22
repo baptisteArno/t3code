@@ -10,6 +10,15 @@ export interface ReviewTreeFile {
   readonly deletions: number;
 }
 
+export type ReviewTreeEntry =
+  | ReviewTreeFile
+  | {
+      readonly id: string;
+      readonly path: string;
+      readonly status: null;
+      readonly workspacePath: string;
+    };
+
 export type ReviewTreeRow =
   | {
       readonly kind: "directory";
@@ -22,7 +31,7 @@ export type ReviewTreeRow =
     }
   | {
       readonly kind: "file";
-      readonly file: ReviewTreeFile;
+      readonly file: ReviewTreeEntry;
       readonly name: string;
       readonly depth: number;
     };
@@ -44,14 +53,14 @@ export function reviewFileStatus(changeType: ReviewRenderableFile["changeType"])
 interface DirectoryNode {
   readonly path: string;
   // Insertion order is diff order, so the tree lists entries where the diff first reaches them.
-  readonly children: Map<string, DirectoryNode | ReviewTreeFile>;
+  readonly children: Map<string, DirectoryNode | ReviewTreeEntry>;
 }
 
-function isDirectory(node: DirectoryNode | ReviewTreeFile): node is DirectoryNode {
+function isDirectory(node: DirectoryNode | ReviewTreeEntry): node is DirectoryNode {
   return "children" in node;
 }
 
-function buildDirectoryTree(files: ReadonlyArray<ReviewTreeFile>): DirectoryNode {
+function buildDirectoryTree(files: ReadonlyArray<ReviewTreeEntry>): DirectoryNode {
   const root: DirectoryNode = { path: "", children: new Map() };
   for (const file of files) {
     const segments = file.path.split("/").filter(Boolean);
@@ -72,7 +81,7 @@ function buildDirectoryTree(files: ReadonlyArray<ReviewTreeFile>): DirectoryNode
 
 /** Rows in display order, like the web diff tree: compacted directories, hidden while collapsed. */
 export function flattenReviewFileTree(
-  files: ReadonlyArray<ReviewTreeFile>,
+  files: ReadonlyArray<ReviewTreeEntry>,
   collapsedPaths: ReadonlySet<string>,
 ): ReadonlyArray<ReviewTreeRow> {
   const rows: ReviewTreeRow[] = [];

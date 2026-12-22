@@ -55,6 +55,7 @@ function rememberHandledReveal(
 interface DiffFileTreeProps {
   readonly iconTheme?: DiffFileRules["iconTheme"];
   readonly entries: ReadonlyArray<DiffFileTreeEntry>;
+  readonly siblingPaths?: ReadonlyArray<string>;
   readonly expansionKey?: string | undefined;
   readonly onSelectFile: (path: string) => void;
   readonly selectedPath?: string | null;
@@ -67,6 +68,7 @@ interface DiffFileTreeProps {
 
 export function DiffFileTree({
   entries,
+  siblingPaths,
   iconTheme,
   expansionKey,
   onSelectFile,
@@ -79,7 +81,7 @@ export function DiffFileTree({
 }: DiffFileTreeProps) {
   const gt = useGT();
   const { resolvedTheme } = useTheme();
-  const paths = entries.map((entry) => entry.path);
+  const paths = entries.map((entry) => entry.path).concat(siblingPaths ?? []);
   const presented = diffFileTreeModel(paths, iconTheme);
   const modelPaths = presented.paths;
   const icons = presented.icons;
@@ -123,7 +125,10 @@ export function DiffFileTree({
     paths: [],
     search: false,
     sort: ordering.sort,
-    unsafeCSS: PIERRE_TREE_UNSAFE_CSS,
+    unsafeCSS: `${PIERRE_TREE_UNSAFE_CSS}
+      [data-item-type='file']:not([data-item-git-status]) > [data-item-section='content'] {
+        color: var(--trees-fg-muted);
+      }`,
   });
   const syncedSelectionModelRef = useRef<typeof model | null>(null);
   // The folders shown under expansionKey that already have their saved state applied.

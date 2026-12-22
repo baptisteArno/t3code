@@ -297,7 +297,15 @@ export function useReviewSections(input: {
     }
   };
 
+  const fileCwd = selectedSection?.kind === "turn" ? threadCwd : gitCwd;
   return {
+    canReadFiles,
+    fileCwd,
+    repositoryRoot:
+      (selectedSection?.kind === "turn" ? rootStatus : gitStatus).data?.workingTree.rootPath ??
+      (selectedThreadProject?.workspaceRoot === fileCwd
+        ? selectedThreadProject?.repositoryIdentity?.rootPath
+        : undefined),
     error:
       (selectedSection?.kind === "turn"
         ? activeTurnDiff.error
