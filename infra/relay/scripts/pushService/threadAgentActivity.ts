@@ -3,7 +3,7 @@ import {
   type OrchestrationV2ShellStreamItem,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import type { RelayAgentActivityState } from "@t3tools/contracts/relay";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
@@ -17,7 +17,18 @@ import * as DateTime from "effect/DateTime";
 
 export type NeedsYouThread = Parameters<typeof threadNeedsYouNow>[0];
 
+/** Where to read what a notification about the thread says. */
+export interface NotificationSource {
+  readonly projectTitle: string;
+  readonly workspaceRoot: string;
+  readonly latestRunId: RunId | null;
+  readonly lastError: string | null;
+  /** The request the thread waits on, which may be a subagent's in its own thread. */
+  readonly request: { readonly threadId: ThreadId; readonly requestId: string } | null;
+}
+
 export interface ThreadAgentActivity {
+  readonly source: NotificationSource;
   readonly pinned: boolean;
   readonly state: RelayAgentActivityState | null;
   /** The subagent request behind the state's wait, when the thread isn't waiting itself. */
@@ -82,8 +93,8 @@ function topLevelThreadId(
 
 function pendingSubagentRequests(
   threads: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>,
-): Map<ThreadId, SubagentRequestAwareness> {
-  const requests = new Map<ThreadId, SubagentRequestAwareness>();
+): Map<ThreadId, SubagentRequestAwareness & { readonly threadId: ThreadId }> {
+  const requests: ReturnType<typeof pendingSubagentRequests> = new Map();
   for (const child of threads.values()) {
     const wait = child.archivedAt === null ? subagentUserWait(child) : null;
     if (wait === null) continue;
@@ -92,6 +103,7 @@ function pendingSubagentRequests(
     const current = requests.get(parentId);
     if (current === undefined || DateTime.isGreaterThan(child.updatedAt, current.updatedAt)) {
       requests.set(parentId, {
+        threadId: child.id,
         requestId: wait.id,
         updatedAt: child.updatedAt,
         waitsForInput: wait.waitsForInput,
@@ -104,7 +116,10 @@ function pendingSubagentRequests(
 /** What each listed thread of one environment shows, as the server would publish it to the relay. */
 export function environmentAgentActivity(input: {
   readonly environmentId: EnvironmentId;
-  readonly projects: ReadonlyMap<string, Pick<OrchestrationProjectShell, "title">>;
+  readonly projects: ReadonlyMap<
+    string,
+    Pick<OrchestrationProjectShell, "title" | "workspaceRoot">
+  >;
   readonly threads: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>;
   /** Limits the result to these threads; the others are left out, not cleared. */
   readonly only?: ReadonlySet<ThreadId>;
@@ -130,7 +145,17 @@ export function environmentAgentActivity(input: {
         : null;
     const published = snoozedCompletion(thread, state) ? null : state;
     const unsettledCompletion = unsettled?.phase === "completed" ? unsettled : null;
+    const ownRequest = thread.pendingRuntimeRequest;
     activity.set(thread.id, {
+      source: {
+        projectTitle: project.title,
+        workspaceRoot: project.workspaceRoot,
+        latestRunId: thread.latestRunId,
+        lastError: thread.lastError ?? null,
+        request: childDrivesWait
+          ? { threadId: subagentRequest.threadId, requestId: subagentRequest.requestId }
+          : ownRequest && { threadId: thread.id, requestId: ownRequest.id },
+      },
       pinned: thread.pinnedAt != null,
       state: published,
       subagentRequestId: childDrivesWait ? subagentRequest.requestId : null,

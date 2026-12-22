@@ -61,7 +61,7 @@ const shell_ = (
 const activityFor = (threads: ReadonlyArray<OrchestrationV2ThreadShell>) =>
   environmentAgentActivity({
     environmentId,
-    projects: new Map([[projectId, { title: "t3code" }]]),
+    projects: new Map([[projectId, { title: "t3code", workspaceRoot: "/repo" }]]),
     threads: new Map(threads.map((thread) => [thread.id, thread])),
   });
 

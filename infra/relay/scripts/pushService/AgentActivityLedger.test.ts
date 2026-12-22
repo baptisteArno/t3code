@@ -33,6 +33,13 @@ const activity = (
 ): ThreadAgentActivity => ({
   state: value,
   pinned: false,
+  source: {
+    projectTitle: "t3code",
+    workspaceRoot: "/repo",
+    latestRunId: null,
+    lastError: null,
+    request: null,
+  },
   subagentRequestId: null,
   unsettledCompletion: null,
   completedThread: null,

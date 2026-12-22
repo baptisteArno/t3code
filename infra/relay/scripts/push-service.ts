@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- NodeHttpServer needs node:http.
 import * as NodeHttp from "node:http";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -32,7 +33,13 @@ const PushServiceConfigFile = Schema.Struct({
     bundleId: Schema.String,
   }),
   environments: Schema.Array(
-    Schema.Struct({ label: Schema.String, wsUrl: Schema.String, tokenFile: Schema.String }),
+    Schema.Struct({
+      label: Schema.String,
+      wsUrl: Schema.String,
+      tokenFile: Schema.String,
+      /** Lets notification buttons reply to, answer, approve in and snooze its threads. */
+      allowActions: Schema.optionalKey(Schema.Boolean),
+    }),
   ),
 });
 const decodeConfig = Schema.decodeUnknownEffect(Schema.fromJsonString(PushServiceConfigFile));
@@ -105,7 +112,7 @@ const main = Effect.gen(function* () {
       }),
     ),
     Layer.provide(ApnsClient.layer),
-    Layer.provide([ApnsProviderTokens.layer, FetchHttpClient.layer]),
+    Layer.provide([ApnsProviderTokens.layer, FetchHttpClient.layer, NodeCrypto.layer]),
   );
   const layerHttp = HttpRouter.serve(
     HttpApiBuilder.layer(PushServiceApi).pipe(
@@ -133,7 +140,12 @@ const main = Effect.gen(function* () {
     }),
   );
 
-  return yield* Layer.launch(Layer.mergeAll(layerHttp, layerWork).pipe(Layer.provide(layerPush)));
+  return yield* Layer.launch(
+    Layer.mergeAll(layerHttp, layerWork).pipe(
+      Layer.provide(layerPush),
+      Layer.provide(FetchHttpClient.layer),
+    ),
+  );
 });
 
 NodeRuntime.runMain(main.pipe(Effect.provide(NodeServices.layer)));

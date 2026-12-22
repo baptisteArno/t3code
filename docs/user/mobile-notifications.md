@@ -22,6 +22,20 @@ Change any category independently. Unpin a thread to apply the usual filters to 
 
 On web and desktop, enable system or in-app notifications under **Settings → General → Notifications**. Choose **Only notifications sent by agents** to silence automatic alerts, or **Only when a thread needs you** to silence agent messages.
 
+### Read and answer from the alert
+
+On these iPhone builds, an alert shows the agent’s question, the command it wants to run, the error, or the start of its reply, with the project’s icon. When the agent’s reply or message includes a PNG, JPEG or GIF file saved on its computer, such as a screenshot, the opened alert shows it too.
+
+Touch and hold an alert, or pull it down, to act without opening the app:
+
+- **Question**: choose an answer or write your own. Open the thread for questions with several parts or several choices.
+- **Approval**: choose **Approve** or **Decline**. The buttons appear only for a Claude or Codex command that the alert shows in full. For anything else, such as a file change, open the thread to read it first.
+- **Finished work, failure or message**: choose **Reply** to send the next message, or **Snooze for 1 hour**.
+
+Your iPhone must be unlocked, and it needs to reach the push service, over Tailscale for example, to load images and send answers. If an answer cannot be sent, a new alert tells you. Buttons stop working after 7 days, or as soon as the question is answered elsewhere.
+
+Alerts can show code, commands and replies on your lock screen, and their text passes through Apple’s push service. To hide it until you unlock, open **Settings → Notifications → Show Previews** on your iPhone and choose **When Unlocked**.
+
 Alerts are live only. Snoozing a thread can silence alerts. While you are active in the desktop app, the iPhone stays quiet. Live Activities still update silently.
 
 ## Live updates and widgets

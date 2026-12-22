@@ -39,6 +39,7 @@ import {
   pruneIncomingShareImports,
   startIncomingShareInbox,
 } from "./features/sharing/IncomingShareProvider";
+import { registerNotificationActions } from "./features/agent-awareness/notificationActions";
 import {
   installAgentNotificationNavigation,
   setAgentNotificationPathname,
@@ -386,14 +387,17 @@ function SplashScreenCoordinator({
   return null;
 }
 
-function QuickActionsLanguage() {
+function SystemActionsLanguage() {
   const locale = useLocale();
   const publishedLocale = useRef<string | undefined>(undefined);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the launcher keeps quick action titles from the last publish, so a language switch republishes them
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the system keeps launcher and notification action titles from the last publish, so a language switch republishes them
   useEffect(() => {
-    if (Platform.OS !== "android" || publishedLocale.current === locale) return;
+    if (publishedLocale.current === locale) return;
     publishedLocale.current = locale;
-    republishAppShortcuts();
+    if (Platform.OS === "android") republishAppShortcuts();
+    void registerNotificationActions().catch((error: unknown) => {
+      console.warn("[notifications] failed to register notification actions", error);
+    });
   }, [locale]);
   return null;
 }
@@ -427,7 +431,7 @@ function AppContent() {
   return (
     <>
       {hasCloudPublicConfig() ? <ConnectLaunch /> : <SplashScreenCoordinator />}
-      <QuickActionsLanguage />
+      <SystemActionsLanguage />
       <SubscriptionUsageCoordinator />
       <ConnectDeviceApprovalCoordinator />
       <GestureHandlerRootView

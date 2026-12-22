@@ -1,6 +1,10 @@
-import type { AgentNotification } from "@t3tools/contracts/orchestrationV2";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { PushServicePresenceReport } from "@t3tools/contracts/pushService";
+import { CommandId, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { AgentNotification, OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type {
+  NotificationActionRequest,
+  PushServicePresenceReport,
+} from "@t3tools/contracts/pushService";
 import type {
   RelayAgentActivityAggregateState,
   RelayAgentActivityState,
@@ -13,18 +17,25 @@ import {
   buildAgentAwarenessDeepLink,
   RecentAgentNotifications,
 } from "@t3tools/shared/agentAwareness";
+import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 
 import {
   makeAggregateState,
+  statusForPhase,
   TERMINAL_AGENT_ACTIVITY_DISPLAY_TTL_MS,
 } from "../../src/agentActivity/agentActivityAggregate.ts";
 import { isTerminalPhase } from "../../src/agentActivity/agentActivityPayloads.ts";
@@ -37,6 +48,14 @@ import {
   type ChosenDelivery,
   type DeliveryOutcome,
 } from "./deliveries.ts";
+import type { EnvironmentConnection } from "./EnvironmentConnection.ts";
+import {
+  agentAlertContent,
+  notificationContent,
+  NotificationTarget,
+  type NotificationContent,
+} from "./notificationContent.ts";
+import { richNotificationPayload } from "./notificationPayload.ts";
 import type { ThreadAgentActivity } from "./threadAgentActivity.ts";
 
 // A desktop app reports every 30 s while active, so one lost report does not let alerts ring.
@@ -48,7 +67,32 @@ const PERMANENT_APNS_TOKEN_REASONS = new Set([
   "Unregistered",
 ]);
 
-const PushState = Schema.Struct({ devices: Schema.Array(PushDevice) });
+// The notification goes out with its short text when the environment is slower than this.
+const CONTENT_TIMEOUT = "3 seconds";
+// Alerts leave one at a time, so an environment that timed out is not waited for again at once.
+const CONTENT_RETRY_MS = 60_000;
+const IMAGE_TIMEOUT = "15 seconds";
+// Under the app's own limit, which has to fit in the background time iOS grants.
+const ACTION_TIMEOUT = "8 seconds";
+const ACTION_TTL_MS = 7 * 24 * 60 * 60_000;
+const SNOOZE_MS = 60 * 60_000;
+const MAX_ACTIONS = 300;
+const MAX_IMAGES = 300;
+
+/** What the buttons of one sent notification may act on. */
+const SentAction = Schema.Struct({
+  id: Schema.String,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  target: NotificationTarget,
+  expiresAt: Schema.Number,
+});
+type SentAction = typeof SentAction.Type;
+
+const PushState = Schema.Struct({
+  devices: Schema.Array(PushDevice),
+  actions: Schema.optionalKey(Schema.Array(SentAction)),
+});
 const decodePushState = Schema.decodeUnknownEffect(Schema.fromJsonString(PushState));
 const encodePushState = Schema.encodeEffect(Schema.fromJsonString(PushState));
 
@@ -69,6 +113,79 @@ function outcomeOf(result: ApnsClient.ApnsDeliveryResult): DeliveryOutcome {
       result.reason !== undefined &&
       PERMANENT_APNS_TOKEN_REASONS.has(result.reason));
   return permanent ? "token-invalid" : "failed";
+}
+
+export class NotificationActionError extends Schema.TaggedError<NotificationActionError>()(
+  "NotificationActionError",
+  { reason: Schema.Literals(["expired", "refused", "unreachable"]) },
+) {
+  override get message(): string {
+    return `The notification action failed: ${this.reason}.`;
+  }
+}
+
+const actionKey = (request: NotificationActionRequest) =>
+  new TextEncoder().encode(JSON.stringify([request.actionId, request.action]));
+
+/** The command an action stands for, or null when its notification never offered it. */
+function commandFor(
+  sent: SentAction,
+  action: NotificationActionRequest["action"],
+  commandId: CommandId,
+  nowMs: number,
+): OrchestrationV2Command | null {
+  const { target, threadId } = sent;
+  switch (target.type) {
+    case "thread":
+      if (action.type === "snooze") {
+        return {
+          type: "thread.snooze",
+          commandId,
+          threadId,
+          snoozedUntil: DateTime.formatIso(DateTime.makeUnsafe(nowMs + SNOOZE_MS)),
+        };
+      }
+      if (action.type !== "reply") return null;
+      return {
+        type: "message.dispatch",
+        commandId,
+        createdBy: "user",
+        creationSource: "mobile",
+        threadId,
+        messageId: MessageId.make(commandId),
+        text: action.text,
+        attachments: [],
+        deliveryIntent: "auto",
+        dispatchMode: { type: "start_immediately" },
+      };
+    case "question": {
+      const answer =
+        action.type === "choose"
+          ? target.choices[action.option]
+          : action.type === "reply" && target.allowsReply
+            ? action.text
+            : undefined;
+      if (answer === undefined) return null;
+      return {
+        type: "runtime-request.respond",
+        commandId,
+        threadId: target.threadId,
+        requestId: target.requestId,
+        answers: { [target.questionId]: answer },
+        creationSource: "mobile",
+      };
+    }
+    case "approval":
+      if (action.type !== "approve" && action.type !== "decline") return null;
+      return {
+        type: "runtime-request.respond",
+        commandId,
+        threadId: target.threadId,
+        requestId: target.requestId,
+        decision: action.type === "approve" ? "accept" : "decline",
+        creationSource: "mobile",
+      };
+  }
 }
 
 export class PushServiceSettings extends Context.Service<
@@ -109,6 +226,15 @@ export class PushService extends Context.Service<
       readonly activity: ReadonlyMap<ThreadId, ThreadAgentActivity | null>;
       readonly replace: boolean;
     }) => Effect.Effect<void>;
+    /** Lets notifications read from and act on an environment until the scope closes. */
+    readonly connect: (
+      environmentId: EnvironmentId,
+      connection: EnvironmentConnection,
+    ) => Effect.Effect<void, never, Scope.Scope>;
+    readonly notificationImage: (imageId: string) => Effect.Effect<Uint8Array | null>;
+    readonly act: (
+      request: NotificationActionRequest,
+    ) => Effect.Effect<void, NotificationActionError>;
     /** Drops an environment's pending confirmations when its connection is lost. */
     readonly suspend: (environmentId: EnvironmentId) => Effect.Effect<void>;
     readonly endIdleLiveActivities: Effect.Effect<void>;
@@ -119,6 +245,8 @@ const make = Effect.gen(function* () {
   const settings = yield* PushServiceSettings;
   const fs = yield* FileSystem.FileSystem;
   const apns = yield* ApnsClient.ApnsClient;
+  const digest = yield* Digest.Digest;
+  const random = yield* SecureRandom.SecureRandom;
   const scope = yield* Effect.scope;
   const lock = yield* Semaphore.make(1);
   const ledger = new AgentActivityLedger();
@@ -126,6 +254,17 @@ const make = Effect.gen(function* () {
   // Two configured routes may carry the same environment's live alert.
   const seenAlertIds = new Set<string>();
   const recent = new RecentAgentNotifications();
+  // Two configured routes may reach the same environment, with different rights.
+  const connections = new Map<EnvironmentId, ReadonlyArray<EnvironmentConnection>>();
+  const connectionTo = (environmentId: EnvironmentId) => {
+    const routes = connections.get(environmentId);
+    return routes?.find((route) => route.allowActions) ?? routes?.at(-1);
+  };
+  const readAgainAt = new Map<EnvironmentId, number>();
+  const images = new Map<
+    string,
+    { readonly environmentId: EnvironmentId; readonly resource: AssetResource }
+  >();
   const activeDesktops = new Map<string, number>();
   const desktopActive = (nowMs: number) => {
     for (const [clientId, expiresAt] of activeDesktops) {
@@ -147,10 +286,11 @@ const make = Effect.gen(function* () {
               })
             : Effect.void,
         ),
-        Effect.as({ devices: [] }),
+        Effect.as<typeof PushState.Type>({ devices: [] }),
       ),
     ),
   );
+  const actions = new Map((stored.actions ?? []).map((action) => [action.id, action]));
   const devices = new Map<string, PushDevice>();
   const bundleIdFor = (device: PushDevice) => device.bundleId ?? settings.apns.bundleId;
   const register = (device: PushDevice) => {
@@ -171,7 +311,7 @@ const make = Effect.gen(function* () {
   };
 
   const write = Effect.fnUntraced(function* (saved: ReadonlyArray<PushDevice>) {
-    const json = yield* encodePushState({ devices: saved });
+    const json = yield* encodePushState({ devices: saved, actions: [...actions.values()] });
     const temporary = `${settings.stateFile}.tmp`;
     yield* fs.writeFileString(temporary, json);
     yield* fs.rename(temporary, settings.stateFile);
@@ -195,6 +335,118 @@ const make = Effect.gen(function* () {
     environment: device.apsEnvironment satisfies RelayApnsEnvironment,
   });
 
+  const trim = (map: Map<string, unknown>, max: number) => {
+    while (map.size > max) map.delete(map.keys().next().value!);
+  };
+  const imageFor = Effect.fnUntraced(function* (
+    environmentId: EnvironmentId,
+    resource: AssetResource,
+  ) {
+    const id = yield* Effect.orDie(random.uuidV4());
+    images.set(id, { environmentId, resource });
+    trim(images, MAX_IMAGES);
+    return id;
+  });
+
+  /** What the notification says, read from its environment; its short text when that fails. */
+  const contentOf = Effect.fnUntraced(function* (
+    delivery: Extract<ChosenDelivery, { kind: "push_notification" }>,
+    nowMs: number,
+  ) {
+    const { notification } = delivery;
+    if (notification.phase === undefined) {
+      return agentAlertContent({ body: notification.body, imagePath: delivery.imagePath });
+    }
+    const environmentId = EnvironmentId.make(notification.environmentId);
+    const threadId = ThreadId.make(notification.threadId);
+    const source = ledger.activity(environmentId, threadId)?.source;
+    const connection = connectionTo(environmentId);
+    const done = notification.phase === "completed" || notification.phase === "failed";
+    const short: NotificationContent = {
+      body: statusForPhase(notification.phase),
+      imagePath: null,
+      target: done ? { type: "thread" } : null,
+      choiceLabels: [],
+    };
+    if (source === undefined || connection === undefined) return short;
+    if ((readAgainAt.get(environmentId) ?? 0) > nowMs) return short;
+    const { phase } = notification;
+    const readable =
+      phase === "failed"
+        ? Effect.succeedSome({ runtimeRequests: [], turnItems: [] })
+        : connection
+            .readThread(done ? threadId : (source.request?.threadId ?? threadId))
+            .pipe(Effect.timeoutOption(CONTENT_TIMEOUT));
+    return yield* readable.pipe(
+      Effect.map((thread) => {
+        if (Option.isNone(thread)) {
+          readAgainAt.set(environmentId, nowMs + CONTENT_RETRY_MS);
+          return short;
+        }
+        const content = notificationContent({ phase, source, thread: thread.value });
+        return content ? { ...content, body: content.body || short.body } : short;
+      }),
+      // An answer this service cannot decode is a defect, and the ledger never publishes twice.
+      Effect.catchCause((cause) =>
+        Effect.logWarning("push service could not read a notification's thread", {
+          error: String(Cause.squash(cause)),
+        }).pipe(Effect.as(short)),
+      ),
+    );
+  });
+
+  const notificationRequest = Effect.fnUntraced(function* (
+    delivery: Extract<ChosenDelivery, { kind: "push_notification" }>,
+    content: NotificationContent,
+    nowMs: number,
+  ) {
+    const { notification } = delivery;
+    const environmentId = EnvironmentId.make(notification.environmentId);
+    const threadId = ThreadId.make(notification.threadId);
+    const activity = ledger.activity(environmentId, threadId);
+    const connection = connectionTo(environmentId);
+    let actionId: string | null = null;
+    if (content.target !== null && connection?.allowActions) {
+      actionId = yield* Effect.orDie(random.uuidV4());
+      for (const [id, action] of actions) if (action.expiresAt <= nowMs) actions.delete(id);
+      actions.set(actionId, {
+        id: actionId,
+        environmentId,
+        threadId,
+        target: content.target,
+        expiresAt: nowMs + ACTION_TTL_MS,
+      });
+      trim(actions, MAX_ACTIONS);
+      // Saved before it is sent: a button must keep working after a restart.
+      yield* persistBestEffort;
+    }
+    return {
+      token: delivery.token,
+      priority: "10" as const,
+      payload: richNotificationPayload({
+        notification,
+        content,
+        actionId,
+        projectTitle: activity?.source.projectTitle ?? null,
+        imageId:
+          content.imagePath && connection
+            ? yield* imageFor(environmentId, {
+                _tag: "media-file",
+                threadId,
+                path: content.imagePath,
+              })
+            : null,
+        iconId:
+          activity && connection
+            ? yield* imageFor(environmentId, {
+                _tag: "project-favicon",
+                cwd: activity.source.workspaceRoot,
+              })
+            : null,
+      }),
+    };
+  });
+
   // Untraced: every APNs call below already opens its own relay.apns.* span.
   const send = Effect.fnUntraced(
     function* (device: PushDevice, delivery: ChosenDelivery, nowMs: number) {
@@ -205,10 +457,11 @@ const make = Effect.gen(function* () {
           ? yield* apns.sendPushNotificationRequest({
               credentials,
               issuedAtUnixSeconds,
-              request: apns.makePushNotificationRequest({
-                token: delivery.token,
-                notification: delivery.notification,
-              }),
+              request: yield* notificationRequest(
+                delivery,
+                yield* contentOf(delivery, nowMs),
+                nowMs,
+              ),
             })
           : yield* apns.sendLiveActivityRequest({
               credentials,
@@ -235,10 +488,10 @@ const make = Effect.gen(function* () {
       });
       return outcome;
     },
-    Effect.catch((error) =>
-      Effect.logError("push service delivery failed", { error }).pipe(
-        Effect.as<DeliveryOutcome>("failed"),
-      ),
+    Effect.catchCause((cause) =>
+      Effect.logError("push service delivery failed", {
+        error: String(Cause.squash(cause)),
+      }).pipe(Effect.as<DeliveryOutcome>("failed")),
     ),
   );
 
@@ -440,7 +693,14 @@ const make = Effect.gen(function* () {
               ((preferences.notifyOnAgentMessage ?? preferences.notifyOnCompletion) ||
                 (preferences.notifyOnPinned &&
                   ledger.activity(environmentId, alert.threadId)?.pinned))
-                ? [{ kind: "push_notification", token: pushToken, notification }]
+                ? [
+                    {
+                      kind: "push_notification",
+                      token: pushToken,
+                      notification,
+                      imagePath: alert.imagePath,
+                    },
+                  ]
                 : [],
             (deviceId, sentAt) => recent.remember(environmentId, alert, sentAt, deviceId),
           );
@@ -460,6 +720,70 @@ const make = Effect.gen(function* () {
           yield* scheduleConfirmation(result.nextDeadline);
         }),
       );
+    }),
+    connect: Effect.fn("PushService.connect")((environmentId, connection) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          readAgainAt.delete(environmentId);
+          connections.set(environmentId, [...(connections.get(environmentId) ?? []), connection]);
+        }),
+        () =>
+          Effect.sync(() => {
+            const others = connections.get(environmentId)?.filter((route) => route !== connection);
+            if (others?.length) connections.set(environmentId, others);
+            else connections.delete(environmentId);
+          }),
+      ).pipe(Effect.asVoid),
+    ),
+    notificationImage: Effect.fn("PushService.notificationImage")(function* (imageId) {
+      const image = images.get(imageId);
+      const connection = image && connectionTo(image.environmentId);
+      if (connection === undefined || image === undefined) return null;
+      return yield* connection.readAsset(image.resource).pipe(
+        Effect.timeoutOption(IMAGE_TIMEOUT),
+        Effect.map(Option.getOrNull),
+        Effect.catch((error) =>
+          Effect.logWarning("push service could not read a notification image", {
+            error: error.message,
+          }).pipe(Effect.as(null)),
+        ),
+      );
+    }),
+    act: Effect.fn("PushService.act")(function* ({ actionId, action }) {
+      const nowMs = yield* Clock.currentTimeMillis;
+      const sent = actions.get(actionId);
+      if (sent === undefined || sent.expiresAt <= nowMs) {
+        return yield* new NotificationActionError({ reason: "expired" });
+      }
+      // The same action always makes the same command, so the phone may safely send it again.
+      const key = yield* digest.digest(Digest.sha256, actionKey({ actionId, action }));
+      const commandId = CommandId.make(`push-action:${Hex.encode(key)}`);
+      const command = commandFor(sent, action, commandId, nowMs);
+      if (command === null) return yield* new NotificationActionError({ reason: "refused" });
+      const connection = connectionTo(sent.environmentId);
+      if (connection === undefined || !connection.allowActions) {
+        return yield* new NotificationActionError({ reason: "unreachable" });
+      }
+      yield* connection.dispatch(command).pipe(
+        Effect.timeout(ACTION_TIMEOUT),
+        Effect.tapError((error) =>
+          Effect.logWarning("push service action failed", {
+            action: action.type,
+            error: error.message,
+          }),
+        ),
+        Effect.mapError(
+          (error) =>
+            new NotificationActionError({
+              reason:
+                error._tag === "EnvironmentCallError" && error.refused ? "refused" : "unreachable",
+            }),
+        ),
+      );
+      yield* Effect.logInfo("push service action", {
+        action: action.type,
+        threadId: sent.threadId,
+      });
     }),
     suspend: Effect.fn("PushService.suspend")((environmentId) =>
       lock.withPermit(Effect.sync(() => ledger.suspend(environmentId))),

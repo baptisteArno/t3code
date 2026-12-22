@@ -219,7 +219,8 @@
     "./hostRequest": "./src/hostRequest.ts",
     "./turnFoldReplies": "./src/turnFoldReplies.ts",
     "./diffFileRules": "./src/diffFileRules.ts",
-    "./alchemyDiffIcons": "./src/alchemyDiffIcons.ts"
+    "./alchemyDiffIcons": "./src/alchemyDiffIcons.ts",
+    "./markdownPlainText": "./src/markdownPlainText.ts"
   },
   "dependencies": {
     "@noble/curves": "catalog:",

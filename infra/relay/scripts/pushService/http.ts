@@ -54,6 +54,28 @@ export const layerMobileApi = HttpApiBuilder.group(
         push.registerLiveActivity(payload).pipe(Effect.as(ok)),
       )
       .handle("getAgentActivitySnapshot", () => push.snapshot)
+      .handle(
+        "notificationImage",
+        Effect.fnUntraced(function* ({ params }) {
+          const image = yield* push.notificationImage(params.imageId);
+          return image ?? (yield* new HttpApiError.NotFound({}));
+        }),
+      )
+      .handle("notificationAction", ({ payload }) =>
+        push.act(payload).pipe(
+          Effect.as(ok),
+          Effect.mapError(({ reason }) => {
+            switch (reason) {
+              case "expired":
+                return new HttpApiError.Gone({});
+              case "refused":
+                return new HttpApiError.Conflict({});
+              case "unreachable":
+                return new HttpApiError.ServiceUnavailable({});
+            }
+          }),
+        ),
+      )
       .handle("unregisterDevice", ({ params }) =>
         push.unregisterDevice(params.deviceId).pipe(Effect.as(ok)),
       );

@@ -3173,6 +3173,8 @@ export type OrchestrationV2ShellResumable = typeof OrchestrationV2ShellResumable
 export const AgentNotificationContent = Schema.Struct({
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
   message: TrimmedNonEmptyString.check(Schema.isMaxLength(240)),
+  /** Absolute path, on the thread's host, of an image to show in the alert. */
+  imagePath: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(4096))),
 });
 export const AgentNotification = Schema.Struct({
   ...AgentNotificationContent.fields,

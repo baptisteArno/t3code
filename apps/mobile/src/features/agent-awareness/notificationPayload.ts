@@ -105,6 +105,9 @@ export function routeAgentNotificationResponseOnce(input: {
   readonly response: unknown;
   readonly navigate: (deepLink: string) => void;
 }): void {
+  // T3NotificationActions already sent what a notification's own buttons do.
+  const { actionIdentifier } = input.response as { readonly actionIdentifier?: unknown };
+  if (typeof actionIdentifier === "string" && actionIdentifier.startsWith("t3.")) return;
   const responseId = identifierFromNotificationResponse(input.response);
   if (responseId && input.handledResponseIds.has(responseId)) {
     return;

@@ -1,18 +1,32 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Crypto has no generateKeyPairSync.
 import * as NodeCrypto from "node:crypto";
 
+import * as NodeCryptoLayer from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  EnvironmentId,
+  NodeId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import type {
   RelayAgentActivityState,
   RelayDeviceRegistrationRequest,
 } from "@t3tools/contracts/relay";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
+import type * as Scope from "effect/Scope";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestClock from "effect/testing/TestClock";
@@ -20,6 +34,8 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ApnsClient from "../../src/agentActivity/ApnsClient.ts";
 import * as ApnsProviderTokens from "../../src/agentActivity/ApnsProviderTokens.ts";
 import { PUBLISH_CONFIRM_MS } from "./AgentActivityLedger.ts";
+import type { EnvironmentConnection } from "./EnvironmentConnection.ts";
+import type { NotificationThread } from "./notificationContent.ts";
 import * as PushService from "./PushService.ts";
 import type { NeedsYouThread, ThreadAgentActivity } from "./threadAgentActivity.ts";
 
@@ -40,9 +56,11 @@ interface SentRequest {
   readonly payload: {
     readonly aps: {
       readonly alert?: { readonly title: string };
+      readonly category?: string;
       readonly event?: string;
       readonly "content-state"?: { readonly props: string };
     };
+    readonly t3?: { readonly actionId?: string };
   };
 }
 
@@ -71,6 +89,13 @@ const activityOf = (
     states.map((value) => [
       value.threadId,
       {
+        source: {
+          projectTitle: value.projectTitle,
+          workspaceRoot: "/repo",
+          latestRunId: null,
+          lastError: null,
+          request: null,
+        },
         state: value,
         pinned: pinned.includes(value.threadId),
         subagentRequestId: null,
@@ -133,7 +158,7 @@ const withPushService = <A, E>(
   body: (
     requests: Array<SentRequest>,
     stateFile: string,
-  ) => Effect.Effect<A, E, PushService.PushService | FileSystem.FileSystem>,
+  ) => Effect.Effect<A, E, PushService.PushService | FileSystem.FileSystem | Scope.Scope>,
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -166,7 +191,11 @@ const withPushService = <A, E>(
         }),
       ),
       Layer.provide(ApnsClient.layer),
-      Layer.provide([ApnsProviderTokens.layer, Layer.succeed(HttpClient.HttpClient, apnsHttp)]),
+      Layer.provide([
+        ApnsProviderTokens.layer,
+        NodeCryptoLayer.layer,
+        Layer.succeed(HttpClient.HttpClient, apnsHttp),
+      ]),
     );
     return yield* body(requests, stateFile).pipe(Effect.provide(layer));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
@@ -370,7 +399,7 @@ describe("PushService", () => {
             pushType: "alert",
             payload: expect.objectContaining({
               aps: expect.objectContaining({
-                alert: { title: "Fix the build", body: "Approval: t3code" },
+                alert: { title: "Fix the build", subtitle: "t3code", body: "Approval" },
               }),
             }),
           }),
@@ -680,6 +709,238 @@ describe("PushService", () => {
         expect(requests).toHaveLength(1);
         const saved = yield* (yield* FileSystem.FileSystem).readFileString(stateFile);
         expect(JSON.parse(saved).devices[0].pushToken).toBeNull();
+      }),
+    ),
+  );
+
+  const requestId = RuntimeRequestId.make("request-1");
+  const waitingThread = (
+    kind: "user_input" | "command",
+    item: Partial<OrchestrationV2TurnItem>,
+  ): NotificationThread => ({
+    runtimeRequests: [
+      {
+        id: requestId,
+        nodeId: NodeId.make("node"),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind,
+        status: "pending",
+        responseCapability: { type: "live", providerSessionId: "session" as never },
+        createdAt: DateTime.makeUnsafe(0),
+        resolvedAt: null,
+      },
+    ],
+    turnItems: [{ id: TurnItemId.make("item"), requestId, ...item } as OrchestrationV2TurnItem],
+  });
+  const webhook = waitingThread("user_input", {
+    type: "user_input_request",
+    questions: [
+      {
+        id: "webhook",
+        header: "Webhook",
+        question: "Keep the **old webhook**?",
+        options: [
+          { label: "Yes", description: "Keep it", value: "keep" },
+          { label: "No", description: "Drop it" },
+        ],
+        allowCustomAnswer: false,
+      },
+    ],
+  });
+  const command = (
+    prompt: string,
+    { input = prompt, toolUse = "tool", driver = "claudeAgent" },
+  ): NotificationThread => {
+    const ref = (nativeId: string) => ({ driver, nativeId, strength: "strong" });
+    const waiting = waitingThread("command", {
+      type: "approval_request",
+      requestKind: "command",
+      prompt,
+      nativeItemRef: ref("tool") as never,
+    });
+    const run = {
+      type: "command_execution",
+      input,
+      nativeItemRef: ref(toolUse) as never,
+    } as Partial<OrchestrationV2TurnItem> as OrchestrationV2TurnItem;
+    return { ...waiting, turnItems: [run, ...waiting.turnItems] };
+  };
+
+  /** Waits in `thread` and returns the notification it sent and the commands its buttons dispatch. */
+  const notifyWait = Effect.fnUntraced(function* (
+    requests: Array<SentRequest>,
+    phase: "waiting_for_input" | "waiting_for_approval",
+    thread: NotificationThread,
+    allowActions = true,
+    readThread: EnvironmentConnection["readThread"] = () => Effect.succeed(thread),
+  ) {
+    const push = yield* PushService.PushService;
+    const commands: Array<OrchestrationV2Command> = [];
+    yield* push.connect(homeServer, {
+      allowActions,
+      readThread,
+      readAsset: () => Effect.succeed(new Uint8Array()),
+      dispatch: (sent) => Effect.sync(() => void commands.push(sent)),
+    });
+    yield* push.registerDevice(device("push-token"));
+    const running = state(homeServer, "Stripe", "running");
+    const ingest = (value: RelayAgentActivityState, replace: boolean) =>
+      push.ingest({
+        source: "home server",
+        environmentId: homeServer,
+        activity: new Map(
+          [...activityOf([value])].map(([id, activity]) => [
+            id,
+            {
+              ...activity,
+              source: { ...activity.source, request: { threadId: value.threadId, requestId } },
+            },
+          ]),
+        ),
+        replace,
+      });
+    yield* ingest(running, true);
+    yield* ingest({ ...running, phase }, false);
+    return { push, commands, payload: requests.at(-1)!.payload };
+  });
+
+  it.effect("answers a question from its notification and saves that for a restart", () =>
+    withPushService(200, (requests, stateFile) =>
+      Effect.gen(function* () {
+        const { push, commands, payload } = yield* notifyWait(
+          requests,
+          "waiting_for_input",
+          webhook,
+        );
+        expect(payload).toMatchObject({
+          aps: {
+            alert: {
+              title: "Stripe",
+              subtitle: "t3code",
+              body: "Keep the **old webhook**?\n• Yes: Keep it\n• No: Drop it",
+            },
+            category: "t3.choice",
+          },
+          t3: { choices: ["Yes", "No"], allowsReply: false },
+        });
+        const actionId = payload.t3!.actionId!;
+        yield* push.act({ actionId, action: { type: "choose", option: 0 } });
+        yield* push.act({ actionId, action: { type: "choose", option: 0 } });
+        expect(commands[0]).toMatchObject({
+          type: "runtime-request.respond",
+          threadId: "Stripe",
+          requestId,
+          answers: { webhook: "keep" },
+        });
+        // A phone that lost the reply sends the same command, which the environment replays.
+        expect(commands[1]!.commandId).toBe(commands[0]!.commandId);
+
+        // Only what the notification offered, for as long as it may be used.
+        for (const action of [
+          { type: "choose", option: 2 },
+          { type: "reply", text: "Something else" },
+          { type: "approve" },
+          { type: "snooze" },
+        ] as const) {
+          expect(yield* Effect.flip(push.act({ actionId, action }))).toMatchObject({
+            reason: "refused",
+          });
+        }
+        const unknown = push.act({ actionId: "guess", action: { type: "snooze" } });
+        expect(yield* Effect.flip(unknown)).toMatchObject({ reason: "expired" });
+        expect(commands).toHaveLength(2);
+
+        const fs = yield* FileSystem.FileSystem;
+        expect(yield* fs.readFileString(stateFile)).toContain(actionId);
+        yield* TestClock.adjust("8 days");
+        const late = push.act({ actionId, action: { type: "choose", option: 0 } });
+        expect(yield* Effect.flip(late)).toMatchObject({ reason: "expired" });
+      }),
+    ),
+  );
+
+  it.effect.each([
+    { name: "a short command", prompt: "rm -rf dist", allowActions: true, offered: true },
+    {
+      name: "a tool that only sends a summary",
+      prompt: "Claude wants to fetch a page",
+      input: "ls",
+      allowActions: true,
+      offered: false,
+    },
+    {
+      name: "a tool whose text matches an earlier command",
+      prompt: "systemctl restart app",
+      toolUse: "earlier",
+      allowActions: true,
+      offered: false,
+    },
+    {
+      name: "an agent that may name only part of the command",
+      prompt: "npm test",
+      driver: "cursor",
+      allowActions: true,
+      offered: false,
+    },
+    {
+      name: "a command followed by its folder",
+      prompt: "rm -rf dist\ncwd /repo",
+      input: "rm -rf dist",
+      allowActions: true,
+      offered: true,
+    },
+    { name: "a read-only token", prompt: "rm -rf dist", allowActions: false, offered: false },
+    {
+      name: "a command too long to read whole",
+      prompt: `echo ${"a".repeat(400)}; rm -rf ~`,
+      allowActions: true,
+      offered: false,
+    },
+    {
+      name: "a command pushed out of view",
+      prompt: `ls${"\n".repeat(20)}rm -rf ~`,
+      allowActions: true,
+      offered: false,
+    },
+    {
+      name: "a command with undrawn characters",
+      prompt: "echo \u202Efr- mr",
+      allowActions: true,
+      offered: false,
+    },
+  ])("offers approval from a notification for $name: $offered", (row) =>
+    withPushService(200, (requests) =>
+      Effect.gen(function* () {
+        const { payload } = yield* notifyWait(
+          requests,
+          "waiting_for_approval",
+          command(row.prompt, row),
+          row.allowActions,
+        );
+        expect(payload.aps.category).toBe(row.offered ? "t3.approval" : undefined);
+        expect(payload.t3?.actionId !== undefined).toBe(row.offered);
+      }),
+    ),
+  );
+
+  it.effect("still alerts when its environment answers nonsense or not at all", () =>
+    withPushService(200, (requests) =>
+      Effect.gen(function* () {
+        const broken = yield* notifyWait(requests, "waiting_for_input", webhook, true, () =>
+          Effect.die("undecodable"),
+        );
+        expect(broken.payload.aps.alert).toMatchObject({ title: "Stripe", body: "Input" });
+        const silent = yield* notifyWait(
+          requests,
+          "waiting_for_input",
+          webhook,
+          true,
+          () => Effect.never,
+        ).pipe(Effect.forkScoped);
+        yield* TestClock.adjust("3 seconds");
+        expect((yield* Fiber.join(silent)).payload.aps).not.toHaveProperty("category");
+        expect(requests).toHaveLength(2);
       }),
     ),
   );
