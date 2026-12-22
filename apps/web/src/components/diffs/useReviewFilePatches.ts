@@ -6,6 +6,7 @@ import { reviewFileGroupSize, reviewFilePatchQueries } from "@t3tools/client-run
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import { type DiffFileRules, applyDiffFileOrder } from "@t3tools/shared/diffFileRules";
 import { useContext, useState } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { getRenderablePatch, resolveFileDiffPath, type RenderablePatch } from "~/lib/diffRendering";
@@ -29,6 +30,7 @@ export function useReviewFilePatches({
   previewInput,
   preview,
   startsFolded,
+  fileRules,
 }: {
   enabled?: boolean;
   environmentId: EnvironmentId | undefined;
@@ -42,6 +44,7 @@ export function useReviewFilePatches({
   preview: RenderablePatch | null;
   /** Folded files leave the end of a short list in view, so one read loads all of it. */
   startsFolded: boolean;
+  fileRules: DiffFileRules;
 }) {
   const registry = useContext(RegistryContext);
   const scope = JSON.stringify([
@@ -54,7 +57,7 @@ export function useReviewFilePatches({
     ignoreWhitespace,
   ]);
   const [cache] = useState(createReviewPatchCache);
-  const rows = cache.rows(source, scope);
+  const rows = cache.rows(source, scope, fileRules);
   const files = rows.files;
   // One read of many files costs the server about what one file does. An older server reads each
   // file alone.
@@ -183,8 +186,12 @@ export function useReviewFilePatches({
         }
         return [rows.pending[index]!];
       })
-    : (preview?.kind === "files" ? preview.files : []).toSorted((a, b) =>
-        filePathCollator.compare(resolveFileDiffPath(a), resolveFileDiffPath(b)),
+    : applyDiffFileOrder(
+        fileRules,
+        (preview?.kind === "files" ? preview.files : []).toSorted((a, b) =>
+          filePathCollator.compare(resolveFileDiffPath(a), resolveFileDiffPath(b)),
+        ),
+        resolveFileDiffPath,
       );
   const fileStates = new Map(
     files.map((file, index) => {
@@ -238,7 +245,11 @@ const NO_QUERIES: ReviewPatchQueryAt = () => null;
  */
 function createReviewPatchCache() {
   let rows:
-    | (ReviewPatchRows & { readonly source: ReviewFiles | undefined; readonly scope: string })
+    | (ReviewPatchRows & {
+        readonly source: ReviewFiles | undefined;
+        readonly scope: string;
+        readonly fileRules: DiffFileRules;
+      })
     | undefined;
   let queries:
     | { readonly rows: ReviewPatchRows; readonly key: string; readonly at: ReviewPatchQueryAt }
@@ -254,11 +265,24 @@ function createReviewPatchCache() {
       }
     | undefined;
   return {
-    rows(source: ReviewDiffPreviewSource | null, scope: string): ReviewPatchRows {
+    rows(
+      source: ReviewDiffPreviewSource | null,
+      scope: string,
+      fileRules: DiffFileRules,
+    ): ReviewPatchRows {
       const sourceFiles = source?.files;
-      if (rows && rows.source === sourceFiles && rows.scope === scope) return rows;
-      const files = sourceFiles?.toSorted((a, b) => filePathCollator.compare(a.path, b.path)) ?? [];
+      if (
+        rows &&
+        rows.source === sourceFiles &&
+        rows.scope === scope &&
+        rows.fileRules === fileRules
+      )
+        return rows;
+      const sorted =
+        sourceFiles?.toSorted((a, b) => filePathCollator.compare(a.path, b.path)) ?? [];
+      const files = applyDiffFileOrder(fileRules, sorted, (file) => file.path);
       rows = {
+        fileRules,
         source: sourceFiles,
         scope,
         files,

@@ -1,7 +1,7 @@
 import { changesBaseRefLabel } from "@t3tools/client-runtime/state/vcs";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
-import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, Var, select, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
@@ -74,6 +74,9 @@ import {
 import { toBranchActionErrorMessage } from "./BranchToolbar.logic";
 import { WizardPopup, WizardHeader, WizardSteps, WizardPanel, WizardFooter } from "./ui/wizard";
 import { StartTruncatedPath } from "./StartTruncatedPath";
+import { isHiddenDiffFile } from "@t3tools/shared/diffFileRules";
+import { useDiffFileRules } from "./diffs/useDiffFileRules";
+import { useHideTestFiles } from "./diffs/useHideTestFiles";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -1135,11 +1138,21 @@ function CheckoutGitActionsControl({
         )
       : null,
   );
+  const [hideDiffFiles] = useHideTestFiles();
+  const diffFileRules = useDiffFileRules(
+    hideDiffFiles && showChanges ? activeEnvironmentId : null,
+    gitCwd,
+  );
   const resolvedChangesTotals = resolveChangesTotals(
     gitStatusForActions,
     changesPreview.data?.sources.find((source) => source.kind === "branch-range"),
+    hideDiffFiles ? (path) => isHiddenDiffFile(diffFileRules, path) : undefined,
   );
-  const changesTotals = resolvedChangesTotals ?? { insertions: 0, deletions: 0 };
+  const changesTotals = resolvedChangesTotals ?? {
+    insertions: 0,
+    deletions: 0,
+    hiddenFileCount: 0,
+  };
   const changesBreakdown = resolvedChangesTotals?.breakdown ?? null;
   const baseRef = resolvedChangesTotals?.baseRef;
   const formatComparison = (ref: string) => gt`vs ${{ ref }}`;
@@ -1900,7 +1913,14 @@ function CheckoutGitActionsControl({
                     />
                   }
                   label={
-                    <bdi dir="ltr">{baseRef ? formatComparison(baseRef) : changesBaseLabel}</bdi>
+                    <>
+                      <bdi dir="ltr">{baseRef ? formatComparison(baseRef) : changesBaseLabel}</bdi>
+                      {changesTotals.hiddenFileCount > 0
+                        ? diffFileRules.hidden.length > 0
+                          ? gt`${plural({ count: changesTotals.hiddenFileCount }, { one: part`, without ${{ count: changesTotals.hiddenFileCount }} hidden file`, other: part`, without ${{ count: changesTotals.hiddenFileCount }} hidden files` })}`
+                          : gt`${plural({ count: changesTotals.hiddenFileCount }, { one: part`, without ${{ count: changesTotals.hiddenFileCount }} hidden test file`, other: part`, without ${{ count: changesTotals.hiddenFileCount }} hidden test files` })}`
+                        : ""}
+                    </>
                   }
                   className="max-w-96 break-words"
                 >

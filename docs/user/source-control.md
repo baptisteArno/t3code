@@ -1,5 +1,33 @@
 # Git, diffs and pull requests
 
+### Hide and order files
+
+The **Hide test files** toggle in the Diff pane (Review on mobile) and a pull request's files also
+hides the files your repository lists in `t3.json`, and `t3.json` can choose the order files appear in, per folder:
+
+```json
+{
+  "diff": {
+    "hiddenFiles": ["bun.lock", "**/*.snap", "generated/", "!generated/keep.ts"],
+    "sort": {
+      ".": ["packages", "apps"],
+      "packages/*": ["domain", "server"],
+      "packages/*/src": ["*.model.ts", "*.errors.ts"]
+    }
+  }
+}
+```
+
+`hiddenFiles` uses `.gitignore` syntax relative to the repository root; a later pattern overrides
+an earlier one, and `!` can show a file the built-in test detection hides. In `sort`, each key
+matches a parent folder (`.` is the root, `*` one folder, `**` any number) and lists the children to
+show first; `*` in a child matches any characters in its name. The first matching key wins, and
+other children keep their usual order. The Diff pane reads the thread checkout's `t3.json`; a pull
+request reads the project's local checkout, so a pull request cannot change its own review.
+
+While the toggle is on, hidden files also stay out of the line counts in the Diff pane and in the
+thread's **Changes** row.
+
 ## Connect an account
 
 Install Git and sign in on the machine running your agents. Enable the host in **Settings → Source control & issues** and choose **Rescan**. Git clone, fetch and push need their own SSH or HTTPS credentials.
