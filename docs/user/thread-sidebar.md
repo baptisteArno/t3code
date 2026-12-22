@@ -34,6 +34,8 @@ On mobile, open the project filter above the thread list or in the sidebar filte
 
 The app remembers hidden projects and environments on this device. New projects and environments appear by default.
 
+Busy pinned threads appear first in **Working**. When they finish or need input, they return to their place in **Pinned**. Agents stay above **Pinned**.
+
 With **Working section** on, Active works as a queue: the thread that has waited longest stays at the top, and threads that come back later join at the bottom. On web and desktop, drag a thread to another place in the queue; it keeps that place until it works again. A thread dragged into Active from another section joins the end of the queue.
 
 Two kinds of thread skip the queue and go to the top: one waiting on your answer, approval, or

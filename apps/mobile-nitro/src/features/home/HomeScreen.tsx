@@ -960,6 +960,7 @@ function ChatsContent() {
             section,
             pendingOrder,
             now: layoutTime,
+            inWorkingSection: inboxTracked ? inbox.isWorking : undefined,
           }),
         }),
       ]),
@@ -971,6 +972,8 @@ function ChatsContent() {
     activeReorderEnvironmentIds,
     pendingOrder,
     layoutTime,
+    inboxTracked,
+    inbox,
   ]);
   const {
     threadListWorkingShelfExpanded: workingShelfExpanded,

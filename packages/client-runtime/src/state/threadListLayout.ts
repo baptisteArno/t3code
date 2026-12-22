@@ -467,6 +467,8 @@ export function getThreadListOrderedSection(input: {
   readonly now: string;
   readonly delegatedUnderParent?: ReadonlySet<string>;
   readonly queuedThreadKeys?: ReadonlySet<string>;
+  /** With the Working section on: leaves out the pins it holds, as the list shows them. */
+  readonly inWorkingSection?: ((thread: EnvironmentThreadShell) => boolean) | undefined;
 }): EnvironmentThreadShell[] {
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
   const visible = filterVisibleThreadListThreads(input.threads, {
@@ -484,7 +486,12 @@ export function getThreadListOrderedSection(input: {
     const settled =
       thread.settledOverride === "settled" &&
       queuedThreadKeys?.has(`${thread.environmentId}:${thread.id}`) !== true;
-    const section = resolveThreadListSection({ snoozed, settled, pinned: thread.pinnedAt != null });
+    const section = resolveThreadListSection({
+      snoozed,
+      settled,
+      pinned: thread.pinnedAt != null,
+      working: !thread.group && input.inWorkingSection?.(thread) === true,
+    });
     if (section === "pinned") pinned.push(thread);
     else if (section === "active") active.push(thread);
   }
@@ -1428,7 +1435,10 @@ export function buildThreadListItems(input: {
     );
     const slim = new Set([...partition.snoozedThreads, ...partition.settledThreads]);
     const snoozedThreads = new Set(partition.snoozedThreads);
-    const pinnedThreads = new Set(partition.pinnedThreads);
+    const pinnedThreads = new Set([
+      ...partition.pinnedThreads,
+      ...partition.workingThreads.filter((thread) => thread.pinnedAt != null),
+    ]);
     return {
       items: results.map((thread, index) => ({
         thread,
@@ -1502,7 +1512,7 @@ export function buildThreadListItems(input: {
         ...shape,
         snoozed:
           shape.snoozed || (isAgentThread(thread.source) && effectiveSnoozed(thread, { now })),
-        // A pinned group brings its unpinned members into Pinned.
+        // Pinned can hold a group's unpinned members, and Working holds both kinds.
         pinned: shape.pinned && thread.pinnedAt != null,
         wokeAt: shape.variant !== "slim" ? resolveThreadListWokeAt(thread, { now }) : null,
         isLast: false,
@@ -1530,7 +1540,7 @@ export function buildThreadListItems(input: {
   push(
     "working",
     shelves.visibleWorkingThreads,
-    { variant: "card", snoozed: false, pinned: false },
+    { variant: "card", snoozed: false, pinned: true },
     input.workingShelfExpanded ? partition.workingThreads : null,
   );
   const snoozedShelfHeaderIndex = shelves.snoozedCount > 0 ? items.length : null;
