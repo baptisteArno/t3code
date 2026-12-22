@@ -166,9 +166,16 @@ export function useReviewFilePatches({
    * Loads a file. While a whole batch above it has no lines either, the reader is ahead of the
    * loads: then the same read also has those of `next` below it.
    */
-  const requestFile = useStableCallback((path: string, next?: ReadonlySet<string>) => {
+  const requestFile = useStableCallback((path: string, next?: ReadonlySet<string> | "urgent") => {
     const start = files.findIndex((file) => file.path === path);
     if (start < 0) return;
+    if (next === "urgent") {
+      const file = files[start];
+      if (file && isPendingAt(start) && queryAt(start))
+        reviewEnvironment.prioritizeDiffFilePatch(scope, file);
+      requestFiles([path]);
+      return;
+    }
     const wanted = files.slice(start).filter((file, index) => index === 0 || next?.has(file.path));
     const isAhead = start >= FILE_BATCH_SIZE && isPendingAt(start - FILE_BATCH_SIZE);
     const size = readsGroups && isAhead ? reviewFileGroupSize(wanted) : 1;
