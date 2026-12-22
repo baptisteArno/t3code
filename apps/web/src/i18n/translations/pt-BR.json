@@ -8825,7 +8825,7 @@
   "cb839884c61d3288": "Taxa máxima de gravação. 30 fps economiza CPU e armazenamento; 60 fps é mais fluido.",
   "8ec69317d6141dc5": "Redefinir a taxa de quadros da gravação do navegador para o padrão",
   "2d1dde7291f55d13": "Taxa de quadros da gravação do navegador",
-  "b3f7379ca5d1a11e": "Onde os links do chat e do terminal são abertos. Segure ⌘ ou Ctrl ao clicar em um link para abri-lo no navegador padrão de qualquer forma.",
+  "8329b26b1c766f18": "Escolha onde abrir os links do chat e do terminal. Mantenha ⌘ ou Ctrl pressionado ao clicar para abrir o link no outro navegador.",
   "a63af6ff6470f92c": "Redefinir o destino dos links para o padrão",
   "7c32d550f0146dc8": "Abrir links em",
   "05b24c75e85ab377": "O que a barra de endereços pesquisa quando você digita algo que não é uma URL.",

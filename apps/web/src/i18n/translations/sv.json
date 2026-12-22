@@ -8605,7 +8605,7 @@
   "cb839884c61d3288": "Högsta inspelningshastighet. 30 fps sparar CPU och lagring; 60 fps är jämnare.",
   "8ec69317d6141dc5": "Återställ bildfrekvens för webbläsarinspelning till standard",
   "2d1dde7291f55d13": "Bildfrekvens för webbläsarinspelning",
-  "b3f7379ca5d1a11e": "Var länkar i chatten och terminalen öppnas. Håll ned ⌘ eller Ctrl när du klickar på en länk för att alltid öppna den i din standardwebbläsare.",
+  "8329b26b1c766f18": "Välj var länkar från chatten och terminalen öppnas. Håll ned ⌘ eller Ctrl när du klickar för att öppna länken i den andra webbläsaren.",
   "a63af6ff6470f92c": "Återställ länkmål till standard",
   "7c32d550f0146dc8": "Öppna länkar i",
   "05b24c75e85ab377": "Vad adressfältet söker efter när du skriver något som inte är en URL.",

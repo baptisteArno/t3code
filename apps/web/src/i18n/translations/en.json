@@ -8333,7 +8333,7 @@
   "cb839884c61d3288": "Maximum recording rate. 30 fps saves CPU and storage; 60 fps is smoother.",
   "8ec69317d6141dc5": "Reset browser recording frame rate to default",
   "2d1dde7291f55d13": "Browser recording frame rate",
-  "b3f7379ca5d1a11e": "Where links in the chat and terminal open. Hold ⌘ or Ctrl while clicking a link to open it in your default browser either way.",
+  "8329b26b1c766f18": "Choose where chat and terminal links open. Hold ⌘ or Ctrl while clicking to open a link in the other browser.",
   "a63af6ff6470f92c": "Reset link target to default",
   "7c32d550f0146dc8": "Open links in",
   "05b24c75e85ab377": "What the address bar searches when you type something that isn't a URL.",

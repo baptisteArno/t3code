@@ -15,7 +15,7 @@ import {
 
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
-import { canOpenLinksInApp } from "../browser/browserLinkTarget";
+import { canOpenLinksInApp, resolveLinkTarget } from "../browser/browserLinkTarget";
 import { useOpenLink } from "../browser/useOpenLink";
 import { useClientSettings } from "../hooks/useSettings";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
@@ -320,6 +320,7 @@ export function startDeferredChangeRequestLinkOpen(panel?: ScopedThreadRef): () 
 
 export function useOpenPrLink(threadRef?: ScopedThreadRef) {
   const m = useMessages();
+  const preference = useClientSettings((settings) => settings.browserLinkTarget);
   const openChangeRequest = useOpenChangeRequestLink(threadRef);
   const openLink = useOpenLink(threadRef);
   return (event: MouseEvent<HTMLElement>, prUrl: string, targetThreadRef?: ScopedThreadRef) => {
@@ -328,8 +329,17 @@ export function useOpenPrLink(threadRef?: ScopedThreadRef) {
     const openInBrowser = shouldOpenPullRequestExternally(event);
     const isAnchor =
       event.currentTarget instanceof HTMLAnchorElement && event.currentTarget.href.length > 0;
-    // Native links handle modified clicks; buttons still need openExternal.
-    if (openInBrowser && isAnchor) return false;
+    if (
+      openInBrowser &&
+      isAnchor &&
+      resolveLinkTarget({
+        url: prUrl,
+        event,
+        preference,
+        canOpenInApp: canOpenLinksInApp(targetThreadRef ?? threadRef),
+      }) === "system"
+    )
+      return false;
 
     event.preventDefault();
     if (!openInBrowser && openChangeRequest(event, prUrl, targetThreadRef)) return true;

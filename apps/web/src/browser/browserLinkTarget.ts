@@ -7,8 +7,6 @@ import { readEnvironmentScope } from "~/state/session";
 import { isPreviewAvailableFor } from "./previewRuntime";
 import { isWebUrl } from "@t3tools/shared/url";
 
-export { isWebUrl };
-
 export interface ResolveLinkTargetInput {
   readonly url: string;
   readonly event: {
@@ -23,18 +21,11 @@ export interface ResolveLinkTargetInput {
 }
 
 export function resolveLinkTarget(input: ResolveLinkTargetInput): BrowserLinkTarget {
-  if (
-    input.event.metaKey ||
-    input.event.ctrlKey ||
-    input.event.shiftKey ||
-    input.event.altKey ||
-    input.event.button === 1
-  )
-    return "system";
-  if (input.preference !== "app") return "system";
-  if (!input.canOpenInApp) return "system";
-  if (!isWebUrl(input.url)) return "system";
-  return "app";
+  const { event, preference } = input;
+  if (event.shiftKey || event.altKey || event.button === 1) return "system";
+  if (!input.canOpenInApp || !isWebUrl(input.url)) return "system";
+  if (event.metaKey || event.ctrlKey) return preference === "app" ? "system" : "app";
+  return preference;
 }
 
 /** Before hydration, the default "system" would ignore a saved "app" link target. */

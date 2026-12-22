@@ -8864,7 +8864,7 @@
   "cb839884c61d3288": "Frecuencia máxima de grabación. 30 fps ahorra CPU y almacenamiento; 60 fps es más fluido.",
   "8ec69317d6141dc5": "Restablecer la velocidad de fotogramas de grabación del navegador al valor predeterminado",
   "2d1dde7291f55d13": "Fotogramas por segundo de grabación del navegador",
-  "b3f7379ca5d1a11e": "Dónde se abren los enlaces del chat y la terminal. Mantén ⌘ o Ctrl al hacer clic en un enlace para abrirlo en tu navegador predeterminado en cualquier caso.",
+  "8329b26b1c766f18": "Elige dónde abrir los enlaces del chat y del terminal. Mantén pulsada la tecla ⌘ o Ctrl al hacer clic para abrir un enlace en el otro navegador.",
   "a63af6ff6470f92c": "Restablecer el destino de los enlaces al valor predeterminado",
   "7c32d550f0146dc8": "Abrir enlaces en",
   "05b24c75e85ab377": "Lo que busca la barra de direcciones cuando escribes algo que no es una URL.",

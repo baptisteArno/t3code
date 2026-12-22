@@ -5,6 +5,7 @@ T3 Code includes a built-in preview browser beside your conversation so you and 
 ## Open and navigate
 
 - Open the right panel in a thread and choose **Browser** (or click a running dev server in the thread's **Servers** list).
+- In chat or the terminal, `Cmd`-click (`Ctrl`-click on Windows or Linux) a web link to open it in the built-in browser when **Settings → Browser → Open links in** is set to **Your default browser**. If you choose **T3 Code**, the same shortcut opens the link in your default browser.
 - **Local vs. remote**: In the desktop app, tabs for your local environment run natively. Remote threads open tabs on the thread's host by default, so you and the agent can use the same page. Web and mobile also stream tabs from the host's Chromium (~120 MB one-time download, see [Browser host setup](./remote-access.md#browser-host-setup)). To use your desktop's sign-ins instead, choose [**⋮ → Open on this computer**](./remote-access.md#browser-on-a-remote-environment).
 - **Passkeys**: Streamed tabs can't use passkeys from the device you're viewing on. If nothing answers a passkey sign-in or registration you start, it fails after about 30 seconds. Use another sign-in method or your own browser.
 - **Find on page**: Press `mod+f` inside a desktop browser tab (or use its **⋮** menu if the page intercepts `mod+f`).

@@ -3,7 +3,11 @@ import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime"
 import * as Schema from "effect/Schema";
 
 import { resolveBrowserDefaults } from "~/browser/browserDefaults";
-import { isWebUrl, resolveBrowserLinkTargetPreference } from "~/browser/browserLinkTarget";
+import {
+  resolveBrowserLinkTargetPreference,
+  resolveLinkTarget,
+  type ResolveLinkTargetInput,
+} from "~/browser/browserLinkTarget";
 import type { OpenPreviewMutation } from "~/browser/openFileInPreview";
 import { isPreviewAvailableFor, previewRuntimeFor } from "~/browser/previewRuntime";
 import { recordVisitForThread } from "~/browserHistoryStore";
@@ -31,21 +35,21 @@ interface OpenTerminalLinkInPreviewInput<E> {
   readonly threadRef: ScopedThreadRef;
   readonly openPreview: OpenPreviewMutation<E>;
   readonly fallbackToBrowser: () => void;
-  readonly forceBrowser: boolean;
+  readonly event: ResolveLinkTargetInput["event"];
 }
 
 export async function openTerminalLinkInPreview<E>(
   input: OpenTerminalLinkInPreviewInput<E>,
 ): Promise<void> {
   const openPanel = startPanelOpen();
-  const supportsPreview =
-    !input.forceBrowser &&
-    isWebUrl(input.url) &&
-    isPreviewAvailableFor(input.threadRef.environmentId) &&
-    input.threadRef.threadId.length > 0 &&
-    (await resolveBrowserLinkTargetPreference()) === "app";
-
-  if (!supportsPreview) {
+  const target = resolveLinkTarget({
+    url: input.url,
+    event: input.event,
+    preference: await resolveBrowserLinkTargetPreference(),
+    canOpenInApp:
+      input.threadRef.threadId.length > 0 && isPreviewAvailableFor(input.threadRef.environmentId),
+  });
+  if (target === "system") {
     input.fallbackToBrowser();
     return;
   }

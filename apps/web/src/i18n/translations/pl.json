@@ -9520,7 +9520,7 @@
   "cb839884c61d3288": "Maksymalna częstotliwość nagrywania. 30 fps oszczędza CPU i miejsce; 60 fps jest bardziej płynne.",
   "8ec69317d6141dc5": "Resetuj częstotliwość klatek nagrywania w przeglądarce do wartości domyślnej",
   "2d1dde7291f55d13": "Częstotliwość klatek nagrywania w przeglądarce",
-  "b3f7379ca5d1a11e": "Gdzie otwierają się linki w czacie i terminalu. Przytrzymaj ⌘ lub Ctrl podczas klikania linku, aby w każdym razie otworzyć go w domyślnej przeglądarce.",
+  "8329b26b1c766f18": "Wybierz, gdzie otwierać linki z czatu i terminala. Przytrzymaj ⌘ lub Ctrl podczas klikania, aby otworzyć link w drugiej przeglądarce.",
   "a63af6ff6470f92c": "Resetuj miejsce otwierania linków do wartości domyślnej",
   "7c32d550f0146dc8": "Otwieraj linki w",
   "05b24c75e85ab377": "Co przeszukuje pasek adresu, gdy wpiszesz coś, co nie jest adresem URL.",

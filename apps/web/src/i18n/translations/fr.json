@@ -8916,7 +8916,7 @@
   "cb839884c61d3288": "Fréquence d’enregistrement maximale. 30 i/s économise le CPU et l’espace ; 60 i/s est plus fluide.",
   "8ec69317d6141dc5": "Réinitialiser la fréquence d’images de l’enregistrement du navigateur à la valeur par défaut",
   "2d1dde7291f55d13": "Fréquence d’images des enregistrements du navigateur",
-  "b3f7379ca5d1a11e": "Où s’ouvrent les liens de la discussion et du terminal. Maintenez ⌘ ou Ctrl en cliquant sur un lien pour l’ouvrir dans tous les cas dans votre navigateur par défaut.",
+  "8329b26b1c766f18": "Choisissez où ouvrir les liens du chat et du terminal. Maintenez ⌘ ou Ctrl enfoncée en cliquant pour ouvrir le lien dans l’autre navigateur.",
   "a63af6ff6470f92c": "Réinitialiser la cible des liens à la valeur par défaut",
   "7c32d550f0146dc8": "Ouvrir les liens dans",
   "05b24c75e85ab377": "Ce que la barre d’adresse recherche quand vous saisissez autre chose qu’une URL.",

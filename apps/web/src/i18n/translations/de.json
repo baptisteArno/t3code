@@ -9105,7 +9105,7 @@
   "cb839884c61d3288": "Maximale Aufnahmerate. 30 fps spart CPU und Speicher, 60 fps ist flüssiger.",
   "8ec69317d6141dc5": "Bildrate der Browseraufnahme auf Standard zurücksetzen",
   "2d1dde7291f55d13": "Bildrate für Browser-Aufnahmen",
-  "b3f7379ca5d1a11e": "Wo Links im Chat und im Terminal geöffnet werden. Halte ⌘ oder Ctrl beim Klicken gedrückt, um einen Link in jedem Fall im Standardbrowser zu öffnen.",
+  "8329b26b1c766f18": "Wähle, wo Links aus Chat und Terminal geöffnet werden. Halte beim Klicken ⌘ oder Ctrl gedrückt, um einen Link im anderen Browser zu öffnen.",
   "a63af6ff6470f92c": "Linkziel auf Standard zurücksetzen",
   "7c32d550f0146dc8": "Links öffnen in",
   "05b24c75e85ab377": "Was die Adressleiste sucht, wenn du etwas eingibst, das keine URL ist.",
