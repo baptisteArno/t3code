@@ -109,6 +109,8 @@ While you use T3 Code on a computer, a finished turn waits up to two minutes bef
 
 Ordinary alerts are muted in the foreground. Android needs Google Play services. Reopen after a force-stop and check system **Agent alerts**. Enable **Live Activity Updates** on iOS, **Agent Live Updates** on Android 16+ or **Ongoing Agent Activity** on older Android.
 
+On iPhone, opening a thread removes its notifications from Notification Center. Those of other threads stay.
+
 ### Ask for a notification during a run
 
 In the personal fork, ask the agent to notify you at a milestone, for example “Let me know when the preview is ready, then keep running the tests.” The agent can use `send_notification` without pausing its work. Tap the alert to open the thread. Keep sensitive details out of the message because it can appear on your lock screen.
