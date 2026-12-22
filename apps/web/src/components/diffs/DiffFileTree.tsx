@@ -108,7 +108,19 @@ export function DiffFileTree({
     paths: [],
     search: false,
     sort: ordering.sort,
+    stickyFolders: true,
     unsafeCSS: `${PIERRE_TREE_UNSAFE_CSS}
+      /* Rows are translucent and slide under each other here, so the tints go over an opaque base. */
+      [data-file-tree-sticky-overlay-content='true'],
+      [data-file-tree-sticky-row='true'] {
+        background-color: var(--background);
+      }
+      [data-file-tree-sticky-row='true']:hover {
+        background-image: linear-gradient(var(--trees-bg-muted), var(--trees-bg-muted));
+      }
+      [data-file-tree-sticky-row='true'][data-item-selected='true'] {
+        background-image: linear-gradient(var(--trees-selected-bg), var(--trees-selected-bg));
+      }
       [data-item-type='file']:not([data-item-git-status]) > [data-item-section='content'] {
         color: var(--trees-fg-muted);
       }`,
