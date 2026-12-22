@@ -197,3 +197,8 @@
     transition: none;
   }
 }
+[data-definition-link] {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

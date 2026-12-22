@@ -577,6 +577,20 @@ export const make = Effect.gen(function* () {
             });
           }
 
+          const revision =
+            input.ifRevision !== undefined && !target.outsideRoot && stat.size <= maxBytes
+              ? `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`
+              : undefined;
+          if (revision !== undefined && revision === input.ifRevision) {
+            return {
+              relativePath: target.relativePath,
+              contents: "",
+              byteLength: stat.size,
+              truncated: false,
+              revision,
+              notModified: true as const,
+            };
+          }
           const bytesToRead = Math.min(stat.size, maxBytes);
           const buffer = Buffer.alloc(bytesToRead);
           let offset = 0;
@@ -621,6 +635,7 @@ export const make = Effect.gen(function* () {
             relativePath: target.relativePath,
             contents,
             byteLength: truncated ? stat.size : offset,
+            ...(revision && offset === stat.size ? { revision } : {}),
             truncated,
             ...(target.outsideRoot ? { readOnly: true } : {}),
           };
