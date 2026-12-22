@@ -3265,6 +3265,8 @@
   "8efc1a41d8bcc24f": "Mostrar cambios de espacios en blanco",
   "952373cdc545df22": "Ocultar cambios de espacios en blanco",
   "f6cda4f7a8ff1ba6": "Ocultar archivos de prueba",
+  "2f04e3e3da937b53": "Ocultar otros archivos de las mismas carpetas",
+  "daa91e7890a32d9c": "Mostrar otros archivos de las mismas carpetas",
   "ecbb9b90f0a72d45": [["count", "plural", { "one": ["Mostrar ", ["count"], " archivo de prueba oculto"], "other": ["Mostrar ", ["count"], " archivos de prueba ocultos"] }]],
   "af9108e599eef9ba": "Ocultar árbol de archivos",
   "58087f17fa326f0f": "Mostrar árbol de archivos",
