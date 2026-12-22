@@ -488,6 +488,8 @@ export const ProjectReadFileInput = Schema.Struct({
   allowMissing: Schema.optional(Schema.Boolean),
   // Returns the exact bytes. Omitted, the contents are text and a binary file fails.
   encoding: Schema.optional(Schema.Literal("base64")),
+  // Null requests a revision on the first read. Older peers always transfer the contents.
+  ifRevision: Schema.optional(Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(256)))),
 });
 export type ProjectReadFileInput = typeof ProjectReadFileInput.Type;
 
@@ -496,6 +498,9 @@ export const ProjectReadFileResult = Schema.Struct({
   contents: Schema.String,
   byteLength: NonNegativeInt,
   truncated: Schema.Boolean,
+  revision: Schema.optional(TrimmedNonEmptyString),
+  // A matching revision leaves contents empty and reuses the caller's copy.
+  notModified: Schema.optional(Schema.Literal(true)),
   // Omitted by older servers; false only for an absent optional file.
   exists: Schema.optional(Schema.Boolean),
   // True when a link takes a workspace path outside the root, where writes are refused.

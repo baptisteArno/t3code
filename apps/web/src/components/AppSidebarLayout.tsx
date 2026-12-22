@@ -31,6 +31,7 @@ import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { navigateHistory } from "../navigationHistory";
+import { returnToDiff } from "./diffs/diffDefinitionNavigation";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { cn, isMacPlatform } from "../lib/utils";
@@ -163,7 +164,8 @@ function registerNavigationHistoryCommands(router: AnyRouter): () => void {
       "navigation.back": (event) => {
         event.preventDefault();
         event.stopPropagation();
-        navigateHistory("back");
+        const ref = resolveThreadRouteRef(router.state.matches.at(-1)?.params ?? {});
+        if (!ref || !returnToDiff(ref)) navigateHistory("back");
       },
       "navigation.forward": (event) => {
         event.preventDefault();
