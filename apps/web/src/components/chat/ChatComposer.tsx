@@ -660,6 +660,8 @@ export interface ChatComposerProps {
   onSteerNextQueuedMessage: () => boolean;
   /** Queued messages, or background work the thread waits on. */
   threadOwesWork: () => boolean;
+  /** Settles the thread for a send-and-next shortcut with nothing to send. */
+  onSettleThread: () => boolean;
   captureDetachedSend?: () => (
     e?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
@@ -878,6 +880,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onSend,
     onSteerNextQueuedMessage,
     threadOwesWork,
+    onSettleThread,
     captureDetachedSend,
     onResume,
     onInterrupt,
@@ -3230,6 +3233,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       event?.preventDefault();
       return false;
     }
+    const shortcutHasNothingToSend =
+      options?.fromShortcut === true &&
+      !activePendingProgress &&
+      !isEditingQueuedMessage &&
+      promptRef.current.trim().length === 0 &&
+      !composerDraftHasUserContent(getComposerDraft(composerDraftTarget)) &&
+      countPreparingComposerImages(attachmentTargetKey) === 0;
     if (
       options?.sendsQueuedMessage &&
       !activePendingProgress &&
@@ -3239,7 +3249,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return true;
     }
     if (
-      options?.fromShortcut &&
+      shortcutHasNothingToSend &&
       // Send-and-next shares Mod+Shift+Enter with the queue shortcut when sending needs a modifier,
       // and migrated non-Mac configs keep composer Mod+Enter after prepended Ctrl+Enter.
       ((submissionIntent === "next" &&
@@ -3248,12 +3258,25 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         (submissionIntent === "alternate" &&
           (dispatchMode === "steer" ||
             (options.ctrlEnter === true && !isMacPlatform(navigator.platform))))) &&
-      !activePendingProgress &&
-      !isEditingQueuedMessage &&
-      promptRef.current.trim().length === 0 &&
-      !composerDraftHasUserContent(getComposerDraft(composerDraftTarget)) &&
-      countPreparingComposerImages(attachmentTargetKey) === 0 &&
       onSteerNextQueuedMessage()
+    ) {
+      return true;
+    }
+    if (
+      shortcutHasNothingToSend &&
+      phase !== "running" &&
+      phase !== "connecting" &&
+      !isSendBusy &&
+      pendingApprovals.length === 0 &&
+      (submissionIntent === "next" ||
+        // Off macOS an empty composer gives Ctrl+Enter to the queue shortcut, which passes it on
+        // as a plain send once the queue is empty.
+        (submissionIntent === "foreground" &&
+          options.ctrlEnter === true &&
+          !isMacPlatform(navigator.platform) &&
+          !composerRequiresModifier(settings.sendShortcut, ""))) &&
+      !threadOwesWork() &&
+      onSettleThread()
     ) {
       return true;
     }

@@ -86,6 +86,7 @@ The role never starts a run or keeps terminals alive after you settle the thread
 Use the thread menu. On web and desktop, `mod+z` undoes a change while the notice is visible.
 
 - **Snooze** until a preset time, **Custom…** or **Indefinitely**. Work continues. Input requests, errors and messages can wake it early. Expand **Snoozed** in the sidebar and choose **Wake thread**. Edit presets in **Settings → Threads → Snooze options**.
+- **From the composer**: With nothing to send in an idle thread, `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux) settles it. If your send shortcut already requires `Cmd/Ctrl+Enter`, add `Shift`. A thread with a queued message or an open request stays where it is. On mobile, use the same keys on a hardware keyboard.
 - **Settle** keeps the thread searchable. Reopen from **Settled** or send a message. Idle terminals close and [settle actions](./t3-json.md) can run. Check [worktree cleanup](./project-settings.md#storage-cleanup) before leaving uncommitted work.
 - **Archive** removes it from search and blocks messages, including scheduled tasks. Restore in **Settings → Archive**.
 
