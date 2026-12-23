@@ -210,7 +210,10 @@ import {
   ThreadScreenScopeContext,
   useAdvanceAfterAnswer,
   useAdvanceAfterSend,
+  useAdvancingParkActions,
 } from "./nextThreadAfterSend";
+import { useThreadListActions } from "../home/useThreadListActions";
+import { threadTitleActions } from "@t3tools/client-runtime/state/thread-list";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { serverEnvironment } from "../../state/server";
@@ -1618,6 +1621,17 @@ function ThreadDetailBody(
   const offersAdvance =
     useThreadListShelfPreferences().advanceAfterSend &&
     (props.draftMode !== undefined || isListedThreadLineage(props.selectedThread.lineage));
+  const { settleThread } = useAdvancingParkActions(useThreadListActions());
+  const canSettleFromComposer =
+    props.draftMode === undefined &&
+    props.canOperateThread &&
+    props.activePendingApprovals.length === 0 &&
+    props.activePendingUserInput === null;
+  const settleFromComposer = () => {
+    const thread = props.selectedThread;
+    const action = threadTitleActions(thread, new Date().toISOString())?.primary;
+    if (action === "settleThread") void settleThread(thread);
+  };
   const threadRef = {
     environmentId: props.selectedThread.environmentId,
     threadId: props.selectedThread.id,
@@ -2390,6 +2404,7 @@ function ThreadDetailBody(
                         <ThreadComposer
                           isDraft={Boolean(props.draftMode)}
                           offersAdvance={offersAdvance}
+                          onSettleThread={canSettleFromComposer ? settleFromComposer : null}
                           canOperateThread={props.canOperateThread}
                           reportedModelSelection={reportedModelSelection}
                           editorRef={composerEditorRef}

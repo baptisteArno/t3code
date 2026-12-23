@@ -176,6 +176,8 @@ import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
 import { useThreadTitleMenu } from "./useThreadTitleMenu.ts";
+import { settleThread } from "../home/threadListActions.ts";
+import { threadTitleActions } from "@t3tools/client-runtime/state/thread-list";
 import { LinkedThreadScreen } from "./LinkedThreadScreen.tsx";
 import { threadLinkStep } from "./messageLinks.ts";
 import { ProviderSubagentBar } from "./ProviderSubagentBar.tsx";
@@ -1266,12 +1268,17 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     () => toggleInspectorMode("agents"),
     [toggleInspectorMode],
   );
-  const runHandlersRef = useRef({ stop, resume });
+  const settle = () => {
+    const action = shell && threadTitleActions(shell, new Date().toISOString())?.primary;
+    if (shell && canOperate && action === "settleThread") void settleThread(shell);
+  };
+  const runHandlersRef = useRef({ stop, resume, settle });
   useLayoutEffect(() => {
-    runHandlersRef.current = { stop, resume };
+    runHandlersRef.current = { stop, resume, settle };
   });
   const stableStop = useCallback(() => runHandlersRef.current.stop(), []);
   const stableResume = useCallback(() => runHandlersRef.current.resume(), []);
+  const stableSettle = useCallback(() => runHandlersRef.current.settle(), []);
   const composerApprovals =
     userInput === null ? (requests?.approvals ?? NO_APPROVALS) : NO_APPROVALS;
   const composerRun = useMemo(
@@ -1283,6 +1290,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       onStop: stableStop,
       onResume: stableResume,
       onBackgroundWorkRefusal: showBackgroundWork,
+      onSettle: stableSettle,
     }),
     [
       approval,
@@ -1291,6 +1299,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       runControls,
       showBackgroundWork,
       stableResume,
+      stableSettle,
       stableStop,
       userInput,
     ],

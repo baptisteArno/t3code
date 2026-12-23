@@ -631,6 +631,8 @@ export const Composer = memo(function Composer(props: {
     readonly onResume: () => Promise<void>;
     /** Background work refused a send, whose error says to press Stop. */
     readonly onBackgroundWorkRefusal: () => void;
+    /** Settles the thread for Cmd+Return with nothing to send. */
+    readonly onSettle: () => void;
     /** The provider's predicted next prompt; a space typed into the empty composer inserts it. */
     readonly promptSuggestion: OrchestrationV2PromptSuggestion | null;
   };
@@ -1211,6 +1213,17 @@ export const Composer = memo(function Composer(props: {
     m,
   );
   const empty = !hasContent;
+  const onSettle =
+    empty &&
+    sendOpen &&
+    !dictating &&
+    queuedEdit === null &&
+    controls?.busy !== true &&
+    (controls?.queuedCount ?? 0) === 0 &&
+    props.run?.approvals.length === 0 &&
+    props.run.userInput === null
+      ? props.run.onSettle
+      : null;
   const onStop = props.run?.controls.interruptibleRunId != null ? props.run.onStop : null;
   const showStop = empty && onStop !== null && queuedEdit === null && !dictating;
   const showResume =
@@ -2076,9 +2089,11 @@ export const Composer = memo(function Composer(props: {
                 enterBehavior={composerEnterBehavior}
                 submitTitle={presentation.label}
                 alternateSubmitTitle={
-                  presentation.alternate === null
-                    ? presentation.label
-                    : m(FOLLOW_UP_ACTION_LABEL[presentation.alternate])
+                  presentation.alternate !== null
+                    ? m(FOLLOW_UP_ACTION_LABEL[presentation.alternate])
+                    : onSettle !== null
+                      ? m(msg({ context: "verb, thread action" })`Settle`)
+                      : presentation.label
                 }
                 textPasteThresholdBytes={PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES}
                 maxInputChars={PROVIDER_SEND_TURN_MAX_INPUT_CHARS}
@@ -2125,13 +2140,17 @@ export const Composer = memo(function Composer(props: {
                 onSelectionChange={(state) =>
                   track(state.text, { start: state.selectionStart, end: state.selectionEnd })
                 }
-                onSubmit={(alternate) =>
+                onSubmit={(alternate) => {
+                  if (alternate && onSettle !== null && draftRef.current.trim() === "") {
+                    onSettle();
+                    return;
+                  }
                   void (dictating ? sendDictation : send)(
                     alternate && presentation.alternate !== null
                       ? presentation.alternate
                       : undefined,
-                  )
-                }
+                  );
+                }}
                 onPasteImages={(fileURLs, loading, providerFailed) => {
                   if (
                     (editable || dictation.sendQueued) &&

@@ -773,6 +773,18 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         }),
       );
     };
+  /** False when there is no open thread to settle, or it is already settled. */
+  const settleActiveThread = () => {
+    if (!activeThreadShell || !activeThreadRef || !serverConfigLoaded || activeThreadSettled)
+      return false;
+    if (!threadTriagePermitted(environmentId)) return false;
+    if (!settleAndAdvance(activeThreadRef)) {
+      void settleThread(activeThreadRef).then(
+        toastThreadActionFailure(messages(msg("Failed to settle thread"))),
+      );
+    }
+    return true;
+  };
   const shortcuts = {
     "thread.toggleRead": ({ event }) => {
       if (
@@ -812,14 +824,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       if (!threadTriagePermitted(environmentId)) return false;
       // A held key would toggle back on every repeat; act on the first press only.
       if (event.repeat || !activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
-      if (activeThreadSettled) {
-        void handleUnsettleActiveThread();
-        return;
-      }
-      if (settleAndAdvance(activeThreadRef)) return;
-      void settleThread(activeThreadRef).then(
-        toastThreadActionFailure(messages(msg("Failed to settle thread"))),
-      );
+      if (activeThreadSettled) void handleUnsettleActiveThread();
+      else settleActiveThread();
     },
     "thread.pin": ({ event }) => {
       if (eventDocument(event).querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null)
@@ -889,6 +895,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     onOpenRelatedThreadStable,
     sendStandaloneCommand,
     setBranchMismatchDismissTick,
+    settleActiveThread,
     showBranchMismatchBanner,
     threadStatusLine,
   };

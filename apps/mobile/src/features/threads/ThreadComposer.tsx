@@ -239,6 +239,8 @@ export interface ThreadComposerProps {
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
   /** Next thread after sending applies here, so a swipe down on send can advance. */
   readonly offersAdvance: boolean;
+  /** Settles the open thread; null while it cannot be settled from here. */
+  readonly onSettleThread: (() => void) | null;
   readonly canSwitchProvider: boolean;
   readonly onHeightChange?: (height: number) => void;
   readonly onEditorFocusChange?: (focused: boolean) => void;
@@ -666,6 +668,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     voiceInput.state.phase === "transcribing" ||
     voiceInput.state.phase === "post-processing";
   const offersAdvance = props.offersAdvance && queuedEdit === null && !isRecordingDictation;
+  const onSettleThread =
+    !hasContent && !props.activeThreadBusy && props.queueCount === 0 && queuedEdit === null
+      ? props.onSettleThread
+      : null;
   // The spoken message is the content, so Send takes the slot an empty draft gives to Stop or Resume.
   const dictationOwnsSend = isRecordingDictation || voiceInput.sendPending;
   const isExpanded = isFocused || settingsSheetPresentation.keepsComposerExpanded;
@@ -792,7 +798,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.onEditorFocusChange(false);
     onEditorFocusChange?.(false);
   };
-  const handleSend = async (followUp?: ActiveTurnComposerAction, advance = false) => {
+  const handleSend = async (
+    followUp?: ActiveTurnComposerAction,
+    advance = false,
+    settleWhenEmpty: (() => void) | null = null,
+  ) => {
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Native can accept a paste before the render that disables Send.
     if (nativePasteSubmit.deferSend(followUp, advance)) return;
@@ -815,6 +825,15 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       return;
     }
     const draftAtSend = getComposerDraftSnapshot(composerDraftKey);
+    if (
+      settleWhenEmpty !== null &&
+      draftAtSend.text.trim().length === 0 &&
+      draftAtSend.attachments.length === 0
+    ) {
+      inFlightThreadIdsRef.current.delete(threadKey);
+      if (stillOnSourcePage()) settleWhenEmpty();
+      return;
+    }
     if (
       handlesFork &&
       draftAtSend.attachments.length === 0 &&
@@ -1327,15 +1346,18 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                         ? sendPresentation.alternate
                         : undefined,
                       alternate && sendPresentation.alternate === null && offersAdvance,
+                      alternate ? onSettleThread : null,
                     )
                   }
                   submitTitle={sendPresentation.label}
                   alternateSubmitTitle={
                     sendPresentation.alternate !== null
                       ? messages(FOLLOW_UP_ACTION_LABEL[sendPresentation.alternate])
-                      : offersAdvance
-                        ? messages(SEND_AND_ADVANCE_LABEL)
-                        : sendPresentation.label
+                      : onSettleThread !== null
+                        ? gt({ context: "verb, thread action" })`Settle`
+                        : offersAdvance
+                          ? messages(SEND_AND_ADVANCE_LABEL)
+                          : sendPresentation.label
                   }
                   {...compactEditor.editorProps}
                   textStyle={{

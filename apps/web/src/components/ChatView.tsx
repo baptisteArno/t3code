@@ -2975,6 +2975,7 @@ export default function ChatView(props: ChatViewProps) {
     onOpenRelatedThreadStable,
     sendStandaloneCommand,
     setBranchMismatchDismissTick,
+    settleActiveThread,
     showBranchMismatchBanner,
     threadStatusLine,
     shortcuts: threadLifecycleShortcuts,
@@ -3016,6 +3017,11 @@ export default function ChatView(props: ChatViewProps) {
     scrollToEnd,
     persistThreadSettingsForNextTurn,
   });
+  // A side chat keeps its thread, like the settle shortcut. The server refuses to settle a held
+  // queue, so the composer resumes it instead.
+  const settleFromComposerStable = useStableCallback(
+    () => !embedded && !backgroundThread && !hasHeldQueuedRuns && settleActiveThread(),
+  );
   const originLink = (() => {
     if (origin === null) return null;
     if (origin.kind === "workflow") {
@@ -4681,6 +4687,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onSend={onComposerSendStable}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
                                 threadOwesWork={threadOwesWorkStable}
+                                onSettleThread={settleFromComposerStable}
                                 captureDetachedSend={captureDetachedSend}
                                 onResume={onComposerResumeStable}
                                 onInterrupt={onInterruptStable}
