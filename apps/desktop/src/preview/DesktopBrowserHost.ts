@@ -69,9 +69,16 @@ const DOWNLOAD_COPY_TIMEOUT = "30 seconds";
 const ERR_ABORTED = -3;
 
 export interface DesktopBrowserTabKey {
+  /** The remote environment whose server drives the tab; the app's own server has none. */
+  readonly environmentId?: string | undefined;
   readonly threadId: string;
   readonly tabId: string;
 }
+
+export const isSameTab = (left: DesktopBrowserTabKey | undefined, right: DesktopBrowserTabKey) =>
+  left?.environmentId === right.environmentId &&
+  left?.threadId === right.threadId &&
+  left?.tabId === right.tabId;
 
 export interface DesktopBrowserTabDebugger {
   readonly webContents: Electron.WebContents;
@@ -84,7 +91,11 @@ export interface DesktopBrowserTabDebugger {
   readonly flattenScreenshot?: (pngBase64: string) => string;
 }
 
-const keyOf = ({ threadId, tabId }: DesktopBrowserTabKey) => `${threadId}\u0000${tabId}`;
+export const keyOf = ({ environmentId = "", threadId, tabId }: DesktopBrowserTabKey) =>
+  `${environmentId}\u0000${threadId}\u0000${tabId}`;
+
+const threadKeyOf = (environmentId: string | undefined, threadId: string) =>
+  `${environmentId ?? ""}\u0000${threadId}`;
 
 const trackFrameSession = (
   tab: {
@@ -249,6 +260,9 @@ export class DesktopBrowserHost extends Context.Service<
   {
     readonly events: Stream.Stream<Uint8Array>;
     readonly handleCommandLine: (line: string) => Effect.Effect<void>;
+    /** The same pair for a remote environment's server, which reaches only its own tabs. */
+    readonly remoteEvents: (environmentId: string) => Stream.Stream<Uint8Array>;
+    readonly handleRemoteCommandLine: (environmentId: string, line: string) => Effect.Effect<void>;
     readonly attach: (key: DesktopBrowserTabKey, debuggee: DesktopBrowserTabDebugger) => void;
     readonly detach: (key: DesktopBrowserTabKey) => void;
     readonly loadFailed: (key: DesktopBrowserTabKey, failure: PreviewAutomationLoadError) => void;
@@ -288,7 +302,8 @@ export class DesktopBrowserHost extends Context.Service<
 >()("@t3tools/desktop/preview/DesktopBrowserHost") {}
 
 export const make = Effect.gen(function* () {
-  const outbox = yield* PubSub.unbounded<DesktopBrowserEventType>();
+  type AddressedEvent = DesktopBrowserEventType & Pick<DesktopBrowserTabKey, "environmentId">;
+  const outbox = yield* PubSub.unbounded<AddressedEvent>();
   const pointers = yield* PubSub.sliding<{
     readonly key: DesktopBrowserTabKey;
     readonly phase: "move" | "click";
@@ -314,8 +329,8 @@ export const make = Effect.gen(function* () {
   const isShown = (key: DesktopBrowserTabKey) => shownTabs.get(keyOf(key)) === true;
   const drawnTabs = new Set<string>();
   const drawWaiters = new Map<string, Set<() => void>>();
-  const emit = (event: DesktopBrowserEventType) => runFork(PubSub.publish(outbox, event));
-  const announcement = (key: DesktopBrowserTabKey): ReadonlyArray<DesktopBrowserEventType> => {
+  const emit = (event: AddressedEvent) => runFork(PubSub.publish(outbox, event));
+  const announcement = (key: DesktopBrowserTabKey): ReadonlyArray<AddressedEvent> => {
     const shown = shownTabs.get(keyOf(key));
     return [
       { type: "attached", ...key },
@@ -435,7 +450,8 @@ export const make = Effect.gen(function* () {
           return;
         }
         // The agent pauses to think between steps; its tab stays focused until the turn ends.
-        if (tab.agentUsed && agentTurns.has(tab.key.threadId)) return;
+        if (tab.agentUsed && agentTurns.has(threadKeyOf(tab.key.environmentId, tab.key.threadId)))
+          return;
         tab.agentUsed = false;
         if (tabs.get(keyOf(tab.key)) === tab) setFocusEmulation(tab, false);
       }),
@@ -609,6 +625,10 @@ export const make = Effect.gen(function* () {
     if (tab.screencasts.size > 0) reset("Page.stopScreencast");
     reset("Page.setDownloadBehavior", { behavior: "default" });
     reset("Fetch.disable");
+    // A server on another computer can go for good: its scripts would run on, and new dialogs would
+    // wait for its answer forever.
+    if (tab.key.environmentId !== undefined)
+      for (const domain of ["Debugger", "Network", "Runtime", "Page"]) reset(`${domain}.disable`);
   };
 
   const dropRelay = (tab: AttachedTab) => {
@@ -653,10 +673,10 @@ export const make = Effect.gen(function* () {
    * may never settle; the turn's end ends every focus hold. The agent also sends on its own extra
    * session, so this cannot spare other sessions; a viewer's screencast still holds.
    */
-  const endAgentTurn = (threadId: string) => {
-    agentTurns.delete(threadId);
+  const endAgentTurn = (environmentId: string | undefined, threadId: string) => {
+    agentTurns.delete(threadKeyOf(environmentId, threadId));
     for (const tab of tabs.values()) {
-      if (tab.key.threadId !== threadId) continue;
+      if (tab.key.environmentId !== environmentId || tab.key.threadId !== threadId) continue;
       tab.agentUsed = false;
       // Still sent in turn, so the queue keeps moving, but no longer kept focused.
       for (const waiting of tab.waitingScreenshots) waiting.held = false;
@@ -764,6 +784,7 @@ export const make = Effect.gen(function* () {
       owner === undefined || !streamingOwners.has(owner);
     const relay: CdpRelayConnection = createCdpRelayConnection(
       {
+        remote: tab.key.environmentId !== undefined,
         send: (method, params, sessionId, owner, received) => {
           // A child session's screencast is not the page's, such as a late one on a detached session.
           const stream =
@@ -1150,20 +1171,22 @@ export const make = Effect.gen(function* () {
     if (tabs.has(keyOf(key))) emit({ type: "loadFailed", ...key, ...failure });
   };
 
-  const handleCommandLine = (line: string) =>
+  const handleCommand = (environmentId: string | undefined, line: string) =>
     Effect.sync(() => {
       const command = decodeCommand(line);
       if (Option.isNone(command)) return;
       if (command.value.type === "turn") {
-        if (command.value.active) agentTurns.add(command.value.threadId);
-        else endAgentTurn(command.value.threadId);
+        if (command.value.active)
+          agentTurns.add(threadKeyOf(environmentId, command.value.threadId));
+        else endAgentTurn(environmentId, command.value.threadId);
         return;
       }
-      const tab = tabs.get(keyOf(command.value));
+      const { threadId, tabId } = command.value;
+      const tab = tabs.get(keyOf({ environmentId, threadId, tabId }));
       if (!tab) return;
       if (command.value.type === "pointer") {
-        const { threadId, tabId, phase, x, y } = command.value;
-        runFork(PubSub.publish(pointers, { key: { threadId, tabId }, phase, x, y }));
+        const { phase, x, y } = command.value;
+        runFork(PubSub.publish(pointers, { key: tab.key, phase, x, y }));
         return;
       }
       if (command.value.type === "release") {
@@ -1202,12 +1225,20 @@ export const make = Effect.gen(function* () {
     return tab === undefined || tab.pressedLocally;
   };
 
-  let latestSubscription = 0;
-  const announceAll = Effect.suspend(() => {
+  const tabsOf = (environmentId: string | undefined) =>
+    [...tabs.values()].filter((tab) => tab.key.environmentId === environmentId);
+
+  const endAgentTurns = (environmentId: string | undefined) => {
+    const ended = threadKeyOf(environmentId, "");
+    for (const turn of agentTurns) if (turn.startsWith(ended)) agentTurns.delete(turn);
+  };
+
+  const latestSubscriptions = new Map<string | undefined, number>();
+  const announceAll = Effect.fnUntraced(function* (environmentId: string | undefined) {
     // A new backend: the old one's turns ended without telling us.
-    agentTurns.clear();
-    return Effect.forEach(
-      [...tabs.values()],
+    endAgentTurns(environmentId);
+    yield* Effect.forEach(
+      tabsOf(environmentId),
       (tab) => {
         dropRelay(tab);
         // Announced once its first page is up.
@@ -1218,29 +1249,43 @@ export const make = Effect.gen(function* () {
     );
   });
 
+  const eventsFor = (environmentId: string | undefined) =>
+    // Subscribes before announcing, so no attach falls between the two.
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const subscription = yield* PubSub.subscribe(outbox);
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            const id = (latestSubscriptions.get(environmentId) ?? 0) + 1;
+            latestSubscriptions.set(environmentId, id);
+            return id;
+          }),
+          (id) =>
+            Effect.sync(() => {
+              // A newer backend may already drive these tabs.
+              if (id !== latestSubscriptions.get(environmentId)) return;
+              endAgentTurns(environmentId);
+              for (const tab of tabsOf(environmentId)) dropRelay(tab);
+            }),
+        );
+        yield* announceAll(environmentId);
+        return Stream.fromSubscription(subscription);
+      }),
+    ).pipe(
+      Stream.filter((event) => event.environmentId === environmentId),
+      Stream.map((event) => lineEncoder.encode(`${encodeEvent(event)}\n`)),
+    );
+
   return DesktopBrowserHost.of({
     pointers: Stream.fromPubSub(pointers),
     painting: Stream.fromPubSub(painting),
     viewerSizes: Stream.fromPubSub(viewerSizes),
-    // Subscribes before announcing, so no attach falls between the two.
-    events: Stream.unwrap(
-      Effect.gen(function* () {
-        const subscription = yield* PubSub.subscribe(outbox);
-        yield* Effect.acquireRelease(
-          Effect.sync(() => ++latestSubscription),
-          (id) =>
-            Effect.sync(() => {
-              // A newer backend may already drive these tabs.
-              if (id !== latestSubscription) return;
-              agentTurns.clear();
-              for (const tab of tabs.values()) dropRelay(tab);
-            }),
-        );
-        yield* announceAll;
-        return Stream.fromSubscription(subscription);
-      }),
-    ).pipe(Stream.map((event) => lineEncoder.encode(`${encodeEvent(event)}\n`))),
-    handleCommandLine,
+    events: eventsFor(undefined),
+    handleCommandLine: Effect.fn("DesktopBrowserHost.handleCommandLine")((line) =>
+      handleCommand(undefined, line),
+    ),
+    remoteEvents: eventsFor,
+    handleRemoteCommandLine: handleCommand,
     attach,
     detach,
     loadFailed,

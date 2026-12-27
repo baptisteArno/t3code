@@ -387,6 +387,7 @@ let contextFailure: Error | null = null;
 let pageSetupFailure: Error | null = null;
 let initialNavigation: (() => Promise<void>) | null = null;
 let desktopRendersNext = false;
+let remoteDesktops: ReadonlyArray<DesktopChannel.RemoteDesktop> = [];
 let desktopPageUrl = "about:blank";
 /** Runs before a connected desktop page answers its setup commands. */
 let desktopSetup: (() => Promise<void>) | null = null;
@@ -442,6 +443,8 @@ const dependencies = Layer.mergeAll(
   }),
   PreviewBrowser.layer.pipe(Layer.provide(FetchHttpClient.layer)),
   Layer.succeed(DesktopChannel.DesktopBrowserChannel, {
+    remoteDesktops: () => remoteDesktops,
+    connectRemote: () => Effect.die("unused remote connection"),
     available: true,
     awaitAttached: (key) => Effect.sync(() => desktopRenders(key.tabId)),
     detached: Stream.callback<{ threadId: string; tabId: string }>((queue) =>

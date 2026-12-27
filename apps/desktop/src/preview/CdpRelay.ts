@@ -1,6 +1,9 @@
 // Electron allows one debugger per webContents; share the manager's attachment.
+import { allowsRemoteCommand, withoutSecrets } from "./RemoteCdpPolicy.ts";
 
 export interface CdpRelayTarget {
+  /** Another computer's server drives the tab, so it reaches only the page itself. */
+  readonly remote?: boolean;
   readonly send: (
     method: string,
     params: Record<string, unknown>,
@@ -201,7 +204,11 @@ export function createCdpRelayConnection(
     switch (command.method) {
       case "Browser.setDownloadBehavior": {
         const directory = command.params?.["downloadPath"];
-        const allowed = command.params?.["behavior"] !== "deny" && typeof directory === "string";
+        // A remote server's path is on its own disk, so its downloads stay with this window.
+        const allowed =
+          !target.remote &&
+          command.params?.["behavior"] !== "deny" &&
+          typeof directory === "string";
         // Browser-scoped behavior targets Electron's app session; preview paths belong to will-download.
         const result = await target.send(
           "Page.setDownloadBehavior",
@@ -209,7 +216,7 @@ export function createCdpRelayConnection(
           undefined,
         );
         target.setDownloadDirectory(allowed ? directory : null);
-        downloadEventsEnabled = command.params?.["eventsEnabled"] === true;
+        downloadEventsEnabled = !target.remote && command.params?.["eventsEnabled"] === true;
         return result;
       }
       case "Browser.getVersion":
@@ -286,6 +293,12 @@ export function createCdpRelayConnection(
   let runtimeReset: Promise<unknown> | undefined;
 
   const pageCommand = (command: CdpCommand, received?: () => void): Promise<unknown> => {
+    if (target.remote && !allowsRemoteCommand(command.method, command.params ?? {}))
+      return Promise.reject(
+        new Error(
+          `This tab runs on the user's own computer, which keeps its files, clipboard and cookies private: ${command.method} was refused.`,
+        ),
+      );
     const child = sessions.get(command.sessionId!) === "page" ? undefined : command.sessionId;
     const owner =
       child === undefined && command.sessionId !== PAGE_SESSION_ID ? command.sessionId : undefined;
@@ -406,7 +419,8 @@ export function createCdpRelayConnection(
             typeof value === "object" && value !== null && ANNOUNCE in value
               ? (value as { [ANNOUNCE]: Record<string, unknown> })[ANNOUNCE]
               : undefined;
-          const sent = send({ id: command.id, result: announce ? {} : (value ?? {}), ...route });
+          const answer = target.remote ? withoutSecrets(command.method, value) : value;
+          const sent = send({ id: command.id, result: announce ? {} : (answer ?? {}), ...route });
           if (initializesPage) {
             if (sent) finishInitialization();
             else if (!closed) closeRelay();
@@ -428,6 +442,7 @@ export function createCdpRelayConnection(
     },
     event: (method, params, sessionId) => {
       if (!attached) return;
+      if (target.remote) params = withoutSecrets(method, params);
       if (method.startsWith("Page.download")) method = method.replace("Page.", "Browser.");
       // Download events are the browser's; Playwright listens on its root session.
       if (method.startsWith("Browser.download")) {

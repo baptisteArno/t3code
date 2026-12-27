@@ -1452,10 +1452,7 @@ const SETTINGS_ROWS = [
     title: msg("Agent browser access"),
     to: "/settings/browser",
     scope: "project-defaults",
-    searchTerms: [
-      msg("Agent access"),
-      msg("allow disable enable open drive preview tools sessions project override"),
-    ],
+    searchTerms: [msg("allow disable enable open drive preview tools sessions project override")],
   },
   {
     id: "device-sources",
@@ -1534,6 +1531,12 @@ const SETTINGS_ROWS = [
     title: msg("Show mouse presses in recordings"),
     to: "/settings/browser",
     searchTerms: [msg("browser preview clicks buttons drag overlay capture")],
+  },
+  {
+    id: "browser-sharing",
+    title: msg("Share this computer's browser"),
+    to: "/settings/browser",
+    searchTerms: [msg("remote agents other environments sign-in captcha desktop tab control")],
   },
   {
     id: "browser-link-target",
@@ -1964,6 +1967,10 @@ const SETTINGS_SUBSECTIONS = {
     rows: ["background-activity", "keep-awake-while-agents-work", "git-fetch-interval"],
   },
   "diagnostics-section": { title: msg("Diagnostics"), rows: ["agent-feedback", "diagnostics"] },
+  "browser-agent-access": {
+    title: msg("Agent access"),
+    rows: ["agent-browser-access", "browser-sharing"],
+  },
   browser: {
     title: msg("Browsing"),
     rows: [

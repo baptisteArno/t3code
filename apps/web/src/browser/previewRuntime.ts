@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { desktopIdOfBrowserProfile } from "@t3tools/contracts/browserProfile";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { allowsPreviewTunnel } from "@t3tools/contracts/managedPolicy";
 import type { PreviewRuntime, PreviewSessionSnapshot } from "@t3tools/contracts/preview";
@@ -6,6 +7,7 @@ import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "~/connection/catalog";
 import { isElectron } from "~/env";
+import { getClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { isPreviewSupportedInRuntime } from "~/previewStateStore";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import {
@@ -35,10 +37,11 @@ export function alternatePreviewRuntime(
   primaryEnvironmentId: EnvironmentId | null,
   serverBrowser: boolean,
   desktopLoadsLoopback: boolean,
-  snapshot: Pick<PreviewSessionSnapshot, "runtime"> | null | undefined,
+  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "profileId"> | null | undefined,
 ): PreviewRuntime | null {
   if (!snapshot || !serverBrowser || !isPreviewSupportedInRuntime()) return null;
   if (environmentId === primaryEnvironmentId) return null;
+  if (desktopIdOfBrowserProfile(snapshot.profileId) !== undefined) return "server";
   if (snapshot.runtime === "server") return desktopLoadsLoopback ? "desktop" : null;
   return "server";
 }
@@ -56,23 +59,34 @@ export function usePreviewAvailable(environmentId: EnvironmentId | null): boolea
   return isPreviewSupportedInRuntime() || serverBrowser;
 }
 
+/** A server tab this window draws: the local server's own, or one on the browser it lends out. */
 export function rendersServerTabNatively(
   environmentId: EnvironmentId,
   primaryEnvironmentId: EnvironmentId | null,
-  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless"> | null | undefined,
+  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless" | "profileId"> | null | undefined,
+  sharedEnvironmentIds: ReadonlyArray<string> = getClientSettings().browserSharedEnvironmentIds,
 ): boolean {
-  return (
-    isElectron &&
-    snapshot?.runtime === "server" &&
-    !snapshot.headless &&
-    primaryEnvironmentId !== null &&
-    environmentId === primaryEnvironmentId
-  );
+  if (
+    !isElectron ||
+    primaryEnvironmentId === null ||
+    snapshot?.runtime !== "server" ||
+    snapshot.headless
+  )
+    return false;
+  const lentBy = desktopIdOfBrowserProfile(snapshot.profileId);
+  if (lentBy === undefined) return environmentId === primaryEnvironmentId;
+  // The page loads with this computer's sign-ins, so only an environment the user chose may ask.
+  return lentBy === primaryEnvironmentId && sharedEnvironmentIds.includes(environmentId);
 }
 
 export function useRendersServerTabNatively(
   environmentId: EnvironmentId,
-  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless"> | null | undefined,
+  snapshot: Pick<PreviewSessionSnapshot, "runtime" | "headless" | "profileId"> | null | undefined,
 ): boolean {
-  return rendersServerTabNatively(environmentId, useAtomValue(primaryEnvironmentIdAtom), snapshot);
+  return rendersServerTabNatively(
+    environmentId,
+    useAtomValue(primaryEnvironmentIdAtom),
+    snapshot,
+    useClientSettings((settings) => settings.browserSharedEnvironmentIds),
+  );
 }

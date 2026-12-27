@@ -69,6 +69,7 @@ import {
   deviceHubReadiness,
 } from "~/components/device/DeviceSetup";
 import { isElectron } from "../../env";
+import { useShareableEnvironments } from "../../browser/sharedBrowser";
 
 import { Badge } from "../ui/badge";
 import {
@@ -699,6 +700,48 @@ const LINK_TARGET_LABELS: Readonly<Record<BrowserLinkTarget, string>> = {
   system: msg("Your default browser"),
   app: "T3 Code",
 };
+
+function BrowserSharingSetting() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const environmentIds = useShareableEnvironments();
+  const { environments } = useEnvironments();
+  const shared = useClientSettings((settings) => settings.browserSharedEnvironmentIds);
+  const updateSettings = useUpdatePrimarySettings();
+  if (!isElectron || environmentIds.length === 0) return null;
+
+  return (
+    <SettingsRow
+      {...searchableSetting("browser-sharing")}
+      devicePreference
+      description={gt`Agents on these environments can open tabs in this app, using the sign-ins of your default browser profile. You can solve a CAPTCHA in the tab, then let the agent continue.`}
+    >
+      <div className="flex flex-col gap-2 py-3">
+        {environmentIds.map((environmentId) => {
+          const label =
+            environments.find((environment) => environment.environmentId === environmentId)
+              ?.label ?? environmentId;
+          return (
+            <div key={environmentId} className="flex items-center justify-between gap-3 text-sm">
+              <bdi className="min-w-0 truncate">{label}</bdi>
+              <Switch
+                aria-label={gt`Share this computer's browser with ${{ environment: label }}`}
+                checked={shared.includes(environmentId)}
+                onCheckedChange={(checked) =>
+                  updateSettings({
+                    browserSharedEnvironmentIds: checked
+                      ? [...shared, environmentId]
+                      : shared.filter((id) => id !== environmentId),
+                  })
+                }
+              />
+            </div>
+          );
+        })}
+      </div>
+    </SettingsRow>
+  );
+}
 
 function BrowserLinkTargetSetting({ disabled }: { readonly disabled: boolean }) {
   const searchableSetting = useSearchableSetting();
@@ -1699,8 +1742,9 @@ export function BrowserSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="browser-agent-access" title={gt`Agent access`}>
+      <SettingsSection {...subsection("browser-agent-access")}>
         <AgentBrowserAccessSetting />
+        <BrowserSharingSetting />
       </SettingsSection>
       <SettingsSection {...subsection("browser")}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>

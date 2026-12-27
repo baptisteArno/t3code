@@ -426,10 +426,13 @@ export class ServerBrowserContexts {
     }
   }
 
-  async connectDesktopPage(endpoint: string) {
+  /** Without a shared disk, uploads carry the files' content instead of their paths. */
+  async connectDesktopPage(endpoint: string, { sharesDisk }: { readonly sharesDisk: boolean }) {
     const { chromium } = loadPlaywright();
-    // Only a same-machine desktop backend gets the browser channel, so uploads can pass file paths.
-    const browser = await chromium.connectOverCDP(endpoint, { isLocal: true, timeout: 15_000 });
+    const browser = await chromium.connectOverCDP(endpoint, {
+      isLocal: sharesDisk,
+      timeout: 15_000,
+    });
     const page = browser.contexts().flatMap((context) => context.pages())[0];
     if (!page) {
       await browser.close().catch(Function.constVoid);

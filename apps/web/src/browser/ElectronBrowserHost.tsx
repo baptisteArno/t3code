@@ -1,6 +1,7 @@
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { desktopIdOfBrowserProfile } from "@t3tools/contracts/browserProfile";
 import type { DesktopPreviewBridge, DesktopPreviewOpenLinkEvent } from "@t3tools/contracts/ipc";
 import { FILL_PREVIEW_VIEWPORT } from "@t3tools/contracts/preview";
 import { useAtomValue } from "@effect/atom-react";
@@ -10,7 +11,11 @@ import { type ComponentProps, useState } from "react";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 
 import { isElectron } from "~/env";
-import { useClientSettingsHydrated } from "~/hooks/useSettings";
+import {
+  getClientSettings,
+  useClientSettings,
+  useClientSettingsHydrated,
+} from "~/hooks/useSettings";
 import { useDesktopHostedPreviewSessions } from "~/components/preview/usePreviewSession";
 import {
   readActivePreviewSessions,
@@ -29,11 +34,13 @@ import { HostedBrowserWebview } from "./HostedBrowserWebview";
 import { openUrlInPreview } from "./openFileInPreview";
 import { rendersServerTabNatively } from "./previewRuntime";
 import { previewRuntimeTabId } from "./previewRuntimeTabId";
+import { startBrowserSharing, useSharedBrowserEnvironments } from "./sharedBrowser";
 
 /** Every session this window renders as a hosted webview, in a fixed (non-display) order. */
 function hostedBrowserSessions(
   previewByThreadKey: Record<string, ThreadPreviewState>,
   primaryEnvironmentId: EnvironmentId | null,
+  lentTo: ReadonlyArray<string>,
 ) {
   const activeSessions = Object.entries(previewByThreadKey).flatMap(([threadKey, previewState]) => {
     const threadRef = parseScopedThreadKey(threadKey);
@@ -42,7 +49,12 @@ function hostedBrowserSessions(
           .filter(
             (snapshot) =>
               snapshot.runtime !== "server" ||
-              rendersServerTabNatively(threadRef.environmentId, primaryEnvironmentId, snapshot),
+              rendersServerTabNatively(
+                threadRef.environmentId,
+                primaryEnvironmentId,
+                snapshot,
+                lentTo,
+              ),
           )
           .map((snapshot) => ({
             threadRef,
@@ -96,6 +108,7 @@ function openLinkInPreview({ tabId, url, background }: DesktopPreviewOpenLinkEve
   const source = hostedBrowserSessions(
     readActivePreviewSessions(),
     appAtomRegistry.get(primaryEnvironmentIdAtom),
+    getClientSettings().browserSharedEnvironmentIds,
   ).find((session) => session.runtimeTabId === tabId);
   if (!source) return;
   void openUrlInPreview({
@@ -112,6 +125,7 @@ export function startElectronBrowserHost(): () => void {
   const preview = window.desktopBridge?.preview;
   if (!preview) return () => {};
   const disposers = [
+    startBrowserSharing(),
     startAnnotationThemeSync(preview),
     preview.onPointerEvent((event) => {
       useBrowserPointerStore.getState().apply(event);
@@ -132,13 +146,20 @@ export function ElectronBrowserHost() {
   const previewByThreadKey = useActivePreviewSessions();
   const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
   useDesktopHostedPreviewSessions(primaryEnvironmentId);
-  const sessions = hostedBrowserSessions(previewByThreadKey, primaryEnvironmentId);
+  const sharedEnvironmentIds = useSharedBrowserEnvironments();
+  // The setting itself, not the environments connected now: a dropped link must not unload a page.
+  const lentTo = useClientSettings((settings) => settings.browserSharedEnvironmentIds);
+  const sessions = hostedBrowserSessions(previewByThreadKey, primaryEnvironmentId, lentTo);
 
   if (!isElectron) return null;
   return (
     <div className="contents" data-electron-browser-host>
+      {sharedEnvironmentIds.map((environmentId) => (
+        <HostedPreviewSessions key={environmentId} environmentId={environmentId} />
+      ))}
       {sessions.map(({ threadRef, snapshot, runtimeTabId, pictureInPicture, zoomFactor }) => {
         const url = snapshot.navStatus._tag === "Idle" ? null : snapshot.navStatus.url;
+        const lent = desktopIdOfBrowserProfile(snapshot.profileId) !== undefined;
         return (
           <AuthorizedBrowserWebview
             key={runtimeTabId}
@@ -148,7 +169,10 @@ export function ElectronBrowserHost() {
             initialUrl={url}
             viewport={snapshot.viewport ?? FILL_PREVIEW_VIEWPORT}
             pictureInPicture={pictureInPicture}
-            profileId={snapshot.profileId}
+            profileId={lent ? undefined : snapshot.profileId}
+            browserEnvironmentId={
+              lent && primaryEnvironmentId !== null ? primaryEnvironmentId : threadRef.environmentId
+            }
             zoomFactor={zoomFactor}
             serverDriven={snapshot.runtime === "server"}
             {...(snapshot.runtime === "server"
@@ -164,6 +188,12 @@ export function ElectronBrowserHost() {
       })}
     </div>
   );
+}
+
+/** Mounts the tabs a remote agent opens here even while their thread is not on screen. */
+function HostedPreviewSessions({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  useDesktopHostedPreviewSessions(environmentId);
+  return null;
 }
 
 function AuthorizedBrowserWebview(props: ComponentProps<typeof HostedBrowserWebview>) {

@@ -4,7 +4,7 @@ import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
 import { EnvironmentId, PortSchema, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
-import { BrowserProfileId } from "./browserProfile.ts";
+import { BrowserProfileId, BrowserProfileName } from "./browserProfile.ts";
 import type {
   BrowserImportResult,
   BrowserImportSource,
@@ -958,14 +958,25 @@ export const DesktopPreviewCreateTabInputSchema = Schema.Struct({
   zoomFactor: Schema.optional(Schema.Number.check(Schema.isGreaterThan(0))),
   colorScheme: Schema.optional(DesktopPreviewColorSchemeSchema),
   serverTab: Schema.optional(
-    Schema.Struct({ threadId: TrimmedNonEmptyString, tabId: TrimmedNonEmptyString }),
+    Schema.Struct({
+      environmentId: Schema.optional(EnvironmentId),
+      threadId: TrimmedNonEmptyString,
+      tabId: TrimmedNonEmptyString,
+    }),
   ),
 });
 
 export interface DesktopPreviewTabDefaults {
   readonly zoomFactor?: number | undefined;
   readonly colorScheme?: DesktopPreviewColorScheme | undefined;
-  readonly serverTab?: { readonly threadId: string; readonly tabId: string } | undefined;
+  readonly serverTab?:
+    | {
+        /** Set when a remote environment's server drives the tab over this app's browser link. */
+        readonly environmentId?: EnvironmentId | undefined;
+        readonly threadId: string;
+        readonly tabId: string;
+      }
+    | undefined;
 }
 
 export const DesktopPreviewRegisterWebviewInputSchema = Schema.Struct({
@@ -985,6 +996,13 @@ export const DesktopPreviewConfigInputSchema = Schema.Struct({
   /** Carry the partition's loopback traffic to the environment instead of this machine. */
   tunnelLoopback: Schema.optional(Schema.Boolean),
 });
+
+export const DesktopSharedBrowserInputSchema = Schema.Struct({
+  /** Names this computer to those environments: its own environment's id and label. */
+  desktop: Schema.Struct({ id: EnvironmentId, label: BrowserProfileName }),
+  environmentIds: Schema.Array(EnvironmentId),
+});
+export type DesktopSharedBrowserInput = typeof DesktopSharedBrowserInputSchema.Type;
 
 export interface DesktopPreviewTunnelAccessRequest {
   readonly requestId: string;
@@ -1455,6 +1473,8 @@ export interface DesktopPreviewBridge {
     listener: (request: DesktopPreviewTunnelAccessRequest) => void,
   ) => () => void;
   resolveTunnelAccess: (requestId: string, url: string | null) => Promise<void>;
+  /** Lends this app's browser to exactly these environments' agents; absent in older apps. */
+  shareBrowser?: (input: DesktopSharedBrowserInput) => Promise<void>;
   /** Forwards an environment's loopback port to this machine until stopped or the app quits. */
   forwardPort: (environmentId: EnvironmentId, remotePort: number) => Promise<DesktopPortForward>;
   stopPortForward: (environmentId: EnvironmentId, remotePort: number) => Promise<void>;

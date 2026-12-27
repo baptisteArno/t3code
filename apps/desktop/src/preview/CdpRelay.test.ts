@@ -482,4 +482,82 @@ describe("CDP relay reconnects", () => {
       ["pageBinding", "t3-preview-page"],
     ]);
   });
+
+  it("keeps a remote server to the page, away from this computer's files, tabs and cookies", async () => {
+    const send = vi.fn(async (_method: string) => ({}));
+    const setDownloadDirectory = vi.fn();
+    const written: Array<{ id?: number; error?: unknown }> = [];
+    const relay = makeRelay({ ...makeTarget(send, setDownloadDirectory), remote: true }, (raw) =>
+      written.push(JSON.parse(raw)),
+    );
+    const refused = [
+      ["DOM.setFileInputFiles", { files: ["/etc/passwd"] }],
+      ["Input.dispatchDragEvent", { type: "drop", data: { items: [], files: ["/etc/passwd"] } }],
+      ["Page.navigate", { url: "file:///etc/passwd" }],
+      ["Page.setDownloadBehavior", { behavior: "allow", downloadPath: "/tmp" }],
+      ["Network.getAllCookies", {}],
+      ["Network.clearBrowserCookies", {}],
+      ["Storage.getCookies", {}],
+      ["Input.dispatchKeyEvent", { type: "rawKeyDown", key: "x", commands: ["Paste"] }],
+      ["Input.dispatchKeyEvent", { type: "rawKeyDown", key: "v", modifiers: 2 }],
+      ["Target.attachToTarget", { targetId: "APP-WINDOW" }],
+      ["Target.getTargetInfo", { targetId: "APP-WINDOW" }],
+    ] as const;
+    const allowed = [
+      ["Page.navigate", { url: "https://example.com/" }],
+      ["Input.dispatchMouseEvent", { type: "mousePressed", x: 1, y: 1 }],
+      ["Input.dispatchKeyEvent", { type: "keyDown", key: "V", modifiers: 8 }],
+      ["Input.dispatchKeyEvent", { type: "keyUp", key: "v", modifiers: 2 }],
+      ["Target.setAutoAttach", { autoAttach: true }],
+    ] as const;
+    // A child frame's session reaches the same debugger, so it must meet the same rule.
+    for (const sessionId of ["t3-preview-page", "iframe-session"]) {
+      written.length = 0;
+      send.mockClear();
+      [...refused, ...allowed].forEach(([method, params], id) =>
+        relay.receive(JSON.stringify({ id, method, params, sessionId })),
+      );
+      await settle();
+      expect(send.mock.calls.map(([method]) => method)).toEqual(allowed.map(([method]) => method));
+      expect(written.filter((message) => message.error !== undefined).map(({ id }) => id)).toEqual(
+        refused.map((_, id) => id),
+      );
+    }
+    relay.receive(
+      JSON.stringify({
+        id: 99,
+        method: "Browser.setDownloadBehavior",
+        params: { behavior: "allowAndName", downloadPath: "/tmp/remote", eventsEnabled: true },
+      }),
+    );
+    await settle();
+    expect(setDownloadDirectory).toHaveBeenLastCalledWith(null);
+
+    relay.receive(JSON.stringify({ id: 100, method: "Target.setAutoAttach", params: {} }));
+    await settle();
+    written.length = 0;
+    relay.event(
+      "Network.requestWillBeSentExtraInfo",
+      {
+        requestId: "1",
+        associatedCookies: [{ cookie: {} }],
+        headers: { cookie: "s=1", Authorization: "Basic x", Accept: "*" },
+      },
+      "",
+    );
+    relay.event(
+      "Fetch.requestPaused",
+      {
+        responseHeaders: [
+          { name: "Set-Cookie", value: "s=1" },
+          { name: "Age", value: "1" },
+        ],
+      },
+      "iframe-session",
+    );
+    expect(written.map((message) => (message as { params?: unknown }).params)).toEqual([
+      { requestId: "1", associatedCookies: [], headers: { Accept: "*" } },
+      { responseHeaders: [{ name: "Age", value: "1" }] },
+    ]);
+  });
 });

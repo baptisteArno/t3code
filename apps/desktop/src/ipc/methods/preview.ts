@@ -30,6 +30,7 @@ import {
   DesktopPreviewCreateTabInputSchema,
   DesktopPreviewTabInputSchema,
   DesktopPreviewTunnelAccessResolutionInputSchema,
+  DesktopSharedBrowserInputSchema,
   DesktopPortForwardInputSchema,
   DesktopPortForwardSchema,
   DesktopSharesLoopbackInputSchema,
@@ -47,6 +48,7 @@ import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as BrowserImport from "../../preview/BrowserImport/BrowserImport.ts";
 import * as LoopbackTunnel from "../../preview/LoopbackTunnel.ts";
+import * as RemoteBrowserLinks from "../../preview/RemoteBrowserLinks.ts";
 import * as PreviewManager from "../../preview/Manager.ts";
 import { normalizeCaptureFailure } from "../../preview/captureErrors.ts";
 import * as DesktopClientSettings from "../../settings/DesktopClientSettings.ts";
@@ -397,6 +399,16 @@ const resolveTunnelAccess = DesktopIpc.makeIpcMethod({
   }),
 });
 
+const shareBrowser = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_SHARE_BROWSER_CHANNEL,
+  payload: DesktopSharedBrowserInputSchema,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.preview.shareBrowser")(function* (input) {
+    const links = yield* RemoteBrowserLinks.RemoteBrowserLinks;
+    yield* links.share(input);
+  }),
+});
+
 const forwardPort = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.PORT_FORWARD_START_CHANNEL,
   payload: DesktopPortForwardInputSchema,
@@ -592,6 +604,7 @@ export const methods = [
   clearCache,
   getPreviewConfig,
   resolveTunnelAccess,
+  shareBrowser,
   forwardPort,
   stopPortForward,
   listPortForwards,

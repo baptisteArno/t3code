@@ -516,6 +516,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     },
     resolveTunnelAccess: (requestId, url) =>
       ipcRenderer.invoke(IpcChannels.PREVIEW_TUNNEL_ACCESS_RESOLVE_CHANNEL, { requestId, url }),
+    shareBrowser: (input) => ipcRenderer.invoke(IpcChannels.PREVIEW_SHARE_BROWSER_CHANNEL, input),
     forwardPort: (environmentId, remotePort) =>
       ipcRenderer.invoke(IpcChannels.PORT_FORWARD_START_CHANNEL, { environmentId, remotePort }),
     stopPortForward: (environmentId, remotePort) =>

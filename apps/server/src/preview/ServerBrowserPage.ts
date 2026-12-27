@@ -1914,7 +1914,14 @@ export const press = async (
       detail: { reason },
     });
   }
-  const pressed = page.keyboard.press([...(input.modifiers ?? []), input.key].join("+"));
+  const keys = [...(input.modifiers ?? []), input.key].join("+");
+  const pressed = page.keyboard.press(keys).catch(async (cause: unknown) => {
+    // Playwright keeps the keys of a failed press down, which would turn later clicks and typing
+    // into shortcuts.
+    for (const key of keys.split("+"))
+      if (key !== "") await page.keyboard.up(key).catch(Function.constVoid);
+    throw cause;
+  });
   await orDialog(page, pressed, () => {
     interruptedPresses.set(page, pressed.then(Function.constVoid, Function.constVoid));
   });

@@ -28,3 +28,22 @@ across competing initializers.
   Both listeners must verify the local OS user on Linux and macOS. Windows lacks that check.
 - [SSH cleanup](../../packages/ssh/src/tunnel.ts) stops only servers it launched.
   Negotiate capabilities across versions. See [updates](07_server-updates.md).
+
+## A desktop lends its browser
+
+A desktop app can let a remote environment's agents drive its native tabs. The remote server keeps
+the tab and its automation; [the app dials out](../../apps/desktop/src/preview/RemoteBrowserLinks.ts)
+and carries the same debugger stream its own server gets, so nothing listens on the computer.
+
+- **The profile names the computer.** `desktop:<environment id of the app>` decides which app draws
+  the tab, so several connected apps never attach the same page. Such a tab never falls back to the
+  server's browser, which lacks the sign-ins it was opened for.
+- **Tab ids are unique only within a server.** Desktop tabs are keyed by environment too, or one
+  server could drive another's.
+- **A remote server is not the local user.** A server on the same machine already has the user's
+  files, a remote one does not. [`RemoteCdpPolicy`](../../apps/desktop/src/preview/RemoteCdpPolicy.ts)
+  is an allowlist for that reason: a debugger can attach to other windows, read files by path, paste
+  the clipboard and dump the profile's cookies. It bounds what a server can take away, not where it
+  can browse: a lent tab visits any site, and this computer's network, as the user.
+- **A link can end for good.** Chromium keeps what a debugger client enabled, so the app undoes it
+  when the link drops; otherwise the next cross-site frame waits for a server that never returns.

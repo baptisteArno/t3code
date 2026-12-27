@@ -137,7 +137,6 @@ const isTunnelEndpoint = (tunnelUrl: string, port: number) => {
   return isLoopbackName(endpoint.host) && endpoint.port === port;
 };
 
-/** Opens a connection to the destination; `ws` pauses its socket, so a slow page slows the tunnel. */
 /** Set by the environment's /api/preview/tunnel when it reached the port and nothing listens. */
 const PORT_REFUSED_HEADER = "x-t3-tunnel-port-refused";
 
@@ -155,6 +154,14 @@ const dialDestination = Effect.fn("LoopbackTunnel.dialDestination")(function* (
   }
   const url = new URL(tunnelUrl);
   url.searchParams.set("port", String(port));
+  return yield* openWebSocket(url, onPortRefused);
+});
+
+/** `ws` pauses its socket, so a slow reader slows the other end. */
+export const openWebSocket = Effect.fn("LoopbackTunnel.openWebSocket")(function* (
+  url: URL,
+  onPortRefused?: () => void,
+) {
   const tunnel = yield* Effect.acquireRelease(
     Effect.sync(() => {
       // Closing before the handshake finishes emits an error after Socket's listeners are gone.
@@ -304,6 +311,8 @@ export class LoopbackTunnel extends Context.Service<
       readonly session: Electron.Session;
       readonly tunnelled: boolean;
     }) => Effect.Effect<void, LoopbackTunnelRouteError>;
+    /** The environment's tunnel URL with a live ticket, or null when it is out of reach. */
+    readonly requestAccess: (environmentId: string) => Effect.Effect<string | null>;
     readonly resolveAccess: (input: {
       readonly requestId: string;
       readonly url: string | null;
@@ -695,6 +704,7 @@ const make = Effect.gen(function* () {
 
   return LoopbackTunnel.of({
     route,
+    requestAccess,
     resolveAccess,
     forward,
     stopForward,

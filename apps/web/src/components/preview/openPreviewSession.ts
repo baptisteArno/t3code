@@ -8,6 +8,7 @@ import type {
   PreviewViewportSetting,
   PreviewZoomFactor,
 } from "@t3tools/contracts/preview";
+import { desktopIdOfBrowserProfile } from "@t3tools/contracts/browserProfile";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -41,7 +42,11 @@ export async function openPreviewSession<E>(
   if (isBrowserSettingsReadError(defaults)) {
     return AsyncResult.failure(Cause.fail(defaults));
   }
-  const runtime = input.runtime ?? previewRuntimeFor(input.threadRef.environmentId);
+  const profileId = input.profileId ?? defaults.profileId;
+  const runtime =
+    desktopIdOfBrowserProfile(profileId) !== undefined
+      ? "server"
+      : (input.runtime ?? previewRuntimeFor(input.threadRef.environmentId));
   const result = await input.openPreview({
     environmentId: input.threadRef.environmentId,
     input: {

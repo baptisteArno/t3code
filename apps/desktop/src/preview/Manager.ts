@@ -126,7 +126,7 @@ export interface PreviewTabState {
   capturing: boolean;
   viewerSize: { readonly width: number; readonly height: number } | null;
   favicon?: DesktopPreviewFavicon;
-  serverTab?: { readonly threadId: string; readonly tabId: string };
+  serverTab?: DesktopBrowserHost.DesktopBrowserTabKey;
   updatedAt: string;
 }
 
@@ -3864,15 +3864,13 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
 
   let pointerSequence = 0;
   const emitAgentPointer = Effect.fn("PreviewManager.emitAgentPointer")(function* (pointer: {
-    readonly key: { readonly threadId: string; readonly tabId: string };
+    readonly key: DesktopBrowserHost.DesktopBrowserTabKey;
     readonly phase: "move" | "click";
     readonly x: number;
     readonly y: number;
   }) {
-    const tab = [...(yield* SynchronizedRef.get(tabsRef)).values()].find(
-      (candidate) =>
-        candidate.serverTab?.threadId === pointer.key.threadId &&
-        candidate.serverTab.tabId === pointer.key.tabId,
+    const tab = [...(yield* SynchronizedRef.get(tabsRef)).values()].find((candidate) =>
+      DesktopBrowserHost.isSameTab(candidate.serverTab, pointer.key),
     );
     if (!tab) return;
     const event: DesktopPreviewPointerEvent = {
@@ -3902,15 +3900,13 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   const serverCaptureLeases = new Map<string, { readonly tabId: string; readonly lease: symbol }>();
   const updateServerTabCapturing = Effect.fn("PreviewManager.updateServerTabCapturing")(
     function* (painting: {
-      readonly key: { readonly threadId: string; readonly tabId: string };
+      readonly key: DesktopBrowserHost.DesktopBrowserTabKey;
       readonly active: boolean;
     }) {
-      const tab = [...(yield* SynchronizedRef.get(tabsRef)).values()].find(
-        (candidate) =>
-          candidate.serverTab?.threadId === painting.key.threadId &&
-          candidate.serverTab.tabId === painting.key.tabId,
+      const tab = [...(yield* SynchronizedRef.get(tabsRef)).values()].find((candidate) =>
+        DesktopBrowserHost.isSameTab(candidate.serverTab, painting.key),
       );
-      const key = `${painting.key.threadId}\u0000${painting.key.tabId}`;
+      const key = DesktopBrowserHost.keyOf(painting.key);
       const held = serverCaptureLeases.get(key);
       if (!painting.active && held) {
         serverCaptureLeases.delete(key);
@@ -3936,13 +3932,11 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   );
   const updateServerTabViewerSize = Effect.fn("PreviewManager.updateServerTabViewerSize")(
     function* (viewer: {
-      readonly key: { readonly threadId: string; readonly tabId: string };
+      readonly key: DesktopBrowserHost.DesktopBrowserTabKey;
       readonly size: { readonly width: number; readonly height: number } | null;
     }) {
-      const tab = [...(yield* SynchronizedRef.get(tabsRef)).values()].find(
-        (candidate) =>
-          candidate.serverTab?.threadId === viewer.key.threadId &&
-          candidate.serverTab.tabId === viewer.key.tabId,
+      const tab = [...(yield* SynchronizedRef.get(tabsRef)).values()].find((candidate) =>
+        DesktopBrowserHost.isSameTab(candidate.serverTab, viewer.key),
       );
       if (tab) yield* update(tab.tabId, { viewerSize: viewer.size });
     },

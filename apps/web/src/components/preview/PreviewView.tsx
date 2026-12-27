@@ -4,8 +4,11 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   DEFAULT_BROWSER_PROFILE_ID,
+  desktopBrowserProfileId,
+  desktopIdOfBrowserProfile,
   INCOGNITO_BROWSER_PROFILE_ID,
 } from "@t3tools/contracts/browserProfile";
 import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
@@ -63,6 +66,7 @@ import { environmentCatalog } from "~/connection/catalog";
 import { isElectron } from "~/env";
 import { useEnvironmentSupportsServerBrowser } from "~/state/entities";
 import {
+  readEnvironment,
   useEnvironmentHttpBaseUrl,
   useEnvironmentMachine,
   usePrimaryEnvironmentId,
@@ -108,6 +112,8 @@ import {
   useDesktopLoadsLoopback,
   useRendersServerTabNatively,
 } from "~/browser/previewRuntime";
+import { isLoopbackHost } from "@t3tools/shared/preview";
+import { isBrowserSharedWith } from "~/browser/sharedBrowser";
 import { ServerBrowserSurface, type ServerBrowserHandle } from "~/browser/ServerBrowserSurface";
 import { cn } from "~/lib/utils";
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
@@ -156,6 +162,11 @@ function previewProfileName(
   profileId: string,
   resolve: MessageResolver,
 ): string {
+  const desktopId = desktopIdOfBrowserProfile(profileId);
+  if (desktopId !== undefined)
+    return (
+      readEnvironment(EnvironmentId.make(desktopId))?.label ?? resolve(msg("Another computer"))
+    );
   return (
     profiles.find((profile) => profile.id === profileId)?.name ?? resolve(msg("Removed profile"))
   );
@@ -261,6 +272,7 @@ export function PreviewView({
   const snapshot = tabId ? (previewState.sessions[tabId] ?? null) : null;
   const nativeServerTab = useRendersServerTabNatively(threadRef.environmentId, snapshot);
   const isServerTab = snapshot?.runtime === "server" && !nativeServerTab;
+  const lentTab = desktopIdOfBrowserProfile(snapshot?.profileId) !== undefined;
   const serverOwnsRendering = snapshot?.runtime === "server";
   const serverSurfaceRef = useRef<ServerBrowserHandle | null>(null);
   const serverSurfaceBoxRef = useRef<HTMLDivElement | null>(null);
@@ -550,6 +562,20 @@ export function PreviewView({
   const handleMoveTab = async () => {
     if (!moveTarget || !tabId || !snapshot) return;
     const openPanel = startPanelOpen();
+    // The environment's agents can drive the tab here, except a localhost page: a lent browser's
+    // localhost is this computer's.
+    const lentProfileId =
+      moveTarget === "desktop" &&
+      primaryEnvironmentId !== null &&
+      isBrowserSharedWith(threadRef.environmentId) &&
+      !(url && isLoopbackHost(URL.parse(url)?.hostname ?? ""))
+        ? desktopBrowserProfileId(primaryEnvironmentId)
+        : undefined;
+    const moveProfileId =
+      lentProfileId ??
+      (desktopIdOfBrowserProfile(snapshot.profileId) === undefined
+        ? snapshot.profileId
+        : undefined);
     const result = await openPreviewSession({
       openPreview: open,
       threadRef,
@@ -562,7 +588,7 @@ export function PreviewView({
           }
         : {}),
       viewport,
-      ...(snapshot.profileId === undefined ? {} : { profileId: snapshot.profileId }),
+      ...(moveProfileId === undefined ? {} : { profileId: moveProfileId }),
       runtime: moveTarget,
     });
     if (result._tag === "Failure") {
@@ -599,7 +625,16 @@ export function PreviewView({
         zoomIn: handleZoomIn,
         zoomOut: handleZoomOut,
         resetZoom: handleResetZoom,
-        clearCookies: () => void adjustServerTab({ clear: "cookies" }),
+        ...(!lentTab
+          ? { clearCookies: () => void adjustServerTab({ clear: "cookies" }) }
+          : nativeServerTab && previewBridge && primaryEnvironmentId !== null
+            ? {
+                clearCookies: () =>
+                  void previewBridge
+                    ?.clearCookies(primaryEnvironmentId, browserDefaults.profileId)
+                    .catch(() => undefined),
+              }
+            : {}),
         clearCache: () => void adjustServerTab({ clear: "cache" }),
         ...(nativeServerTab && previewBridge
           ? {

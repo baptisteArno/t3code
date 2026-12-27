@@ -1426,4 +1426,50 @@ describe("DesktopBrowserHost", () => {
         expect(debuggee.methods).not.toContain("Page.handleJavaScriptDialog");
       }).pipe(Effect.scoped),
   );
+
+  it.effect("a remote environment sees and drives only its own tabs", () =>
+    Effect.gen(function* () {
+      const host = yield* DesktopBrowserHost.make;
+      const own = makeDebuggee();
+      const lent = makeDebuggee();
+      // Two servers can pick the same ids.
+      host.attach(key, own.tab);
+      host.attach({ ...key, environmentId: "nuc" }, lent.tab);
+      const events = yield* host.remoteEvents("nuc").pipe(
+        Stream.take(1),
+        Stream.runCollect,
+        Effect.map((lines) => lines.length),
+      );
+      expect(events).toBe(1);
+      const none = yield* host
+        .remoteEvents("other")
+        .pipe(Stream.runHead, Effect.timeoutOption("1 second"), Effect.forkChild);
+      yield* TestClock.adjust("1 second");
+      expect((yield* Fiber.join(none))._tag).toBe("None");
+
+      const line = encodeJson({
+        type: "cdp",
+        ...key,
+        message: encodeJson({
+          id: 7,
+          method: "DOM.enable",
+          params: { id: 7 },
+          sessionId: "t3-preview-page",
+        }),
+      });
+      yield* host.handleRemoteCommandLine("other", line);
+      yield* settle;
+      expect([own.sent, lent.sent]).toEqual([[], []]);
+      yield* host.handleRemoteCommandLine("nuc", line);
+      yield* settle;
+      expect([own.sent, lent.sent]).toEqual([[], [7]]);
+
+      // The link drops for good: nothing the server enabled may keep the page waiting on it.
+      yield* host.remoteEvents("nuc").pipe(Stream.runHead);
+      expect(lent.methods).toEqual(
+        expect.arrayContaining(["Target.setAutoAttach", "Fetch.disable", "Debugger.disable"]),
+      );
+      expect(own.methods).not.toContain("Target.setAutoAttach");
+    }).pipe(Effect.scoped),
+  );
 });

@@ -46,3 +46,48 @@ it.effect("protects unknown desktop visibility until an explicit hidden report a
     );
   }),
 );
+
+it.effect("a remote desktop that reconnects replaces its old link and gives its tabs back", () =>
+  Effect.gen(function* () {
+    const desktop = { id: "mac", label: "Macbook" };
+    const key = { threadId: "thread-1", tabId: "tab-1", desktopId: desktop.id };
+    const attached = new TextEncoder().encode(
+      `${JSON.stringify({ type: "attached", threadId: key.threadId, tabId: key.tabId })}\n`,
+    );
+    const channel = yield* DesktopBrowserChannel.makeFromInput(Stream.never, () => Effect.void);
+    const changes = yield* Queue.unbounded<string>();
+    yield* channel.attached.pipe(
+      Stream.runForEach((change) => Queue.offer(changes, `attached ${change.desktopId}`)),
+      Effect.forkScoped({ startImmediately: true }),
+    );
+    yield* channel.detached.pipe(
+      Stream.runForEach((change) => Queue.offer(changes, `detached ${change.desktopId}`)),
+      Effect.forkScoped({ startImmediately: true }),
+    );
+    const connect = Effect.gen(function* () {
+      const input = yield* Queue.unbounded<Uint8Array>();
+      const link = yield* channel
+        .connectRemote(desktop, Stream.fromQueue(input), () => Effect.void)
+        .pipe(Effect.forkScoped({ startImmediately: true }));
+      yield* Queue.offer(input, attached);
+      return { input, link };
+    });
+
+    const first = yield* connect;
+    expect(yield* Queue.take(changes)).toBe("attached mac");
+    // The same ids on this server's own desktop are another tab.
+    expect(yield* channel.isAttached({ threadId: key.threadId, tabId: key.tabId })).toBe(false);
+
+    const second = yield* connect;
+    yield* Fiber.join(first.link);
+    expect(yield* Queue.take(changes)).toBe("detached mac");
+    expect(yield* Queue.take(changes)).toBe("attached mac");
+    expect(yield* channel.isAttached(key)).toBe(true);
+    expect(channel.remoteDesktops()).toEqual([desktop]);
+
+    yield* Queue.shutdown(second.input);
+    yield* Fiber.await(second.link);
+    expect(yield* Queue.take(changes)).toBe("detached mac");
+    expect(channel.remoteDesktops()).toEqual([]);
+  }),
+);

@@ -28,6 +28,20 @@ export type BrowserProfile = typeof BrowserProfile.Type;
 export const DEFAULT_BROWSER_PROFILE_ID: BrowserProfileId = "default";
 export const INCOGNITO_BROWSER_PROFILE_ID: BrowserProfileId = "incognito";
 
+const DESKTOP_BROWSER_PROFILE_PREFIX = "desktop:";
+
+/**
+ * The browser of another computer's desktop app, which lends it to this environment's agents.
+ * The app is named by its own environment, so only that computer draws the tab.
+ */
+export const desktopBrowserProfileId = (desktopId: string): BrowserProfileId =>
+  `${DESKTOP_BROWSER_PROFILE_PREFIX}${desktopId}`;
+
+export const desktopIdOfBrowserProfile = (profileId: string | undefined): string | undefined =>
+  profileId?.startsWith(DESKTOP_BROWSER_PROFILE_PREFIX)
+    ? profileId.slice(DESKTOP_BROWSER_PROFILE_PREFIX.length)
+    : undefined;
+
 export const BUILT_IN_BROWSER_PROFILES: ReadonlyArray<BrowserProfile> = [
   { id: DEFAULT_BROWSER_PROFILE_ID, name: "Default", kind: "persistent" },
   { id: INCOGNITO_BROWSER_PROFILE_ID, name: "Incognito", kind: "incognito" },

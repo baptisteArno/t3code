@@ -8,6 +8,8 @@ import {
   BrowserProfileId,
   BUILT_IN_BROWSER_PROFILES,
   DEFAULT_BROWSER_PROFILE_ID,
+  desktopBrowserProfileId,
+  desktopIdOfBrowserProfile,
   findBrowserProfile,
   INCOGNITO_BROWSER_PROFILE_ID,
   isBuiltInBrowserProfileId,
@@ -472,6 +474,8 @@ interface ServerTab {
   readonly isolatedContext: boolean;
 
   readonly desktop: { readonly close: () => Promise<void> } | null;
+  /** The other computer whose desktop app draws the tab, named by its profile. */
+  readonly desktopId: string | undefined;
   /** A desktop app was connected but did not take the tab, so it runs without the user's profile. */
   readonly desktopMissed: boolean;
   readonly profileId: string | undefined;
@@ -654,7 +658,8 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const previewBrowser = yield* PreviewBrowser.PreviewBrowser;
   const desktopChannel = yield* DesktopBrowserChannel.DesktopBrowserChannel;
-  const agentTurns = yield* (yield* PreviewAgentActivity.PreviewAgentActivity).changes;
+  const agentActivity = yield* PreviewAgentActivity.PreviewAgentActivity;
+  const agentTurns = yield* agentActivity.changes;
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
   const runSyncExit = Effect.runSyncExitWith(yield* Effect.context<never>());
@@ -1139,7 +1144,7 @@ const make = Effect.gen(function* () {
   ) => {
     runFork(
       desktopChannel.viewerSize(
-        { threadId: tab.threadId, tabId: tab.tabId },
+        { threadId: tab.threadId, tabId: tab.tabId, desktopId: tab.desktopId },
         size && { width: size.width, height: size.height },
       ),
     );
@@ -1284,11 +1289,23 @@ const make = Effect.gen(function* () {
     }
   };
 
-  const desktopRenders = (snapshot: PreviewSessionSnapshot) =>
-    desktopChannel.available && !snapshot.headless
+  const isConnectedDesktop = (desktopId: string) =>
+    desktopChannel.remoteDesktops().some((desktop) => desktop.id === desktopId);
+
+  const desktopTabKey = (
+    snapshot: PreviewSessionSnapshot,
+  ): DesktopBrowserChannel.DesktopTabKey => ({
+    threadId: snapshot.threadId,
+    tabId: snapshot.tabId,
+    desktopId: desktopIdOfBrowserProfile(snapshot.profileId),
+  });
+
+  const desktopRenders = (snapshot: PreviewSessionSnapshot, desktopId: string | undefined) =>
+    (desktopId === undefined ? desktopChannel.available : isConnectedDesktop(desktopId)) &&
+    !snapshot.headless
       ? runPromise(
           Effect.gen(function* () {
-            const key = { threadId: snapshot.threadId, tabId: snapshot.tabId };
+            const key = desktopTabKey(snapshot);
             // A reloaded desktop mounts a thread's tabs again only once an event for it arrives,
             // and a renderer still reloading misses events, so repeat it until the wait ends.
             if (!(yield* desktopChannel.isAttached(key))) {
@@ -1305,11 +1322,11 @@ const make = Effect.gen(function* () {
     const scope = await runPromise(Scope.make());
     try {
       const endpoint = await runPromise(
-        desktopChannel
-          .endpoint({ threadId: snapshot.threadId, tabId: snapshot.tabId })
-          .pipe(Scope.provide(scope)),
+        desktopChannel.endpoint(desktopTabKey(snapshot)).pipe(Scope.provide(scope)),
       );
-      const connected = await contexts.connectDesktopPage(endpoint);
+      const connected = await contexts.connectDesktopPage(endpoint, {
+        sharesDisk: desktopIdOfBrowserProfile(snapshot.profileId) === undefined,
+      });
       return {
         page: connected.page,
         close: async () => {
@@ -1352,10 +1369,18 @@ const make = Effect.gen(function* () {
   ): Promise<ServerTab> => {
     const adopted = adoptedPages.get(tabKey(snapshot.threadId, snapshot.tabId));
     adoptedPages.delete(tabKey(snapshot.threadId, snapshot.tabId));
+    const desktopId = desktopIdOfBrowserProfile(snapshot.profileId);
     const desktop =
-      adopted === undefined && (await desktopRenders(snapshot))
+      adopted === undefined && (await desktopRenders(snapshot, desktopId))
         ? await connectDesktop(snapshot)
         : null;
+    // Another browser would lack the sign-ins this tab was opened there for.
+    if (desktopId !== undefined && desktop === null)
+      throw new ServerBrowserPage.ServerBrowserOperationError({
+        tag: "PreviewAutomationExecutionError",
+        message:
+          "The computer this tab opens on did not take it. Its T3 Code window must be open and connected to this environment. Ask the user to open it, then try again.",
+      });
     if (desktop) opened.push(desktop.close);
     if (desktop) deadline?.start();
     const answered = <A>(step: Promise<A>) =>
@@ -1429,6 +1454,7 @@ const make = Effect.gen(function* () {
       },
       isolatedContext,
       desktop: desktop === null ? null : { close: desktop.close },
+      desktopId,
       desktopMissed: adopted?.desktopMissed ?? (desktopChannel.available && desktop === null),
       profileId: snapshot.profileId,
       openerTabId: adopted?.openerTabId,
@@ -2505,10 +2531,18 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const availableProfiles = () => [
+    ...(reportedProfiles?.profiles ?? BUILT_IN_BROWSER_PROFILES),
+    ...desktopChannel.remoteDesktops().map(({ id, label }): BrowserProfile => ({
+      id: desktopBrowserProfileId(id),
+      name: label,
+      kind: "persistent",
+    })),
+  ];
+
   const profileStatus = () => {
-    const profiles = reportedProfiles?.profiles ?? BUILT_IN_BROWSER_PROFILES;
     return {
-      profiles: profiles.map((profile) => ({
+      profiles: availableProfiles().map((profile) => ({
         id: profile.id,
         name: profile.name,
         ...(profile.kind === "incognito" ? { incognito: true } : {}),
@@ -2538,7 +2572,11 @@ const make = Effect.gen(function* () {
     if (!tab.page.url().startsWith("chrome-error://")) return undefined;
     // A desktop failure from before CDP attached is superseded by any navigation we observe.
     if (tab.loadError || !tab.desktop || tab.navigationGeneration > 0) return tab.loadError;
-    const reported = desktopChannel.loadFailure({ threadId: tab.threadId, tabId: tab.tabId });
+    const reported = desktopChannel.loadFailure({
+      threadId: tab.threadId,
+      tabId: tab.tabId,
+      desktopId: tab.desktopId,
+    });
     return reported && { ...reported, url: ServerBrowserPage.withoutDataPayload(reported.url) };
   };
 
@@ -3091,7 +3129,7 @@ const make = Effect.gen(function* () {
         if (tab.desktop)
           runFork(
             desktopChannel.pointer(
-              { threadId: tab.threadId, tabId: tab.tabId },
+              { threadId: tab.threadId, tabId: tab.tabId, desktopId: tab.desktopId },
               { phase: next, x, y },
             ),
           );
@@ -4645,7 +4683,7 @@ const make = Effect.gen(function* () {
         if (crashed) Deferred.doneUnsafe(crashed, Effect.void);
         crashedPages.delete(id);
         const tab = tabs.get(id);
-        if (tab?.desktop) dropTab(tab, false);
+        if (tab?.desktop && tab.desktopId === key.desktopId) dropTab(tab, false);
       }),
     ),
     Effect.forkScoped,
@@ -4659,10 +4697,19 @@ const make = Effect.gen(function* () {
   yield* desktopChannel.attached.pipe(
     Stream.runForEach((key) =>
       Effect.gen(function* () {
+        // A desktop that links again mid-turn has forgotten it, and only changes are sent.
+        if (
+          key.desktopId !== undefined &&
+          (yield* agentActivity.active(ThreadId.make(key.threadId)))
+        )
+          yield* desktopChannel.turn(key.threadId, true);
         if (tabs.has(tabKey(key.threadId, key.tabId))) return;
         const { sessions } = yield* manager.list({ threadId: ThreadId.make(key.threadId) });
         const snapshot = sessions.find(
-          (session) => session.tabId === key.tabId && session.runtime === "server",
+          (session) =>
+            session.tabId === key.tabId &&
+            session.runtime === "server" &&
+            desktopIdOfBrowserProfile(session.profileId) === key.desktopId,
         );
         if (snapshot) yield* Effect.promise(() => ensureTab(snapshot).catch(Function.constVoid));
       }).pipe(Effect.ignore),
