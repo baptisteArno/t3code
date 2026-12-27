@@ -5,6 +5,7 @@ import type { CutOffRun, ThreadHistoryRow } from "../state/threadHistoryMerge.ts
 import { linkRequestTargetName } from "../linkRequest.ts";
 import {
   composedAnswerCopy,
+  selectReplacedWaitingReplyIds,
   selectRetainedTurnFoldAssistantIds,
   selectSupersededTurnFoldUpdateIds,
   turnItemFoldReplyEntry,
@@ -16,6 +17,7 @@ import {
 } from "../state/turnItemPresentation.ts";
 import {
   deriveThreadResponses,
+  isOwnWorkNotification,
   answerWaitedMs,
   responseWaitedMs,
   userAnswerWait,
@@ -1803,6 +1805,8 @@ function deriveFeedFoldRetainedAssistantIds(
   groupsByRunId: ReadonlyMap<RunId, FeedRunGroup>,
   answerIds: ReadonlySet<string>,
   foldBackgroundUpdates: boolean,
+  /** Zen has no fold to open, so a reply it hid could not be read again. */
+  zen: boolean,
 ): {
   readonly retainedIds: ReadonlySet<string>;
   readonly answerCopyTextByTerminalId: ReadonlyMap<string, string>;
@@ -1818,19 +1822,23 @@ function deriveFeedFoldRetainedAssistantIds(
     const replies: TurnFoldReplyEntry[] = [];
     for (let index = 0; index <= group.entries.length; index += 1) {
       if (steerIndexes.has(index)) replies.push({ kind: "steer" });
-      if (wakeIndexes.has(index)) {
-        replies.push({ kind: foldBackgroundUpdates ? "background-wake" : "wake" });
-      }
       const entry = group.entries[index];
+      if (wakeIndexes.has(index)) {
+        replies.push({
+          kind: foldBackgroundUpdates ? "background-wake" : "wake",
+          ownWork: entry !== undefined && isOwnWorkNotification(feedNotificationActivity(entry)),
+        });
+      }
       // A wake still streaming has not settled; the response's earlier runs have.
       if (entry !== undefined && !streamingRunIds.has(group.entryRunIds[index]!)) {
         replies.push(...feedEntryToTurnFoldReplyEntries(entry));
       }
     }
-    const superseded = foldBackgroundUpdates
-      ? selectSupersededTurnFoldUpdateIds(replies)
-      : undefined;
-    for (const id of superseded ?? []) retained.delete(id);
+    const superseded = new Set([
+      ...(foldBackgroundUpdates ? selectSupersededTurnFoldUpdateIds(replies) : []),
+      ...(zen ? [] : selectReplacedWaitingReplyIds(replies)),
+    ]);
+    for (const id of superseded) retained.delete(id);
     for (const id of selectRetainedTurnFoldAssistantIds(replies, undefined, superseded)) {
       retained.add(id);
     }
@@ -2739,6 +2747,7 @@ export function deriveThreadFeedPresentation(
       groupsByRunId,
       finalAnswerIds(start === 0 ? feed : feed.slice(start), responses),
       foldBackgroundUpdates,
+      zen,
     );
   const zenAnswerIds = zen
     ? zenAnswerMessageIds(

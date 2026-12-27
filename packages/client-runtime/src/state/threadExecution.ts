@@ -1573,6 +1573,11 @@ export function workedForLabel(
   return parts.join(" · ");
 }
 
+/** Whether a wake carries on the agent's own work, rather than pull request news. */
+export function isOwnWorkNotification(notification: ResponseNotification | undefined): boolean {
+  return notification !== undefined && notificationContinuesResponse(notification, false);
+}
+
 export function notificationChildThreadId(
   source: OrchestrationV2NotificationSource,
 ): ThreadId | undefined {

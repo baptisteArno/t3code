@@ -8,6 +8,6 @@ For parallel edits, ask the agent to delegate each task in a separate Git worktr
 
 Use `@` to suggest another model. A delegated agent can't exceed the parent's [permissions](./permission-modes.md).
 
-Expand the work duration or tap the mobile agent count. Open a delegated thread to send instructions or approve work. Provider-native agents are read-only here. Message their parent instead.
+A reply written while subagents or background commands were running folds into the work log when a final answer repeats it or is much longer. Expand the work duration or tap the mobile agent count. Open a delegated thread to send instructions or approve work. Provider-native agents are read-only here. Message their parent instead.
 
 Stopping the parent also stops delegated work. Finish or cancel it before archiving. Ask the parent to [watch PRs](./source-control.md#linked-pull-requests-and-watching).

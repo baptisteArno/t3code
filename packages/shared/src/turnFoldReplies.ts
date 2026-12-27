@@ -29,9 +29,9 @@ export type TurnFoldReplyEntry =
     }
   | { readonly kind: "steer" }
   /** A settled subagent wake run folded into this turn starts here. */
-  | { readonly kind: "wake" }
+  | { readonly kind: "wake"; readonly ownWork?: boolean }
   /** A wake notice folded into this turn while brief background updates fold once replaced. */
-  | { readonly kind: "background-wake" }
+  | { readonly kind: "background-wake"; readonly ownWork?: boolean }
   | { readonly kind: "question-answer" }
   | { readonly kind: "interactive-pause" }
   | { readonly kind: "reasoning" }
@@ -72,6 +72,14 @@ const MAX_HOUSEKEEPING_TOOLS = 4;
 // A long answer stays visible across one real tool call before the sign-off, e.g. a notes edit.
 const MAX_WORK_AFTER_LONG_ANSWER = 1;
 const MIN_ANSWER_LENGTH = 180;
+// How much longer the final reply is than one written while background work still ran, to replace it.
+const MIN_WAITING_REPLY_GROWTH = 2;
+// A final reply that is not that much longer still replaces it by repeating most of its opening.
+// Only the opening counts: closing lists of next steps repeat between unrelated replies. Across
+// real threads, restated openings shared 60% of their words or more, other replies at most 50%.
+const WAITING_REPLY_OPENING_CHARS = 500;
+const MIN_RESTATED_WORD_SHARE = 0.55;
+const WORD_RE = /[\p{L}\p{N}]{4,}/gu;
 // Trimmed replies longer than this fail isThinReply (<=260) and isShortInterimNarration (<320)
 // and exceed the max 1.5x thin-reply ratio (260 * 1.5 = 390). Server paging bounds longer
 // replies to exactly this length, so it doubles as the long-answer bar both sides agree on.
@@ -278,6 +286,62 @@ export function selectSupersededTurnFoldUpdateIds(
   return superseded;
 }
 
+function distinctWords(text: string): ReadonlySet<string> {
+  return new Set(text.toLowerCase().match(WORD_RE));
+}
+
+/** Whether the final reply says again most of what the waiting reply opened with. */
+function restatesOpening(waitingText: string, finalWords: ReadonlySet<string>): boolean {
+  const words = distinctWords(waitingText.slice(0, WAITING_REPLY_OPENING_CHARS));
+  let restated = 0;
+  for (const word of words) if (finalWords.has(word)) restated += 1;
+  return words.size > 0 && restated >= words.size * MIN_RESTATED_WORD_SHARE;
+}
+
+/**
+ * Replies a run ended on while its own background work still ran, once the response's final reply
+ * is much longer, or at least as long and says the same again. A short final reply ("the review
+ * passed") only adds to the answer above it. A steer or answered question in between starts a new
+ * answer, and a reply showing an image stays.
+ */
+export function selectReplacedWaitingReplyIds(
+  entries: ReadonlyArray<TurnFoldReplyEntry>,
+): ReadonlySet<string> {
+  const replaced = new Set<string>();
+  const finalIndex = findTerminalTurnFoldAssistantIndex(entries);
+  const final = entries[finalIndex];
+  if (final?.kind !== "assistant") return replaced;
+  const finalLength = final.text.trim().length;
+  let finalWords: ReadonlySet<string> | undefined;
+  let endsBeforeWake = false;
+  for (let index = finalIndex - 1; index >= 0; index -= 1) {
+    const entry = entries[index]!;
+    if (entry.kind === "steer" || entry.kind === "question-answer") break;
+    if (entry.kind === "wake" || entry.kind === "background-wake") {
+      endsBeforeWake ||= entry.ownWork === true;
+    } else if (
+      endsBeforeWake &&
+      entry.kind === "assistant" &&
+      !isAsyncAssistantReply(entry) &&
+      entry.phase !== "commentary"
+    ) {
+      endsBeforeWake = false;
+      const text = entry.text.trim();
+      if (
+        entry.hasAttachments !== true &&
+        !IMAGE_RE.test(text) &&
+        (finalLength >= text.length * MIN_WAITING_REPLY_GROWTH ||
+          (finalLength >= text.length &&
+            isSubstantiveReply(entry) &&
+            restatesOpening(text, (finalWords ??= distinctWords(final.text)))))
+      ) {
+        replaced.add(entry.id);
+      }
+    }
+  }
+  return replaced;
+}
+
 function isTransparentInComposedAnswer(
   entry: TurnFoldReplyEntry,
   onUnread?: TurnFoldUnreadHandler,
@@ -343,7 +407,7 @@ export function composedAnswerCopy(
 }
 
 /** Keep the context for steers, questions, wakes, embedded results and sign-offs.
- * Only background updates in `superseded` can fold when a newer reply arrives.
+ * Only replies in `superseded` can fold when a newer reply arrives.
  */
 export function selectRetainedTurnFoldAssistantIds(
   entries: ReadonlyArray<TurnFoldReplyEntry>,
@@ -398,7 +462,12 @@ export function selectRetainedTurnFoldAssistantIds(
         (skipped) =>
           isAsyncAssistantReply(skipped) || (skipped.kind === "work" && skipped.subagent === true),
       );
-      if (reply !== null && reply.phase !== "commentary" && isSubstantiveReply(reply)) {
+      if (
+        reply !== null &&
+        reply.phase !== "commentary" &&
+        !superseded?.has(reply.id) &&
+        isSubstantiveReply(reply)
+      ) {
         retained.add(reply.id);
       }
     }

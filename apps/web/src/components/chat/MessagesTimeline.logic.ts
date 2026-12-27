@@ -3,6 +3,7 @@ import * as DateTime from "effect/DateTime";
 import { type M, mSource, msg, plural, part } from "gt-react";
 import {
   composedAnswerCopy,
+  selectReplacedWaitingReplyIds,
   selectRetainedTurnFoldAssistantIds,
   selectSupersededTurnFoldUpdateIds,
   turnItemFoldReplyEntry,
@@ -24,6 +25,7 @@ import {
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
   deriveThreadResponses,
+  isOwnWorkNotification,
   answerWaitedMs,
   responseWaitedMs,
   userAnswerWait,
@@ -1474,8 +1476,9 @@ function deriveFoldRetainedAssistantEntryIds(
   timelineEntries: ReadonlyArray<TimelineEntry>,
   answerIds?: ReadonlySet<string>,
   foldBackgroundUpdates = false,
+  zen = false,
 ): ReadonlySet<string> {
-  return deriveSettledTurnFoldReplies(timelineEntries, answerIds, foldBackgroundUpdates)
+  return deriveSettledTurnFoldReplies(timelineEntries, answerIds, foldBackgroundUpdates, zen)
     .retainedIds;
 }
 
@@ -1483,6 +1486,8 @@ function deriveSettledTurnFoldReplies(
   timelineEntries: ReadonlyArray<TimelineEntry>,
   answerIds: ReadonlySet<string> | undefined,
   foldBackgroundUpdates: boolean,
+  /** Zen has no fold to open, so a reply it hid could not be read again. */
+  zen: boolean,
 ): {
   retainedIds: ReadonlySet<string>;
   answerCopyTextByTerminalId: ReadonlyMap<string, string>;
@@ -1512,10 +1517,13 @@ function deriveSettledTurnFoldReplies(
     const replies: TurnFoldReplyEntry[] = [];
     for (let index = 0; index <= group.entries.length; index += 1) {
       if (steerIndexes.has(index)) replies.push({ kind: "steer" });
-      if (wakeIndexes.has(index)) {
-        replies.push({ kind: foldBackgroundUpdates ? "background-wake" : "wake" });
-      }
       const entry = group.entries[index];
+      if (wakeIndexes.has(index)) {
+        replies.push({
+          kind: foldBackgroundUpdates ? "background-wake" : "wake",
+          ownWork: entry !== undefined && isOwnWorkNotification(timelineNotificationItem(entry)),
+        });
+      }
       // A wake still streaming has not settled; the response's earlier runs have.
       const reply =
         entry === undefined || streamingRunIds.has(group.entryRunIds[index]!)
@@ -1523,10 +1531,11 @@ function deriveSettledTurnFoldReplies(
           : timelineEntryToTurnFoldReplyEntry(entry);
       if (reply !== null) replies.push(reply);
     }
-    const superseded = foldBackgroundUpdates
-      ? selectSupersededTurnFoldUpdateIds(replies)
-      : undefined;
-    for (const id of superseded ?? []) retained.delete(id);
+    const superseded = new Set([
+      ...(foldBackgroundUpdates ? selectSupersededTurnFoldUpdateIds(replies) : []),
+      ...(zen ? [] : selectReplacedWaitingReplyIds(replies)),
+    ]);
+    for (const id of superseded) retained.delete(id);
     for (const id of selectRetainedTurnFoldAssistantIds(replies, undefined, superseded)) {
       retained.add(id);
     }
@@ -2128,7 +2137,7 @@ function timelineRowEntries(
     const terminalIds = deriveTerminalAssistantMessageIds(entries, responses);
     const steerAnswerIds = deriveInFlightSteerAnswerIds(entries, responses);
     const retainedReplyIds = retainedAssistantReplyEntryIds(entries, responses);
-    const foldRetainedIds = deriveFoldRetainedAssistantEntryIds(entries);
+    const foldRetainedIds = deriveFoldRetainedAssistantEntryIds(entries, undefined, false, true);
     const answeringResponseRunId =
       answeringRunId === null ? null : responses.responseRunId(answeringRunId);
     shown = entries.filter((entry, index) => {
@@ -2295,6 +2304,7 @@ export function deriveMessagesTimelineRows(
     input.timelineEntries,
     retainedAssistantReplyIds,
     input.foldBackgroundUpdates === true,
+    input.toolCallVisibility === "zen",
   );
   const supersededFoldsByAnchorEntryId = deriveSupersededAttemptFolds(
     timelineEntries,

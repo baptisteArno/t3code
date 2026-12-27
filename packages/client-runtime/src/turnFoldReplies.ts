@@ -2,6 +2,7 @@ export {
   composedAnswerCopy,
   findTerminalTurnFoldAssistantIndex,
   selectComposedAnswerLeadingReplies,
+  selectReplacedWaitingReplyIds,
   selectRetainedTurnFoldAssistantIds,
   selectSupersededTurnFoldUpdateIds,
   selectTurnFoldSteerAnswerIds,

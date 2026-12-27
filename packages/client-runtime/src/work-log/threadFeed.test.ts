@@ -550,69 +550,88 @@ it("folds settled subagent wakes into the response that launched them", () => {
   }
 });
 
-it("keeps a long answer visible when a delegated task wakes the run after it", () => {
-  const at = (second: number) => `2026-06-20T00:00:${String(second).padStart(2, "0")}.000Z`;
-  const inRun = (run: string, item: OrchestrationV2TurnItem) => ({
-    ...item,
-    runId: RunId.make(run),
-  });
-  const reply = (id: string, run: string, second: number, ordinal: number, text: string) =>
-    inRun(run, {
-      ...assistantMessage(at(second)),
-      ...base(id, at(second), ordinal),
-      messageId: MessageId.make(id),
-      text,
+it.each([
+  { kind: "delegated_task" as const, taskIds: [NodeId.make("review")] },
+  { kind: "command" as const },
+])(
+  "folds the answer before a $kind wake only when a much longer or restated one replaces it",
+  (source) => {
+    const at = (second: number) => `2026-06-20T00:00:${String(second).padStart(2, "0")}.000Z`;
+    const inRun = (run: string, item: OrchestrationV2TurnItem) => ({
+      ...item,
+      runId: RunId.make(run),
     });
-  const work = (id: string, second: number, ordinal: number) =>
-    inRun("wake", { ...command(at(second)), ...base(id, at(second), ordinal) });
-  const feed = buildThreadFeed(
-    [
-      userMessage(at(1)),
-      command(at(2)),
-      {
-        ...base("child-review", at(2), 2),
-        type: "subagent",
-        subagentId: NodeId.make("review"),
-        origin: "app_owned",
-        driver: ProviderDriverKind.make("codex"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
-        childThreadId: ThreadId.make("thread-review"),
-        prompt: "review",
-        result: null,
-      } satisfies OrchestrationV2TurnItem,
-      reply(
-        "summary",
-        "run-1",
-        3,
-        3,
-        "### What changes for US tenants\n\n- Calling hours now have a default window.\n- Launches refuse to start without a valid timezone.\n- Sports drops the old regional copy.",
-      ),
-      inRun("wake", {
-        ...base("review-done", at(10), 4),
-        type: "notification",
-        source: { kind: "delegated_task", taskIds: [NodeId.make("review")] },
-        outcome: "completed",
-        summary: "Subagent finished",
-      }),
-      work("check-size", 11, 5),
-      work("read-logs", 12, 6),
-      reply("status", "wake", 13, 7, "The review approved the PR. Checking the test logs now."),
-    ].map((item, index) => projected(item, index)),
-  );
-  const ids = deriveThreadFeedPresentation(
-    feed,
-    {
-      runId: RunId.make("wake"),
-      status: "completed",
-      startedAt: at(10),
-      completedAt: at(13),
-    },
-    new Set(),
-  ).map((entry) => entry.id);
-  expect(ids.some((id) => id.includes("summary"))).toBe(true);
-  expect(ids.some((id) => id.includes("status"))).toBe(true);
-  expect(ids.some((id) => id.includes("read-logs"))).toBe(false);
-});
+    const reply = (id: string, run: string, second: number, ordinal: number, text: string) =>
+      inRun(run, {
+        ...assistantMessage(at(second)),
+        ...base(id, at(second), ordinal),
+        messageId: MessageId.make(id),
+        text,
+      });
+    const work = (id: string, second: number, ordinal: number) =>
+      inRun("wake", { ...command(at(second)), ...base(id, at(second), ordinal) });
+    const idsWithFinalReply = (text: string) => {
+      const items = [
+        userMessage(at(1)),
+        command(at(2)),
+        {
+          ...base("child-review", at(2), 2),
+          type: "subagent",
+          subagentId: NodeId.make("review"),
+          origin: "app_owned",
+          driver: ProviderDriverKind.make("codex"),
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          childThreadId: ThreadId.make("thread-review"),
+          prompt: "review",
+          result: null,
+        } satisfies OrchestrationV2TurnItem,
+        reply(
+          "summary",
+          "run-1",
+          3,
+          3,
+          "### What changes for US tenants\n\n- Calling hours now have a default window.\n- Launches refuse to start without a valid timezone.\n- Sports drops the old regional copy.",
+        ),
+        inRun("wake", {
+          ...base("review-done", at(10), 4),
+          type: "notification",
+          source,
+          outcome: "completed",
+          summary: "Subagent finished",
+        }),
+        work("check-size", 11, 5),
+        work("read-logs", 12, 6),
+        reply("status", "wake", 13, 7, text),
+      ];
+      return deriveThreadFeedPresentation(
+        buildThreadFeed(items.map((item, index) => projected(item, index))),
+        {
+          runId: RunId.make("wake"),
+          status: "completed",
+          startedAt: at(10),
+          completedAt: at(13),
+        },
+        new Set(),
+      ).map((entry) => entry.id);
+    };
+    const ids = idsWithFinalReply("The review approved the PR. Checking the test logs now.");
+    expect(ids.some((id) => id.includes("summary"))).toBe(true);
+    expect(ids.some((id) => id.includes("status"))).toBe(true);
+    expect(ids.some((id) => id.includes("read-logs"))).toBe(false);
+    const replaced = idsWithFinalReply("x".repeat(400));
+    expect(replaced.some((id) => id.includes("summary"))).toBe(false);
+    expect(replaced.some((id) => id.includes("status"))).toBe(true);
+    // Barely longer, so only saying the same again replaces the first answer.
+    const restated = idsWithFinalReply(
+      "### What changes for US tenants\n\nThe review passed.\n\n- Calling hours now have a default window.\n- Launches refuse to start without a valid timezone.\n- Sports drops the old copy.",
+    );
+    expect(restated.some((id) => id.includes("summary"))).toBe(false);
+    const otherSubject = idsWithFinalReply(
+      "### What the review found\n\n- One query reads every contact, which takes seconds on large workspaces.\n- Nothing else blocks the merge, and calling hours behave as described above for everyone.",
+    );
+    expect(otherSubject.some((id) => id.includes("summary"))).toBe(true);
+  },
+);
 
 it.each(["/compact", "Continue"])(
   "keeps a completed compaction divider visible while other settled work folds for %s",
