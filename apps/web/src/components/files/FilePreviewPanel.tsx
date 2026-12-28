@@ -2163,6 +2163,12 @@ function FilePreviewPanelContent({
     });
   };
 
+  const openFileFromExplorer = (path: string, tabMode?: FileTabMode) => {
+    // Browsing keeps the tree for this visit, even when files opened from elsewhere hide it.
+    setExplorerOpen(true);
+    onOpenFile(path, tabMode);
+  };
+
   const handleOpenInBrowser = () => {
     if (!canReadFiles || !canOperatePreview || !absolutePath || !environmentHttpBaseUrl) return;
     void (async () => {
@@ -2208,213 +2214,233 @@ function FilePreviewPanelContent({
   const keptDocuments = attachment === undefined ? (keptDocumentPaths ?? []) : [];
   const showsKeptDocument = previewPath !== null && keptDocuments.includes(previewPath);
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      {showsHeader ? (
-        <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
-          <ScrollArea
-            radius="none"
-            ref={breadcrumbRef}
-            hideScrollbars
-            scrollFade
-            className="min-w-0 flex-1"
-            data-file-breadcrumbs
-          >
-            <div className="flex h-full w-max min-w-full items-center text-xs">
-              <FileBreadcrumbs
-                cwd={cwd}
-                environmentId={environmentId}
-                onNavigateFolder={navigateToFolder}
-                onOpenFile={onOpenFile}
-                projectName={projectName}
-                relativePath={breadcrumbPath}
-                trail={breadcrumbTrail}
-                workspaceMutationId={workspaceMutationId}
-              />
-            </div>
-          </ScrollArea>
-          {absolutePath &&
-          (environmentId === primaryEnvironmentId ||
-            environmentId === hostEnvironmentId ||
-            remoteOpenState.mode !== "local-exec") ? (
-            <OpenInPicker
-              environmentId={environmentId}
-              openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
-                keybindings,
-                "editor.openFavorite",
-              )}
-              availableEditors={availableEditors}
-              enableShortcut={openInShortcutEnabled}
-              openInCwd={absolutePath}
-              openInCwdIsFile={file.isFile}
-              compact
-              fileManagerAction={fileManagerAction}
-            />
-          ) : null}
-          {showsRawText ? (
-            <FileSurfaceAction
-              label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
-              pressed={wordWrap}
-              onPress={() => setWordWrapOverride(!wordWrap)}
-            >
-              <WrapTextIcon className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-          {canToggleRendered && renderedMode ? (
-            <FileSurfaceAction
-              label={renderedToggleLabel(renderedMode, rendered, m)}
-              pressed={rendered}
-              onPress={() => {
-                const pressed = !rendered;
-                setRenderedPreferred(pressed);
-                setHandledReveal(
-                  pressed && relativePath !== null
-                    ? { path: relativePath, requestId: revealRequestId }
-                    : null,
-                );
-                // The local flag resets on remount; settle the stored reveal so the choice sticks.
-                if (pressed && requestedPath !== null && attachment === undefined) {
-                  if (onSettleReveal) {
-                    onSettleReveal(requestedPath, revealRequestId);
-                  } else if (!dialog) {
-                    useRightPanelStore
-                      .getState()
-                      .settleFileReveal(threadRef, requestedPath, revealRequestId);
-                  }
-                }
-              }}
-            >
-              {rendered ? (
-                <Code2Icon className="size-3.5" />
-              ) : renderedMode === "table" ? (
-                <Table2Icon className="size-3.5" />
-              ) : (
-                <EyeIcon className="size-3.5" />
-              )}
-            </FileSurfaceAction>
-          ) : null}
-          {canCopyContents ? (
-            <FileSurfaceAction
-              label={isCopied ? gt`Copied` : gt`Copy contents`}
-              onPress={copyContents}
-            >
-              {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-            </FileSurfaceAction>
-          ) : null}
-          {showsLargeText && absolutePath && relativePath ? (
-            <LargeFileActions
-              environmentId={environmentId}
-              threadRef={threadRef}
-              absolutePath={absolutePath}
-              draftCwd={draft ? cwd : null}
-              name={relativePath}
-              copyContents={copyLargeText}
-              hideSave={savesSelection}
-            />
-          ) : null}
-          {canOpenInBrowser ? (
-            <FileSurfaceAction
-              label={gt`Open file in preview browser`}
-              onPress={handleOpenInBrowser}
-            >
-              <Globe2 className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-          {handleSave ? (
-            <FileSurfaceAction
-              label={
-                savesSelection
-                  ? gt`${plural({ count }, { one: part`Save ${{ count }} file`, other: part`Save ${{ count }} files` })}`
-                  : gt`Save file`
-              }
-              disabled={savesSelection && savingFiles === selectedFiles}
-              focusableWhenDisabled
-              onPress={() => {
-                setSavingFiles(selectedFiles);
-                void handleSave().finally(() =>
-                  setSavingFiles((files) => (files === selectedFiles ? null : files)),
-                );
-              }}
-            >
-              <DownloadIcon className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-          {/* Document previews render their actions here instead of a second header row. */}
-          <div ref={setDocumentActionsSlot} className="contents" />
-          {!isHostFile && previewPath !== null ? (
-            <FileSurfaceAction
-              label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
-              pressed={explorerOpen}
-              onPress={toggleExplorer}
-            >
-              <FolderTree className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-        </div>
-      ) : null}
-      {relativePath && !attachment && !isHostFile && !canWriteFiles && !fileAccess.isPending ? (
-        <div className="shrink-0 border-b px-3 py-1.5 text-2xs text-muted-foreground">
-          <T>Read-only connection. Unsaved edits are kept until write access returns.</T>
-        </div>
-      ) : null}
-      {relativePath && file.changedOnDisk ? (
-        <div
-          role="status"
-          className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5 text-xs"
-        >
-          <span className="min-w-48 flex-1 text-muted-foreground">
-            <T>The file changed on disk while you were editing. Saving replaces that change.</T>
-          </span>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={!canWriteFiles || file.isOverwriting}
-            onClick={() =>
-              saveOverChangedFile({ environmentId, cwd, relativePath }, handlePendingChange)
-            }
-          >
-            <T>Save</T>
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={file.isOverwriting}
-            onClick={() => {
-              dropFileDraft({ environmentId, cwd, relativePath });
-              handlePendingChange(relativePath, false);
-              refreshFile();
-            }}
-          >
-            <T>Load the file and drop my changes</T>
-          </Button>
-        </div>
-      ) : null}
-      {previewPath &&
-      attachment === undefined &&
-      !isMedia &&
-      !renderBrowserFile &&
-      file.data?.truncated &&
-      renderMermaid ? (
-        <div className="shrink-0 border-b border-warning/20 bg-warning-surface px-3 py-1.5 text-2xs text-warning-foreground">
-          {gt`${plural(
-            { count: file.data.byteLength },
-            {
-              one: part`Preview limited to the first 1 MB of a ${{ formatted: sizeFormat.format(file.data.byteLength) }} byte file.`,
-              other: part`Preview limited to the first 1 MB of a ${{ formatted: sizeFormat.format(file.data.byteLength) }} byte file.`,
-            },
-          )}`}
-        </div>
-      ) : null}
+    <div className="@container flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      {/* The tree comes last so panel focus finds the file first; the grid draws it on the left. */}
       <div
         className={cn(
-          "flex min-h-0 flex-1 overflow-hidden",
-          keptDocuments.length > 0 && "relative",
+          "relative grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden",
+          previewPath ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-1",
         )}
       >
         <div
           className={cn(
-            "min-w-0 flex-1 flex-col overflow-hidden",
+            "row-start-1 min-w-0",
+            previewPath && "col-span-2 @2xl:col-span-1 @2xl:col-start-2",
+          )}
+        >
+          {showsHeader ? (
+            <div
+              className={cn(
+                FILE_SURFACE_SUBHEADER_CLASS,
+                // Beside the tree's own toolbar, the two line up.
+                !isHostFile &&
+                  "@2xl:in-data-[preview-panel-mode=inline]:mb-1 @2xl:in-data-[preview-panel-mode=inline]:h-9 @2xl:in-data-[preview-panel-mode=inline]:min-h-9",
+              )}
+              data-surface-subheader
+            >
+              {!isHostFile && previewPath !== null ? (
+                <FileSurfaceAction
+                  label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
+                  pressed={explorerOpen}
+                  onPress={toggleExplorer}
+                >
+                  <FolderTree className="size-3.5" />
+                </FileSurfaceAction>
+              ) : null}
+              <ScrollArea
+                radius="none"
+                ref={breadcrumbRef}
+                hideScrollbars
+                scrollFade
+                className="min-w-0 flex-1"
+                data-file-breadcrumbs
+              >
+                <div className="flex h-full w-max min-w-full items-center text-xs">
+                  <FileBreadcrumbs
+                    cwd={cwd}
+                    environmentId={environmentId}
+                    onNavigateFolder={navigateToFolder}
+                    onOpenFile={onOpenFile}
+                    projectName={projectName}
+                    relativePath={breadcrumbPath}
+                    trail={breadcrumbTrail}
+                    workspaceMutationId={workspaceMutationId}
+                  />
+                </div>
+              </ScrollArea>
+              {absolutePath &&
+              (environmentId === primaryEnvironmentId ||
+                environmentId === hostEnvironmentId ||
+                remoteOpenState.mode !== "local-exec") ? (
+                <OpenInPicker
+                  environmentId={environmentId}
+                  openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
+                    keybindings,
+                    "editor.openFavorite",
+                  )}
+                  availableEditors={availableEditors}
+                  enableShortcut={openInShortcutEnabled}
+                  openInCwd={absolutePath}
+                  openInCwdIsFile={file.isFile}
+                  compact
+                  fileManagerAction={fileManagerAction}
+                />
+              ) : null}
+              {showsRawText ? (
+                <FileSurfaceAction
+                  label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
+                  pressed={wordWrap}
+                  onPress={() => setWordWrapOverride(!wordWrap)}
+                >
+                  <WrapTextIcon className="size-3.5" />
+                </FileSurfaceAction>
+              ) : null}
+              {canToggleRendered && renderedMode ? (
+                <FileSurfaceAction
+                  label={renderedToggleLabel(renderedMode, rendered, m)}
+                  pressed={rendered}
+                  onPress={() => {
+                    const pressed = !rendered;
+                    setRenderedPreferred(pressed);
+                    setHandledReveal(
+                      pressed && relativePath !== null
+                        ? { path: relativePath, requestId: revealRequestId }
+                        : null,
+                    );
+                    // The local flag resets on remount; settle the stored reveal so the choice sticks.
+                    if (pressed && requestedPath !== null && attachment === undefined) {
+                      if (onSettleReveal) {
+                        onSettleReveal(requestedPath, revealRequestId);
+                      } else if (!dialog) {
+                        useRightPanelStore
+                          .getState()
+                          .settleFileReveal(threadRef, requestedPath, revealRequestId);
+                      }
+                    }
+                  }}
+                >
+                  {rendered ? (
+                    <Code2Icon className="size-3.5" />
+                  ) : renderedMode === "table" ? (
+                    <Table2Icon className="size-3.5" />
+                  ) : (
+                    <EyeIcon className="size-3.5" />
+                  )}
+                </FileSurfaceAction>
+              ) : null}
+              {canCopyContents ? (
+                <FileSurfaceAction
+                  label={isCopied ? gt`Copied` : gt`Copy contents`}
+                  onPress={copyContents}
+                >
+                  {isCopied ? (
+                    <CheckIcon className="size-3.5" />
+                  ) : (
+                    <CopyIcon className="size-3.5" />
+                  )}
+                </FileSurfaceAction>
+              ) : null}
+              {showsLargeText && absolutePath && relativePath ? (
+                <LargeFileActions
+                  environmentId={environmentId}
+                  threadRef={threadRef}
+                  absolutePath={absolutePath}
+                  draftCwd={draft ? cwd : null}
+                  name={relativePath}
+                  copyContents={copyLargeText}
+                  hideSave={savesSelection}
+                />
+              ) : null}
+              {canOpenInBrowser ? (
+                <FileSurfaceAction
+                  label={gt`Open file in preview browser`}
+                  onPress={handleOpenInBrowser}
+                >
+                  <Globe2 className="size-3.5" />
+                </FileSurfaceAction>
+              ) : null}
+              {handleSave ? (
+                <FileSurfaceAction
+                  label={
+                    savesSelection
+                      ? gt`${plural({ count }, { one: part`Save ${{ count }} file`, other: part`Save ${{ count }} files` })}`
+                      : gt`Save file`
+                  }
+                  disabled={savesSelection && savingFiles === selectedFiles}
+                  focusableWhenDisabled
+                  onPress={() => {
+                    setSavingFiles(selectedFiles);
+                    void handleSave().finally(() =>
+                      setSavingFiles((files) => (files === selectedFiles ? null : files)),
+                    );
+                  }}
+                >
+                  <DownloadIcon className="size-3.5" />
+                </FileSurfaceAction>
+              ) : null}
+              {/* Document previews render their actions here instead of a second header row. */}
+              <div ref={setDocumentActionsSlot} className="contents" />
+            </div>
+          ) : null}
+          {relativePath && !attachment && !isHostFile && !canWriteFiles && !fileAccess.isPending ? (
+            <div className="shrink-0 border-b px-3 py-1.5 text-2xs text-muted-foreground">
+              <T>Read-only connection. Unsaved edits are kept until write access returns.</T>
+            </div>
+          ) : null}
+          {relativePath && file.changedOnDisk ? (
+            <div
+              role="status"
+              className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5 text-xs"
+            >
+              <span className="min-w-48 flex-1 text-muted-foreground">
+                <T>The file changed on disk while you were editing. Saving replaces that change.</T>
+              </span>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={!canWriteFiles || file.isOverwriting}
+                onClick={() =>
+                  saveOverChangedFile({ environmentId, cwd, relativePath }, handlePendingChange)
+                }
+              >
+                <T>Save</T>
+              </Button>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={file.isOverwriting}
+                onClick={() => {
+                  dropFileDraft({ environmentId, cwd, relativePath });
+                  handlePendingChange(relativePath, false);
+                  refreshFile();
+                }}
+              >
+                <T>Load the file and drop my changes</T>
+              </Button>
+            </div>
+          ) : null}
+          {previewPath &&
+          attachment === undefined &&
+          !isMedia &&
+          !renderBrowserFile &&
+          file.data?.truncated &&
+          renderMermaid ? (
+            <div className="shrink-0 border-b border-warning/20 bg-warning-surface px-3 py-1.5 text-2xs text-warning-foreground">
+              {gt`${plural(
+                { count: file.data.byteLength },
+                {
+                  one: part`Preview limited to the first 1 MB of a ${{ formatted: sizeFormat.format(file.data.byteLength) }} byte file.`,
+                  other: part`Preview limited to the first 1 MB of a ${{ formatted: sizeFormat.format(file.data.byteLength) }} byte file.`,
+                },
+              )}`}
+            </div>
+          ) : null}
+        </div>
+        <div
+          className={cn(
+            "min-h-0 min-w-0 flex-col overflow-hidden",
             previewPath
-              ? "flex"
+              ? "col-start-2 row-start-2 flex"
               : keptDocuments.length > 0
                 ? // Kept documents need a laid-out box while the explorer has the panel.
                   "pointer-events-none invisible absolute inset-0 flex"
@@ -2666,7 +2692,13 @@ function FilePreviewPanelContent({
           ) : null}
         </div>
         {showExplorer ? (
-          <FileExplorerPane resizable={Boolean(previewPath)}>
+          <FileExplorerPane
+            resizable={Boolean(previewPath)}
+            className={cn(
+              "row-start-2",
+              previewPath && "col-start-1 @2xl:row-span-2 @2xl:row-start-1",
+            )}
+          >
             <div
               className="contents"
               onClick={focusEditorOnTreeRowClickOrEnter}
@@ -2686,10 +2718,10 @@ function FilePreviewPanelContent({
                     : trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath)
                 }
                 selectedPathRevealId={revealRequestId}
-                onOpenFile={onOpenFile}
+                onOpenFile={openFileFromExplorer}
                 onOpenFilePreview={(path) => {
                   setRenderMarkdownPreferred(true);
-                  onOpenFile(path);
+                  openFileFromExplorer(path);
                 }}
                 onSelectedFilesChange={setSelectedFiles}
                 answersPanelFind={!previewPath}

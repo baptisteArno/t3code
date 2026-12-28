@@ -10,7 +10,8 @@ const MIN_WIDTH = 160;
 const MAX_WIDTH = 560;
 const FILE_CONTENT_MIN_WIDTH = 256;
 
-/** A persisted, resizable file-tree column; fills the row when resizing is disabled.
+/** A persisted, resizable file-tree column on the left of its row; fills the row when resizing is
+ * disabled. Render it after the content, so panel focus finds the content first, and reverse the row.
  * Callers can retain a responsive initial width via defaultWidthFraction (a fraction of the row),
  * and use a separate saved width, minimum and resize label. A chosen width overrides the default.
  */
@@ -22,6 +23,7 @@ export function FileExplorerPane({
   defaultWidthFraction,
   minWidth = MIN_WIDTH,
   resizeLabel,
+  className,
 }: {
   resizable: boolean;
   children: ReactNode;
@@ -30,6 +32,7 @@ export function FileExplorerPane({
   defaultWidthFraction?: number;
   minWidth?: number;
   resizeLabel?: string;
+  className?: string;
 }) {
   const gt = useGT();
   const [maxWidth, setMaxWidth] = useState(MAX_WIDTH);
@@ -39,7 +42,7 @@ export function FileExplorerPane({
     defaultWidth: responsiveDefaultWidth,
     minWidth,
     maxWidth,
-    edge: "left",
+    edge: "right",
   });
 
   return (
@@ -66,7 +69,8 @@ export function FileExplorerPane({
       aria-label={gt`File explorer`}
       className={cn(
         "relative flex min-h-0 min-w-0 shrink-0 bg-background",
-        resizable ? "border-l border-border/60" : "flex-1",
+        resizable ? "border-r border-border/60" : "flex-1",
+        className,
       )}
       style={
         resizable
@@ -80,6 +84,8 @@ export function FileExplorerPane({
       {resizable ? (
         <RightPanelResizeHandle
           handlers={handlers}
+          // Past the edge, so the handle does not cover the tree's scrollbar.
+          className="left-full"
           label={resizeLabel ?? gt`Resize file explorer`}
           tabIndex={0}
           aria-valuenow={width}
@@ -90,10 +96,10 @@ export function FileExplorerPane({
             let nextWidth: number;
             switch (event.key) {
               case "ArrowLeft":
-                nextWidth = width + 16;
+                nextWidth = width - 16;
                 break;
               case "ArrowRight":
-                nextWidth = width - 16;
+                nextWidth = width + 16;
                 break;
               case "Home":
                 nextWidth = minWidth;
