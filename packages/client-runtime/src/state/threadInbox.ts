@@ -63,6 +63,17 @@ function threadIsWorking(thread: WorkingThreadInput, heldBySideChat: boolean): b
   return !(thread.interactionMode === "plan" && thread.hasActionableProposedPlan && runSettled);
 }
 
+/** Whether restarting the thread's server would cut its work or drop a request it waits on. */
+export function restartWouldDisturbThread(thread: WorkingThreadInput): boolean {
+  return (
+    thread.hasPendingApprovals ||
+    thread.hasPendingUserInput ||
+    thread.pendingSubagentRequest != null ||
+    thread.hasWorkingSideChat === true ||
+    isThreadRunWorking(thread)
+  );
+}
+
 /** Agents and captains stay in the sidebar between runs. Only new results or requests take focus. */
 export function shouldSkipAgentOnAdvance(
   thread: WorkingThreadInput &

@@ -55,13 +55,23 @@ import {
 import { SidebarUpdateReleaseNotes } from "./SidebarUpdateReleaseNotes";
 import { SidebarUpdateCapsule } from "./SidebarUpdateCapsule";
 import { UpdateEverythingDialog } from "./UpdateEverythingDialog";
-import type { UpdateEverythingRun, UpdateRunLocalState } from "./updateEverything.logic";
+import {
+  isUpdateRunSettled,
+  type UpdateEverythingRun,
+  type UpdateRunLocalState,
+} from "./updateEverything.logic";
+import { recordUpdateAttempts, updateAttemptKey } from "./updateAttempts";
 import {
   clearSavedUpdateEverythingResult,
   saveUpdateEverythingResult,
   useUpdateEverythingRun,
 } from "./updateEverythingRun";
-import { type ReportLocalUpdateError, useUpdateEverything } from "./useUpdateEverything";
+import { useInstallUpdatesWhenIdle } from "./useInstallUpdatesWhenIdle";
+import {
+  type ReportLocalUpdateError,
+  type UnattendedUpdate,
+  useUpdateEverything,
+} from "./useUpdateEverything";
 
 type SidebarUpdatePopoverChangeDetails = Parameters<
   NonNullable<ComponentProps<typeof Popover>["onOpenChange"]>
@@ -188,6 +198,7 @@ export async function installLocalUpdate(
   expectedVersion: string,
   reportError: ReportLocalUpdateError = toastUpdateError,
 ): Promise<boolean> {
+  recordUpdateAttempts([updateAttemptKey("app", expectedVersion)]);
   try {
     const result = await installDesktopUpdate(bridge, expectedVersion);
     if (result.completed && result.accepted) return true;
@@ -466,13 +477,14 @@ function SidebarUpdateControl() {
     void Promise.allSettled([appCheck, providersChecked]).then(() => setIsActionPending(false));
   };
 
-  const runEverything = async () => {
+  const runEverything = async (unattended?: UnattendedUpdate) => {
     if (!everything.hasUpdates && localUpdateVersion === null) return;
     const bridge = window.desktopBridge;
     setIsConfirmingEverything(false);
     setIsActionPending(true);
     const result = await settlePromise(() =>
       everything.run({
+        ...(unattended ? { unattended } : {}),
         ...(bridge && action === "download"
           ? {
               downloadLocal: (reportError) =>
@@ -499,6 +511,21 @@ function SidebarUpdateControl() {
     }
     setIsActionPending(false);
   };
+
+  useInstallUpdatesWhenIdle({
+    pendingUpdates: everything.pendingUpdates,
+    ready:
+      !isActionPending &&
+      !isConfirmingEverything &&
+      !isDownloading &&
+      (run === null || isUpdateRunSettled(run)),
+    downloadVersion: action === "download" ? localUpdateVersion : null,
+    download: async () =>
+      window.desktopBridge
+        ? downloadLocalUpdate(window.desktopBridge, { notifyDownloaded: false })
+        : null,
+    install: runEverything,
+  });
 
   const handleCheckAnimationIteration = () => {
     setIsCheckAnimationLatched(

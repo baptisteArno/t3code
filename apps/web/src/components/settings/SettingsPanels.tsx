@@ -72,6 +72,7 @@ import {
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
+import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
@@ -192,6 +193,7 @@ function AboutVersionSection() {
   const messages = useMessages();
   const updateState = useDesktopUpdateState();
   const appVersion = useRunningAppVersion();
+  const installUpdatesWhenIdle = useClientSettings((settings) => settings.installUpdatesWhenIdle);
   const [switchChannel, setSwitchChannel] = useState<DesktopUpdateChannel | null>(null);
   const [isUpdateActionPending, setIsUpdateActionPending] = useState(false);
   const { environments } = useEnvironments();
@@ -460,6 +462,22 @@ function AboutVersionSection() {
                 </SelectItem>
               </SelectPopup>
             </Select>
+          }
+        />
+      ) : null}
+      {hasDesktopBridge ? (
+        <SettingsRow
+          {...setting("install-updates-when-idle")}
+          description={gt`Updates this app, connected servers and outdated providers once no thread is working or waiting for you.`}
+          managed={updatesDenial}
+          control={
+            <Switch
+              checked={installUpdatesWhenIdle}
+              onCheckedChange={(checked) =>
+                void updateClientSettings({ installUpdatesWhenIdle: checked })
+              }
+              aria-label={gt`Install updates automatically`}
+            />
           }
         />
       ) : null}

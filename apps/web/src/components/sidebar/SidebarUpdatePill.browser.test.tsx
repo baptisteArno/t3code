@@ -1,16 +1,24 @@
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type * as Atom from "effect/reactivity/Atom";
 import { getMessages } from "gt-react";
 import type { CSSProperties } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { render, stubGlobal } from "../../../test/render";
+import { __setClientSettingsForTests } from "../../hooks/useSettings";
+import { appAtomRegistry, AppAtomRegistryProvider } from "../../rpc/atomRegistry";
+import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
+import { environmentThreadShells } from "../../state/threads";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { Sidebar, SidebarProvider } from "../ui/sidebar";
 import { SidebarChromeFooter } from "./SidebarChrome";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
+import { recordUpdateAttempts } from "./updateAttempts";
 import type { UpdateEverythingRow } from "./updateEverything.logic";
+import type { UnattendedUpdate } from "./useUpdateEverything";
 
 const mocks = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -20,6 +28,8 @@ const mocks = vi.hoisted(() => {
     update: null as DesktopUpdateState | null,
     hasUpdates: false,
     rows: [] as ReadonlyArray<UpdateEverythingRow>,
+    pendingUpdates: [] as ReadonlyArray<string>,
+    run: vi.fn(async (_steps: { unattended?: UnattendedUpdate }) => {}),
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -63,7 +73,28 @@ vi.mock("./useUpdateEverything", async () => {
         machines: [],
         restarts: [],
         uncheckedProvidersNote: null,
+        pendingUpdates: mocks.pendingUpdates,
+        run: mocks.run,
       };
+    },
+  };
+});
+vi.mock("../../state/shell", async (importOriginal) => {
+  const { make } = await import("effect/reactivity/Atom");
+  return {
+    ...(await importOriginal<typeof import("../../state/shell")>()),
+    allReachableShellsLiveAtom: make(true),
+    liveShellEnvironmentIdsAtom: make(new Set(["remote"])),
+  };
+});
+vi.mock("../../state/threads", async (importOriginal) => {
+  const { keepAlive, make } = await import("effect/reactivity/Atom");
+  const original = await importOriginal<typeof import("../../state/threads")>();
+  return {
+    ...original,
+    environmentThreadShells: {
+      ...original.environmentThreadShells,
+      threadShellsAtom: keepAlive(make([])),
     },
   };
 });
@@ -166,6 +197,106 @@ describe("SidebarUpdatePill update everything", () => {
 
     await expect.element(page.getByRole("button", { name: "Cancel" })).toBeVisible();
     expect(checkForUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("SidebarUpdatePill install updates automatically", () => {
+  it("waits for threads and input to go quiet, then runs once per release", async () => {
+    const working = {
+      environmentId: "remote",
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      pendingSubagentRequest: null,
+      remoteWorking: true,
+    };
+    const question = { ...working, remoteWorking: false, hasPendingUserInput: true };
+    const threads = environmentThreadShells.threadShellsAtom as unknown as Atom.Writable<
+      ReadonlyArray<typeof working>
+    >;
+    appAtomRegistry.set(threads, [working]);
+    window.localStorage.removeItem("t3code:update-attempts:v1");
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, installUpdatesWhenIdle: true });
+    const downloaded: DesktopUpdateState = {
+      ...nightlyUpdate([]),
+      status: "downloaded",
+      downloadedVersion: "0.0.50-nightly.3",
+    };
+    const downloadUpdate = vi.fn(async () => ({
+      accepted: true,
+      completed: true,
+      state: downloaded,
+    }));
+    using _bridge = stubGlobal("desktopBridge", { downloadUpdate });
+    setup({ ...nightlyUpdate([]), status: "downloaded", downloadedVersion: "0.0.50-nightly.2" });
+    mocks.pendingUpdates = ["app:0.0.50-nightly.2", "remote:0.0.50-nightly.2"];
+    mocks.run.mockClear();
+    try {
+      using _timers = fakeTimers();
+      await using _screen = await render(
+        <AppAtomRegistryProvider>
+          <SidebarUpdatePill />
+        </AppAtomRegistryProvider>,
+      );
+      const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+      await settle(120_000);
+      appAtomRegistry.set(threads, [question]);
+      await settle(120_000);
+      expect(mocks.run).not.toHaveBeenCalled();
+
+      appAtomRegistry.set(threads, []);
+      await settle(30_000);
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+      await settle(45_000);
+      expect(mocks.run).not.toHaveBeenCalled();
+
+      // The server restarts and fails, then a thread starts before the app's own restart.
+      const app = "app:0.0.50-nightly.2";
+      const server = "remote:0.0.50-nightly.2";
+      const remote = [EnvironmentId.make("remote")];
+      mocks.run.mockImplementationOnce(async ({ unattended }) => {
+        expect(unattended?.mayRestart(remote)).toBe(true);
+        recordUpdateAttempts([server]);
+        appAtomRegistry.set(threads, [working]);
+        expect(unattended?.mayRestart([])).toBe(false);
+        appAtomRegistry.set(threads, []);
+      });
+      await settle(20_000);
+      expect(mocks.run).toHaveBeenCalledTimes(1);
+
+      // The next quiet minute retries the app alone, then leaves the release be.
+      await settle(61_000);
+      expect(mocks.run).toHaveBeenCalledTimes(2);
+      const { attempted } = mocks.run.mock.lastCall![0].unattended!;
+      expect([attempted.has(server), attempted.has(app)]).toEqual([true, false]);
+      await settle(300_000);
+      expect(mocks.run).toHaveBeenCalledTimes(2);
+
+      // A machine that comes back behind does not bring the app's attempted release along.
+      mocks.pendingUpdates = [app, "laptop:0.0.50-nightly.2"];
+      mocks.notify();
+      await settle(0);
+      await settle(61_000);
+      expect(mocks.run).toHaveBeenCalledTimes(3);
+      expect(mocks.run.mock.lastCall![0].unattended!.attempted.has(app)).toBe(true);
+
+      // A release still to download is fetched first, and installed after another quiet minute.
+      mocks.pendingUpdates = ["app:0.0.50-nightly.3"];
+      mocks.update = { ...nightlyUpdate([]), availableVersion: "0.0.50-nightly.3" };
+      mocks.notify();
+      await settle(0);
+      await settle(61_000);
+      expect(downloadUpdate).toHaveBeenCalledOnce();
+      expect(mocks.run).toHaveBeenCalledTimes(3);
+      mocks.update = downloaded;
+      mocks.notify();
+      await settle(0);
+      await settle(61_000);
+      expect(mocks.run).toHaveBeenCalledTimes(4);
+    } finally {
+      mocks.pendingUpdates = [];
+      __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    }
   });
 });
 

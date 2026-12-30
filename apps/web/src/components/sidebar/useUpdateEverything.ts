@@ -1,6 +1,7 @@
 import { getMessages, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -34,6 +35,7 @@ import {
   runUpdateEverything,
   type UpdateRunMachine,
 } from "./updateEverything.logic";
+import { recordUpdateAttempts, updateAttemptKey } from "./updateAttempts";
 import {
   clearSavedUpdateEverythingResult,
   saveUpdateEverythingResult,
@@ -55,6 +57,14 @@ export function isHostedByThisApp(
     (environment.entry.target._tag === "PrimaryConnectionTarget" ||
       isDesktopLocalConnectionTarget(environment.entry.target))
   );
+}
+
+/** A run nobody confirmed. */
+export interface UnattendedUpdate {
+  /** Releases to leave alone, as `pendingUpdates` names them. */
+  readonly attempted: ReadonlySet<string>;
+  /** Read right before a restart of these environments; false leaves it for a later run. */
+  readonly mayRestart: (environmentIds: ReadonlyArray<EnvironmentId>) => boolean;
 }
 
 export type ReportLocalUpdateError = (title: string, description: string) => void;
@@ -133,21 +143,50 @@ export function useUpdateEverything(
     resolve,
   );
 
+  const localUpdate =
+    localUpdateVersion === null ? null : updateAttemptKey("app", localUpdateVersion);
+  const serverUpdate = (server: (typeof servers)[number]) =>
+    updateAttemptKey(server.environmentId, server.targetVersion);
+  const pendingUpdates = [
+    ...(localUpdate === null ? [] : [localUpdate]),
+    ...moving.map(serverUpdate),
+  ];
+
   return {
     hasRefusedServer: hasRefusal,
     machines,
     ...view,
     restarts,
+    pendingUpdates,
     uncheckedProvidersNote: channelSwitch ? null : uncheckedProvidersNote,
     run: async ({
-      downloadLocal,
       resolveInstallVersion,
-      installLocal,
+      unattended,
+      ...local
     }: {
       downloadLocal?: (reportError: ReportLocalUpdateError) => Promise<string | null>;
       resolveInstallVersion?: (reportError: ReportLocalUpdateError) => Promise<string | null>;
       installLocal?: (reportError: ReportLocalUpdateError, version: string) => Promise<boolean>;
+      unattended?: UnattendedUpdate;
     }) => {
+      // Later or a failure in a run the user started also ends the automatic one for its releases.
+      if (!unattended) recordUpdateAttempts(pendingUpdates);
+      const isSkipped = (update: string | null) =>
+        update !== null && unattended?.attempted.has(update) === true;
+      const { downloadLocal, installLocal } = isSkipped(localUpdate) ? {} : local;
+      const runServers = servers.filter((server) => !isSkipped(serverUpdate(server)));
+      const mayRestartLocal = (version: string) => {
+        if (!unattended) {
+          // The download can resolve to a newer build than the one on offer.
+          recordUpdateAttempts([updateAttemptKey("app", version)]);
+          return true;
+        }
+        return unattended.mayRestart(
+          machines
+            .filter((machine) => machine.hostedByThisApp && machine.connected)
+            .map((machine) => machine.environmentId),
+        );
+      };
       const localFailures: Array<string> = [];
       const reportLocalError: ReportLocalUpdateError = (title, description) => {
         localFailures.push(`${title}: ${description}`);
@@ -167,7 +206,7 @@ export function useUpdateEverything(
           providerFailure: null,
         });
       }
-      for (const server of servers) {
+      for (const server of runServers) {
         const existing = machinesById.get(server.environmentId);
         machinesById.set(server.environmentId, {
           environmentId: server.environmentId,
@@ -191,9 +230,10 @@ export function useUpdateEverything(
       }));
       const providerMachineIds = providers.machines.map(({ environmentId }) => environmentId);
       const providerMachineIdSet = new Set(providerMachineIds);
-      const stageableServers = servers.filter(
+      const stageableServers = runServers.filter(
         (server) =>
-          providerMachineIdSet.has(server.environmentId) &&
+          // Staged first, an unattended restart is decided after the download, not before it.
+          (unattended !== undefined || providerMachineIdSet.has(server.environmentId)) &&
           machines.find((machine) => machine.environmentId === server.environmentId)?.serverConfig
             ?.environment.capabilities.serverUpdateStaging === true,
       );
@@ -246,8 +286,14 @@ export function useUpdateEverything(
                   ),
               }
             : {}),
-          servers,
+          servers: runServers,
           updateServer: async (server) => {
+            if (unattended && !unattended.mayRestart([server.environmentId])) {
+              const outcome: ServerUpdateOutcome = { status: "skipped" };
+              const providerFailure = providerResults.get(server.environmentId)?.failure ?? null;
+              settleUpdateRunMachine(server.environmentId, providerFailure, { providerFailure });
+              return { label: server.serverLabel, outcome };
+            }
             const serverStartedAt = Date.now();
             setUpdateEverythingRun(
               (run) =>
@@ -290,7 +336,9 @@ export function useUpdateEverything(
         if (
           outcome.localVersion !== null &&
           installLocal &&
-          (await waitForUpdateRestart(UPDATE_RESTART_DELAY_MS))
+          mayRestartLocal(outcome.localVersion) &&
+          (await waitForUpdateRestart(UPDATE_RESTART_DELAY_MS)) &&
+          mayRestartLocal(outcome.localVersion)
         ) {
           setUpdateEverythingRun((run) => run && { ...run, phase: "installing", restartAt: null });
           const version = resolveInstallVersion

@@ -6,6 +6,14 @@ Use **Settings → Environments** for a single server or **Settings → Provider
 
 When a connected desktop app has a T3 Code update waiting, a notice at the bottom of the thread list installs it, updates the servers behind it, and updates outdated providers. Swipe it away to hide it until a newer release.
 
+### Install updates automatically
+
+Turn on **Settings → About → Install updates automatically** in the desktop app to run that same update without a click. It starts after a minute with no thread working or waiting for your answer on any connected machine, and no typing or clicking in the app (pages in its browser do not count).
+
+- The app must be running and the computer awake. A connected machine that is offline updates later, once it is back.
+- **Later** on the restart countdown, or a failed update, stops the automatic run for that release. The **Update** button still installs it.
+- Commands an agent left running, such as a dev server, and open terminals do not hold the update back, and the restart stops them.
+
 ## Switch between Stable and Nightly
 
 In the desktop app, change **Settings → About → Update track** to switch connected machines together.

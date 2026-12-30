@@ -479,6 +479,7 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
   agentNotificationsOnly: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  installUpdatesWhenIdle: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   diffColorScheme: DiffColorScheme.pipe(
     Schema.withDecodingDefault(Effect.succeed("red-green" as const)),
   ),

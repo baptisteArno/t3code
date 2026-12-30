@@ -609,6 +609,15 @@ export function closeFinishedUpdateRun(run: UpdateEverythingRun): UpdateEverythi
     : run;
 }
 
+/** Only failures are left on screen, so another run can replace it. */
+export function isUpdateRunSettled(run: UpdateEverythingRun): boolean {
+  return (
+    run.phase === "updating" &&
+    run.localVersion === null &&
+    run.machines.every((machine) => machine.result !== null)
+  );
+}
+
 const UPDATE_SLOW_AFTER_MS = 3 * 60 * 1000;
 
 export function formatUpdateElapsed(ms: number, resolve: MessageResolver = mSource): string {

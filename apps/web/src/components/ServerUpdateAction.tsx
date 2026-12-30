@@ -42,6 +42,7 @@ import { environmentPresentations } from "~/state/presentation";
 import { ManagedControl } from "./ManagedPolicy";
 import { manualServerUpdateCommand } from "~/versionSkew";
 import { crossesReleaseTrack } from "@t3tools/shared/cliRelease";
+import { recordUpdateAttempts, updateAttemptKey } from "./sidebar/updateAttempts";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -181,6 +182,7 @@ export function useServerUpdate() {
     )
       return { status: "skipped" };
     pendingUpdateEnvironmentIds.add(environmentId);
+    recordUpdateAttempts([updateAttemptKey(environmentId, targetVersion)]);
     const result = await updateServer({
       environmentId,
       input: {
@@ -507,6 +509,7 @@ export function OutdatedServerUpdateAction({
   const handleUpdate = async () => {
     if (pendingUpdateEnvironmentIds.has(environmentId)) return;
     pendingUpdateEnvironmentIds.add(environmentId);
+    recordUpdateAttempts([updateAttemptKey(environmentId, targetVersion)]);
     const result = await update({
       environmentId,
       input: { targetVersion },

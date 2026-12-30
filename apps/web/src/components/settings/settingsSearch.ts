@@ -1257,6 +1257,13 @@ const SETTINGS_ROWS = [
     releaseChannelOnly: true,
   },
   {
+    id: "install-updates-when-idle",
+    title: msg("Install updates automatically"),
+    to: "/settings/about",
+    searchTerms: [msg("auto update idle restart unattended desktop app servers")],
+    desktopOnly: true,
+  },
+  {
     id: "cli-command",
     title: msg("t3 command"),
     to: "/settings/about",
@@ -2099,7 +2106,14 @@ const SETTINGS_SUBSECTIONS = {
   },
   about: {
     title: msg("App"),
-    rows: ["app-version", "update-track", "cli-command", "mobile-app", "welcome-page"],
+    rows: [
+      "app-version",
+      "update-track",
+      "install-updates-when-idle",
+      "cli-command",
+      "mobile-app",
+      "welcome-page",
+    ],
   },
 } satisfies Record<string, { title: string | Msg; rows: SettingsSearchItemId[] }>;
 
