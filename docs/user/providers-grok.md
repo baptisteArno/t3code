@@ -1,6 +1,6 @@
 # Grok Build
 
-Install Node.js 22.13+ on the host. In **Settings → Providers → Grok Build** sign in with a paid plan or choose **Use API key**. Switching accounts or signing out stops running threads. A configured key overrides browser login.
+Install Node.js 22.13+ on the host. In **Settings → Providers → Grok Build** sign in with a paid Grok Build (formerly Cursor) plan or choose **Use API key**. Older SuperGrok and X Premium+ plans don't include Grok Build. Switching accounts or signing out stops running threads. A configured key overrides browser login.
 
 Existing Cursor SDK settings and threads carry over. The provider ID remains `cursor` and uses `CURSOR_API_KEY`. Retired Grok ACP threads stay readable. Sign in again to continue in a fresh session.
 

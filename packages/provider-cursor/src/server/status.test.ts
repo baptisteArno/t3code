@@ -226,7 +226,7 @@ describe("checkCursorProviderStatus", () => {
         status: "error",
         auth: { status: "unknown" },
         message:
-          "Grok Build needs a paid plan to run in T3 Code. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
+          "Grok Build needs its own paid plan (formerly Cursor) to run in T3 Code. Older SuperGrok and X Premium+ plans don't include it. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
       },
     },
     {
